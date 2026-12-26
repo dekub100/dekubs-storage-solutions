@@ -6,7 +6,7 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 
 - One block, the **Storage Hub**, is the whole network. Each placed hub has its own network UUID and an owner UUID.
 - Installed disks live in an ordered, open-ended `List<ItemStack>` on the hub block entity. There is no fixed disk slot count.
-- Disk contents live in world-level `SavedData` keyed by disk UUID. A disk item only carries its UUID as a data component.
+- Disk contents live in server-wide `SavedData` keyed by disk UUID. A disk item carries its UUID and a derived tooltip summary as data components.
 - The network view is the aggregate of every installed disk. Each disk keeps its own item map and capacity.
 - The client screen renders a searchable, paged grid and a paged disk bay from server-sent pages. They are not made of fixed container slots. Player inventory slots are normal menu slots.
 
@@ -27,8 +27,9 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 
 ```text
 DiskRecord      capacity: int, items: list of (ItemStack count 1, count int)
-SavedData       Map<UUID, DiskRecord>
-HubBlockEntity  networkId: UUID, owner: UUID, disks: List<ItemStack>, cached totals
+SavedData       Map<UUID, DiskRecord> records plus a network-to-installed-disks map
+HubBlockEntity  networkId: UUID, owner: UUID, disks: List<ItemStack>
+DiskSummary     derived component(capacity, stored, types) for tooltips
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
 Cache           aggregated view across installed disks, invalidated on change
 ```
@@ -52,11 +53,11 @@ Storing disk contents in world-level `SavedData` instead of inside the hub block
 
 ### Storage Hub block entity
 
-- Stores its network UUID, owner UUID, an ordered `List<ItemStack>` of installed disks and cached totals.
+- Stores its network UUID, owner UUID and an ordered `List<ItemStack>` of installed disks. Totals and aggregates are derived at runtime, not persisted.
 - The installed disk list is saved as a list, not a fixed-size container.
 - On placement, the hub receives a new network UUID and the placing player as owner.
 - Breaking the hub drops the block item and every installed disk. The disks keep their contents. The network record is removed.
-- Only valid storage disks can be installed. A disk already installed in another hub is refused, checked by disk UUID.
+- Only valid storage disks can be installed. A disk already installed in another hub is refused, checked by disk UUID. A missing disk UUID is assigned server-side on first install.
 - Creative-mode copies of a disk item share a disk UUID and therefore share one record. Regenerating the UUID on creative clone is a possible later safeguard.
 
 ## Screen and menu

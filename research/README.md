@@ -10,6 +10,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-25 | Fabric 26.3 APIs: data components, SavedData, block entities, menus, screens, networking | [2026-12-25-fabric-apis-26.3.md](2026-12-25-fabric-apis-26.3.md) |
 | 2026-12-25 | Open-source storage mods checked for reference patterns | [2026-12-25-storage-mod-references.md](2026-12-25-storage-mod-references.md) |
 | 2026-12-25 | Recipe viewers (PF-EMI, JEI, REI) and crafting grid "+" transfer | [2026-12-25-recipe-viewer-and-crafting-grid.md](2026-12-25-recipe-viewer-and-crafting-grid.md) |
+| 2026-12-26 | Stage 1 storage APIs: data components, SavedData, block entity save/load and registration on 26.3 | [2026-12-26-stage-1-storage-apis-26.3.md](2026-12-26-stage-1-storage-apis-26.3.md) |
 
 ## Rules
 
