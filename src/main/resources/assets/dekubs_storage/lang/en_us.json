@@ -1,0 +1,10 @@
+{
+  "block.dekubs_storage.storage_hub": "Storage Hub",
+  "item.dekubs_storage.disk_tier_1": "Storage Disk (Tier 1)",
+  "item.dekubs_storage.disk_tier_2": "Storage Disk (Tier 2)",
+  "item.dekubs_storage.disk_tier_3": "Storage Disk (Tier 3)",
+  "item.dekubs_storage.disk_tier_4": "Storage Disk (Tier 4)",
+  "tooltip.dekubs_storage.disk.capacity": "Capacity: %s",
+  "tooltip.dekubs_storage.disk.stored": "Stored: %s",
+  "tooltip.dekubs_storage.disk.types": "Item types: %s"
+}

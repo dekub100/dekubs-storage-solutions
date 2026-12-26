@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dekubs_storage:storage_hub"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dekubs_storage:blocks/storage_hub"
+}

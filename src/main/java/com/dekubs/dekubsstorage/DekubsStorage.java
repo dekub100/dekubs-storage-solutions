@@ -1,6 +1,13 @@
 package com.dekubs.dekubsstorage;
 
+import com.dekubs.dekubsstorage.registry.ModBlockEntities;
+import com.dekubs.dekubsstorage.registry.ModBlocks;
+import com.dekubs.dekubsstorage.registry.ModComponents;
+import com.dekubs.dekubsstorage.registry.ModCreativeTabs;
+import com.dekubs.dekubsstorage.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,9 +16,25 @@ public class DekubsStorage implements ModInitializer {
 	public static final String MOD_ID = "dekubs_storage";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+	private static boolean contentInitialized;
+
 	@Override
 	public void onInitialize() {
+		initializeContent();
 		LOGGER.info("dekub's storage solutions loaded");
+	}
+
+	public static synchronized void initializeContent() {
+		if (contentInitialized) {
+			return;
+		}
+		ModComponents.register();
+		ModBlocks.register();
+		ModItems.register();
+		ModBlockEntities.register();
+		ModCreativeTabs.register();
+		ItemComponentTooltipProviderRegistry.addAfter(DataComponents.DAMAGE, ModComponents.DISK_SUMMARY);
+		contentInitialized = true;
 	}
 
 	public static Identifier id(String path) {

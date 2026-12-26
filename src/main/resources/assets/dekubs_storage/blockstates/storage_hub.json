@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "dekubs_storage:block/storage_hub"
+    }
+  }
+}
