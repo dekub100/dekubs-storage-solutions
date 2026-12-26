@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "dekubs_storage",
+	"version": "${version}",
+	"name": "dekub's storage solutions",
+	"description": "One block, removable storage disks and a searchable item grid. No power, no autocrafting, no fluids.",
+	"authors": [
+		"dekub"
+	],
+	"contact": {},
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.dekubs.dekubsstorage.DekubsStorage"
+		],
+		"client": [
+			"com.dekubs.dekubsstorage.client.DekubsStorageClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,35 @@
+# local working notes and agent instructions
+/.local/
+/AGENTS.md
+
+# gradle
+.gradle/
+build/
+out/
+classes/
+
+# dev run directories (worlds, logs, dev EULA)
+run/
+
+# cloned reference repositories, research only
+research/repos/
+
+# ide
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# os
+*.DS_Store
+
+# java
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
