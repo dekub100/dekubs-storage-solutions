@@ -4,6 +4,14 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 
 **Status:** early development. The Fabric 26.3 project skeleton builds and loads in a development server, but no playable release has been published yet.
 
+## 🤖 AI-Generated
+
+This project was written entirely by AI ([OpenCode](https://github.com/anomalyco/opencode) with DeepSeek V4.1 Flash). I test it to make sure it works, but the approach isn't always idiomatic. Issues and PRs are very welcome.
+
+It's a personal project: built for my own setup and shared publicly as-is, in case someone else finds it useful. No support commitment: if it works for you too, great.
+
+This mod is currently purpose-built for one server. Do not expect updates or regular maintenance unless I decide otherwise.
+
 ## Planned features
 
 - **One block:** the Storage Hub combines the disk bay and the storage terminal.
