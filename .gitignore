@@ -11,6 +11,9 @@ classes/
 # dev run directories (worlds, logs, dev EULA)
 run/
 
+# test logs
+/logs/
+
 # cloned reference repositories, research only
 research/repos/
 
