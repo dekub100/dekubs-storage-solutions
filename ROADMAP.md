@@ -1,0 +1,57 @@
+# Roadmap
+
+This is a plan for the mod, not a release schedule. V1 focuses on simple, reliable storage. Extra features come after that.
+
+## V1: core storage
+
+- **Storage Hub block:** craftable, drops itself and any installed disks when broken. The block combines the disk bay and the terminal.
+- **Storage disks:** four starting tiers with capacities of 1,000, 5,000, 25,000 and 100,000 items. Capacity counts total items, with no limit on item types per disk. The tier list is open ended so more tiers are a registration and data change.
+- **Unlimited disk bay:** the hub holds an ordered server-side list of installed disks, shown in a paged or scrollable bay with no fixed slot cap.
+- **Searchable grid:** search by item display name or item ID, case-insensitive, and browse a paged grid of stored items with counts.
+- **Storage actions:** left-click a stored item to take a stack, right-click to take one item, and shift-click a player inventory stack to deposit it into the network.
+- **Disk handling:** install disks from the player inventory or carried cursor stack, and remove an installed disk back to the player inventory or drop it at their feet. Items stay on the disk through install, removal and moving it to another hub.
+- **Capacity display:** show used and total capacity and the number of stored item types.
+- **Player inventory:** available in the same screen as the storage grid, with normal click, drag and shift-click behavior.
+- **Owner-only networks:** only the owner of a placed hub can use it. Disks are not owner-locked, so anyone holding a disk can install it in their own hub and read its contents.
+- **Persistence:** stored items survive restarts, chunk unloads and moving disks between hubs. The server is authoritative for every storage action.
+
+## After V1
+
+### Crafting grid and recipe viewer support
+
+Add a manual 3x3 crafting grid and result slot to the Storage Hub screen. Ingredients are pulled from network storage first, then from the player inventory, and leftovers return to the network after crafting.
+
+Recipe viewers can fill the grid from a recipe with their "+" transfer button, including ingredients that exist only in network storage. Support order:
+
+1. EMI through the community PF-EMI port, the primary viewer on Fabric 26.3.
+2. JEI.
+3. REI.
+
+All viewers stay optional at runtime. No viewer is required to install or play the mod. The hub will also register as a crafting station in each supported viewer.
+
+### Wireless terminal
+
+An item that binds to a Hub you own and opens the same storage grid from anywhere. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded.
+
+### Sharing
+
+Allow specific players to access a network. V1 networks are owner-only; the network record will carry an optional access list from the start so sharing does not need a data migration.
+
+### Hopper and pipe automation
+
+Expose the network through Fabric's Transfer API so hoppers and modded pipes can insert items. Extraction can follow later with a simple filter or mode, since the grid has no fixed slots.
+
+### Quality of life
+
+Sorting options, item pinning, deposit-all buttons, sounds, particles, advancements and a config file.
+
+### Multiple blocks
+
+Cables, separate drives or separate terminals only if the single-block hub feels limiting in practice.
+
+## Not planned
+
+- Power or energy
+- Autocrafting, where the network crafts without a player using a crafting grid
+- Fluids
+- Per-disk item type limits

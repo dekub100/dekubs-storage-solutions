@@ -1,0 +1,50 @@
+# dekub's storage solutions
+
+A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
+
+**Status:** early development. The Fabric 26.3 project skeleton builds and loads in a development server, but no playable release has been published yet.
+
+## Planned features
+
+- **One block:** the Storage Hub combines the disk bay and the storage terminal.
+- **Removable disks:** each disk is an item that keeps its stored items when removed from a hub.
+- **Open-ended disk tiers:** V1 starts with 1,000, 5,000, 25,000 and 100,000 item capacities. More tiers can be added later without rewriting the storage logic.
+- **No fixed disk bay limit:** the hub holds an open-ended, ordered list of installed disks shown in a scrollable or paged bay.
+- **Searchable item grid:** search by item name, browse a paged grid with counts, and withdraw stacks or single items.
+- **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
+- **Optional recipe viewer support after V1:** a crafting grid that pulls from storage with "+" transfer for EMI (through the PF-EMI community port on 26.3), JEI and REI. None of them will be required at runtime.
+
+## Requirements
+
+- Minecraft 26.3
+- Fabric Loader 0.20.1 or newer
+- Fabric API 0.170.0+26.3
+- Java 25
+
+All players, including the server, run Fabric Loader, Fabric API and the same mod jar. Vanilla clients are not supported.
+
+## Documentation
+
+| File | Contents |
+| --- | --- |
+| [ROADMAP.md](ROADMAP.md) | Planned features for V1 and later, plus what is out of scope |
+| [docs/design.md](docs/design.md) | Architecture, data model, networking and post-V1 design |
+| [docs/development.md](docs/development.md) | Build and test commands, project layout and research workflow |
+| [research/](research/) | Dated notes with sources for API and version checks made before coding |
+
+## Building
+
+```bash
+./gradlew build          # compile and build the mod jar
+./gradlew test           # unit tests for the storage model
+./gradlew runServer      # dedicated development server with the mod loaded
+./gradlew runClient      # development client, needs a display
+```
+
+The mod jar is written to `build/libs/dekubs-storage-<version>.jar`.
+
+On the first `runServer`, the server stops and creates `run/eula.txt`. Review the Minecraft EULA and set `eula=true` in that file to run the development server. The `run/` directory is ignored by git.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
