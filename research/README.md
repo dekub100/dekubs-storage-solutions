@@ -1,0 +1,19 @@
+# Research
+
+Dated notes recording the API, version and behavior checks made before implementing parts of the mod. Each note lists its sources and the branch, commit or page date checked so findings can be re-verified later.
+
+## Notes
+
+| Date | Topic | File |
+| --- | --- | --- |
+| 2026-12-25 | 26.3 toolchain, template versions and build verification | [2026-12-25-toolchain-26.3.md](2026-12-25-toolchain-26.3.md) |
+| 2026-12-25 | Fabric 26.3 APIs: data components, SavedData, block entities, menus, screens, networking | [2026-12-25-fabric-apis-26.3.md](2026-12-25-fabric-apis-26.3.md) |
+| 2026-12-25 | Open-source storage mods checked for reference patterns | [2026-12-25-storage-mod-references.md](2026-12-25-storage-mod-references.md) |
+| 2026-12-25 | Recipe viewers (PF-EMI, JEI, REI) and crafting grid "+" transfer | [2026-12-25-recipe-viewer-and-crafting-grid.md](2026-12-25-recipe-viewer-and-crafting-grid.md) |
+
+## Rules
+
+- One file per topic, named `YYYY-MM-DD-topic.md`.
+- Every note lists source URLs and the branch, commit or page date checked.
+- Mark anything not yet verified under Open items. Do not implement from an open item.
+- Re-verify notes when the toolchain or Minecraft version changes, and update the `Last verified` date.
