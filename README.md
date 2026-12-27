@@ -2,17 +2,9 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete in development. The Fabric 26.3 project builds and loads in a development server, but client visuals and the full V1 checklist still need a real client run before a release.
+**Status:** V1 feature complete and tested in a development server and client. Not yet released.
 
-## 🤖 AI-Generated
-
-This project was written entirely by AI ([OpenCode](https://github.com/anomalyco/opencode) with DeepSeek V4.1 Flash). I test it to make sure it works, but the approach isn't always idiomatic. Issues and PRs are very welcome.
-
-It's a personal project: built for my own setup and shared publicly as-is, in case someone else finds it useful. No support commitment: if it works for you too, great.
-
-This mod is currently purpose-built for one server. Do not expect updates or regular maintenance unless I decide otherwise.
-
-## Planned features
+## Features
 
 - **One block:** the Storage Hub combines the disk bay and the storage terminal.
 - **Removable disks:** each disk is an item that keeps its stored items when removed from a hub.
@@ -22,7 +14,16 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - **Searchable item grid:** search by item name, item ID or `@namespace` such as `@dekubs`, browse a paged grid with counts, and withdraw stacks or single items.
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
 - **Server admin cleanup:** `/dekubs_storage orphans list` lists uninstalled disk records, and `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID.
-- **Optional recipe viewer support after V1:** a crafting grid that pulls from storage with "+" transfer for EMI (through the PF-EMI community port on 26.3), JEI and REI. None of them will be required at runtime.
+
+Post-V1 plans, including recipe viewer support, are in [ROADMAP.md](ROADMAP.md).
+
+## 🤖 AI-Generated
+
+This project was written entirely by AI ([OpenCode](https://github.com/anomalyco/opencode) with DeepSeek V4.1 Flash). I test it to make sure it works, but the approach isn't always idiomatic. Issues and PRs are very welcome.
+
+It's a personal project: built for my own setup and shared publicly as-is, in case someone else finds it useful. No support commitment: if it works for you too, great.
+
+This mod is currently purpose-built for one server. Do not expect updates or regular maintenance unless I decide otherwise.
 
 ## Requirements
 
@@ -34,6 +35,8 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 
 All players, including the server, run Fabric Loader, Fabric API and the same mod jar. Vanilla clients are not supported.
 
+The mod targets Minecraft 26.3 only. Backports to older Minecraft versions are not planned unless someone else contributes and maintains them.
+
 ## Documentation
 
 | File | Contents |
@@ -41,6 +44,7 @@ All players, including the server, run Fabric Loader, Fabric API and the same mo
 | [ROADMAP.md](ROADMAP.md) | Planned features for V1 and later, plus what is out of scope |
 | [docs/design.md](docs/design.md) | Architecture, data model, networking and post-V1 design |
 | [docs/development.md](docs/development.md) | Build and test commands, project layout and research workflow |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report issues, prepare changes and test them |
 | [research/](research/) | Dated notes with sources for API and version checks made before coding |
 
 ## Building
@@ -54,7 +58,7 @@ All players, including the server, run Fabric Loader, Fabric API and the same mo
 
 The mod jar is written to `build/libs/dekubs-storage-<version>.jar`.
 
-On the first `runServer`, the server stops and creates `run/eula.txt`. Review the Minecraft EULA and set `eula=true` in that file to run the development server. The `run/` directory is ignored by git.
+See [docs/development.md](docs/development.md) for the first-run EULA step, project layout and development workflow.
 
 ## License
 

@@ -61,6 +61,7 @@ Cables, separate drives or separate terminals only if the single-block hub feels
 
 ## Not planned
 
+- Backports to older Minecraft versions, unless someone else contributes and maintains them
 - Power or energy
 - Autocrafting, where the network crafts without a player using a crafting grid
 - Fluids
