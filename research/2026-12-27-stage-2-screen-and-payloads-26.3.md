@@ -495,4 +495,16 @@ Resolved during implementation (2026-12-27):
 - Payload cap raised with the page size: `ByteBufCodecs.list(72)` for `entries`. `PayloadSizeTest` passes for representative pages: 72 plain entries 1502 bytes, 72 component-rich shulkers 60468 bytes, 72 moderately long written books 584692 bytes, extreme 72 long books 7232884 bytes (reported as over the 1 MiB limit).
 - Added JUnit coverage for `@namespace` search and the same-cursor-item helper; suite now has 32 tests and passes. `./gradlew build` passes and headless `./gradlew runServer` logs `Done` with the mod loaded.
 
+
+### Second owner follow-up (2026-12-27)
+
+- Owner feedback after the 256 x 360 layout: readability much better; remaining issues were item and block icons peeking outside slot cells by a pixel, clipping at GUI scale 3 and 4 on a 1080p display, and low contrast on the `Page x / y` labels.
+- Slot frame finding: vanilla draws a 16 x 16 item at `Slot.x, Slot.y`, and a slot background frame must be 18 x 18 with a 16 x 16 interior at `slotX .. slotX + 15`. The earlier 16 x 16 frame left only a 14 x 14 interior when drawing items at `slotX + 1`, so blocks overflowed. The texture generator now stamps 18 x 18 frames at `slotX - 1, slotY - 1` for grid, disk bay and player slots, and items draw at `slotX, slotY`.
+- Viewport scaling verified in 26.3 sources: `Screen.extractRenderStateWithTooltipAndSubtitles` is final and calls `extractBackground`, `extractRenderState`, then `extractDeferredElements`. Overriding `extractBackground` and `extractRenderState` to push `pose().translate(offsetX, offsetY)` and `pose().scale(scale, scale)` scales our texture, widgets, slot contents, carried item and labels together. `Screen.resize` calls `repositionElements`, which rebuilds widgets through `init()`, so the fit scale is recomputed on window resize. Setting `leftPos` and `topPos` to 0 lets panel-local coordinates match the transformed space.
+- Fit calculation: `renderScale = min(1, (width - 2 * 4) / 256, (height - 2 * 4) / 360)` with offsets `(width - 256 * scale) / 2` and `(height - 360 * scale) / 2`. At GUI scale 2 on 1080p scale is 1; at scale 3 and 4 it shrinks to fit the viewport.
+- Input coordinate conversion verified: `MouseButtonEvent` is a record `(double x, double y, MouseButtonInfo buttonInfo)`, and `buttonInfo()` preserves button and modifiers. `mouseClicked`, `mouseReleased`, `mouseDragged`, `mouseScrolled` and `mouseMoved` convert screen coordinates to logical coordinates with `(coord - offset) / scale` before delegating. This keeps search field clicks and drags, buttons, inventory slots and custom grid/disk clicks aligned.
+- Tooltip coordinate finding: deferred tooltips render after our pose is popped, using absolute `xo, yo` passed at schedule time. Custom grid and disk tooltips therefore pass the stored physical mouse coordinates, and `extractTooltip` is overridden to use the same physical coordinates for real player slots while preserving `showTooltipWithItemInHand` behavior.
+- Page labels now use the same dark plate with white text as empty-state messages.
+- Not automatically verifiable client visuals: exact appearance at GUI scales 1, 2, 3, 4 and Auto, tooltip placement while scaled, and drag behavior in real slots. The owner should re-check these.
+
 Last verified: 2026-12-27
