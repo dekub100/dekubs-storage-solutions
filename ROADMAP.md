@@ -29,9 +29,17 @@ Recipe viewers can fill the grid from a recipe with their "+" transfer button, i
 
 All viewers stay optional at runtime. No viewer is required to install or play the mod. The hub will also register as a crafting station in each supported viewer.
 
+### Network records
+
+Move network identity, owner, name and the ordered installed disk list into server-wide saved data, leaving the hub block entity as a reference to its network. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded. No save migration is planned; the mod has no permanent worlds yet.
+
 ### Wireless terminal
 
 An item that binds to a Hub you own and opens the same storage grid from anywhere. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded.
+
+### Wireless access point
+
+A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name on its tooltip. It opens a small insert-only screen for now, with one insert slot that can also accept hoppers later. Networks are addressed by UUID, with the name used for display only.
 
 ### Sharing
 

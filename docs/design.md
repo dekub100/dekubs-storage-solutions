@@ -13,7 +13,7 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 ## Invariants
 
 1. **The server is the source of truth.** The client sends requests containing a network ID, a normalized item key with count 1, and an amount. The server checks menu state, ownership, bounds and capacity, then performs the action.
-2. **One copy of the truth.** Storage consists of the `SavedData` records plus the disk items installed in hub block entities. Grid pages, totals, tooltips and caches are derived.
+2. **One copy of the truth.** Storage consists of the `SavedData` records plus the disk items installed in hub block entities. Grid pages, totals, tooltips and caches are derived. The planned network record stage moves the installed disk list into saved data too, leaving hub block entities with only a network reference.
 3. **A disk UUID can be installed in at most one hub at a time.** Installing a disk that is already installed elsewhere is refused.
 4. **Deposits fill disks in installed order; withdrawals drain in installed order.** Each disk respects its own capacity.
 5. **Removing a disk needs no overflow handling.** Its items leave the network with it.
@@ -31,7 +31,7 @@ SavedData       Map<UUID, DiskRecord> records plus a network-to-installed-disks 
 HubBlockEntity  networkId: UUID, owner: UUID, disks: List<ItemStack>
 DiskSummary     derived component(capacity, stored, types) for tooltips
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
-Cache           aggregated view across installed disks, invalidated on change
+Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
 ```
 
 ### Disks and tiers
@@ -53,7 +53,7 @@ Storing disk contents in world-level `SavedData` instead of inside the hub block
 
 ### Storage Hub block entity
 
-- Stores its network UUID, owner UUID and an ordered `List<ItemStack>` of installed disks. Totals and aggregates are derived at runtime, not persisted.
+- Stores its network UUID, owner UUID and an ordered `List<ItemStack>` of installed disks. Totals and aggregates are derived at runtime, not persisted. This changes in the planned network record stage: owner and installed disks move into a `NetworkRecord` in saved data, and the block entity keeps only the network UUID.
 - The installed disk list is saved as a list, not a fixed-size container.
 - On placement, the hub receives a new network UUID and the placing player as owner.
 - Breaking the hub drops the block item and every installed disk. The disks keep their contents. The network record is removed.
@@ -68,12 +68,12 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
 - The storage grid, disk bay, search bar, sorting and paging are custom screen elements driven by server-sent pages.
 - Disk bay actions and grid actions are custom payloads:
   - From a player inventory slot or the carried cursor stack, the server moves a disk into the hub's installed list.
-  - Clicking an installed disk requests removal. The server moves it to the player inventory or drops it at the player.
+  - Clicking an installed disk requests removal by disk UUID, never by list index. The server moves it to the player inventory or drops it at the player.
   - Shift-clicking a player inventory disk follows the menu's quick-move path and installs it.
   - Shift-clicking a player inventory stack deposits it into the network.
-  - Clicking a grid entry sends a take request. The server withdraws items and inserts them into the player inventory, dropping overflow at the player.
+  - Clicking a grid entry sends a take request with an amount (left click a stack, right click one). The server clamps the amount, withdraws items and inserts them into the player inventory, dropping overflow at the player.
 - The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes.
-- Grid pages default to 9 columns by 5 rows, 45 entries. Disk bay pages default to 9 columns by 2 rows, 18 entries. Page sizes are constants.
+- Grid pages default to 9 columns by 5 rows, 45 entries. Disk bay pages default to 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 220 x 230 logical area on a 256 x 256 texture canvas.
 
 ## Networking and server authority
 
@@ -81,16 +81,15 @@ All custom messages are Fabric custom payloads registered in the common initiali
 
 Client to server requests include:
 
-- Grid requests with network ID, query, page and sort mode.
-- Disk bay page requests, or disk bay state included in the same sync.
-- Take requests with network ID, item key, amount and click modifier.
-- Install and remove disk requests with network ID and the source slot or disk index.
+- State requests with network ID, request ID, query, grid page, disk page and sort mode. The disk bay is folded into the same state snapshot, so there is no separate disk bay request.
+- Take requests with network ID, item key and requested amount. Left click requests a stack amount and right click requests one; the server clamps to the item's real max stack size and the stored count. A named take mode can be added later if shift or half-stack semantics are wanted.
+- Install held disk requests with network ID; the server reads the carried stack.
+- Remove disk requests with network ID and disk UUID.
 
 Server to client messages include:
 
-- Grid page data with entries, paging, total item types, used capacity and total capacity.
-- Disk bay data with installed disk entries, their stored amounts and capacities, and totals.
-- Action results or error messages.
+- Bounded state snapshots with request ID echo, query, sort, accepted pages, grid entries, disk bay entries, total counts, stored capacity and total capacity. Grid entries are capped at 45 and disk bay entries at 18.
+- Action results with success flag and error code.
 
 Server checks for every request:
 
@@ -99,9 +98,9 @@ Server checks for every request:
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
 
-The server never trusts client counts, item data or derived totals. Item keys from the client are normalized stacks with count 1, and the server re-derives the stored data. Search requests are debounced on the client, for example around 200 ms, so typing does not flood the server with packets. Paged responses keep payload size bounded regardless of network size.
+The server never trusts client counts, item data or derived totals. Item keys from the client are normalized stacks with count 1, and the server re-derives the stored data. Search requests are debounced on the client for 200 ms, so typing does not flood the server with packets. Paged responses keep payload size bounded regardless of network size.
 
-Aggregation across installed disks is cached and invalidated on install, remove, deposit, take and load. Large numbers of disks should not be scanned from scratch on every request.
+Stage 2 recomputes aggregation and network summary from the installed disks on every state request and mutation sync, storing no server aggregate cache. The client keeps only the last bounded page snapshot. This is a deliberate Stage 2 shortcut to revisit if profiling shows scanning disk lists is noticeable; when a server aggregate cache is added, invalidate it on install, remove, deposit, take and load.
 
 ## Ownership and sharing
 
@@ -122,9 +121,28 @@ Aggregation across installed disks is cached and invalidated on install, remove,
 - Viewer plugins register the hub as a crafting station or catalyst and mark the crafting area as a recipe area.
 - EMI (PF-EMI), JEI and REI are compile-only dependencies. They are isolated by viewer, never required at runtime, and not listed as hard dependencies in `fabric.mod.json`.
 
+### Network records
+
+The planned network record stage moves network identity out of hub block entities and into server-wide saved data:
+
+- A `NetworkStore` saved data holds `NetworkRecord` entries with network ID, owner, display name, ordered installed disk list and an optional access list.
+- The hub block entity keeps only its network ID. Placement creates the network record, and breaking the hub removes it and drops its installed disks.
+- `DiskStore` operations resolve a network's installed disks from the network record instead of receiving them from a hub block entity.
+- No save migration is needed while the mod has no permanent worlds, so the saved-data shape can change freely.
+
 ### Wireless terminal
 
 An item that stores a bound network UUID and owner UUID as data components. Using it on a hub you own binds it. Using the bound terminal opens the same menu backed by the network UUID in saved data instead of a block position, so it works while the hub's chunk is unloaded. Access requires owner or share-list permission. Default range is unlimited within the same dimension.
+
+### Wireless access point
+
+A second placeable block that inserts items into a bound network from anywhere in any dimension:
+
+- The access point item carries a `bound_network` UUID and a cached network display name for its tooltip. Shift-right-click a hub you own to bind it, overwriting any previous binding.
+- Placing the block copies the binding from the item. Breaking it drops the item with the binding intact.
+- Networking is addressed by UUID, with the network name used only for display. Coordinates and names are not lookup keys, so unloaded chunks, hub moves and rebuilds do not cause accidental rebinding.
+- The screen is insert-only for now: player inventory plus one insert slot that deposits into the network and keeps any leftovers. The same slot is the future target for hopper and pipe insertion.
+- Access is checked against the network owner. If the network record no longer exists, the block stays placed, reports disconnected and refuses use.
 
 ### Automation
 
