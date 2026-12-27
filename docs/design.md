@@ -37,11 +37,20 @@ Aggregate view  computed on demand across installed disks (Stage 2; server cache
 ### Disks and tiers
 
 - A disk item carries the `dekubs_storage:disk_id` data component with a UUID.
-- A tier definition is an entry with an ID, capacity, item and display name. V1 registers four tiers: 1,000, 5,000, 25,000 and 100,000 items. Adding more tiers is additive and does not touch storage logic.
+- A tier definition is an entry with an ID, capacity, item and display name. V1 registers five tiers: 1,000, 5,000, 25,000, 100,000 and 250,000 items. Adding more tiers is additive and does not touch storage logic.
 - Capacity counts total individual items. There is no per-disk item type limit.
 - A `DiskRecord` stores capacity and item entries. It has no owner field.
 - Empty records can be created lazily on first use and removed when a disk is destroyed while empty.
-- A `DiskRecord` for a destroyed disk item stays in saved data until a cleanup command or sweep removes it. This is a known trade-off of the single-store design and acceptable for a small server.
+- A `DiskRecord` for a destroyed disk item stays in saved data until an admin removes it. This is a known trade-off of the single-store design and acceptable for a small server.
+
+### Recipes and upgrades
+
+- The Storage Hub, the Storage Chip part and the tier 1 disk use shaped recipes.
+- Tier 2 through tier 5 disks use the `dekubs_storage:disk_upgrade` custom crafting recipe. Its shape is a 3x3 ring of the next material around the previous tier disk.
+- The upgrade result copies the source disk item's component patch, so `disk_id`, custom name and other components carry over to the new tier. The recipe preview updates `disk_summary` only; it never touches saved data.
+- When the crafted result is actually taken, `DiskItem.onCraftedPostProcess` raises the existing `DiskRecord` capacity to the new tier without moving or rewriting its items. Fresh disks without a `disk_id` get their record and tier capacity on first install as usual.
+- Recipe unlock advancements exist for all seven recipes. The custom recipe serializer is registered in common init and synchronized with Fabric's recipe sync API so clients and recipe viewers can decode it.
+- Storage Chip and Storage Disk (Tier 5) use placeholder item textures for now.
 
 ### Why world-level saved data
 
@@ -108,7 +117,11 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ## Ownership and sharing
 
-- V1 networks are owner-only. Other players opening a hub see a short denial message and no storage data.
+- V1 networks are owner-only. Other players opening a hub or right-clicking one with a disk see a short denial message and no storage data. Sneak-right-click removal and direct disk installation use the same owner check.
+- Hubs placed by commands such as `/setblock` without an owner stay inert. Placing a hub with the block item is the supported way to create an owned hub.
+- Installing a disk that is already installed in any hub is refused with a message. Creative-mode copies of a disk share its UUID and record; isolating copies is not planned for V1.
+- Deposits on a hub with no installed disks report "No storage disks installed". A full network reports "Not enough free storage space". Quick-move actions refuse with an inventory-full message instead of dropping overflow.
+- Uninstalled disk records can be inspected with `/dekubs_storage orphans list` and deleted with `/dekubs_storage orphans delete <uuid>`, both requiring gamemaster permission. Typing the full UUID is the confirmation. Deleting a record while a matching disk item still exists means that item starts empty on its next install. There is no automatic prune, because a disk in a chest or unloaded chunk is indistinguishable from a destroyed disk.
 - The network record includes an optional access list field from the start. Sharing can then add players to that list without migrating existing saved data.
 
 ## Post-V1 design

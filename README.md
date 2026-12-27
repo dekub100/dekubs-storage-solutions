@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** early development. The Fabric 26.3 project skeleton builds and loads in a development server, but no playable release has been published yet.
+**Status:** V1 feature complete in development. The Fabric 26.3 project builds and loads in a development server, but client visuals and the full V1 checklist still need a real client run before a release.
 
 ## 🤖 AI-Generated
 
@@ -16,10 +16,12 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 
 - **One block:** the Storage Hub combines the disk bay and the storage terminal.
 - **Removable disks:** each disk is an item that keeps its stored items when removed from a hub.
-- **Open-ended disk tiers:** V1 starts with 1,000, 5,000, 25,000 and 100,000 item capacities. More tiers can be added later without rewriting the storage logic.
+- **Open-ended disk tiers:** V1 starts with 1,000, 5,000, 25,000, 100,000 and 250,000 item capacities. Disks upgrade through crafting without losing their stored items, and more tiers can be added later without rewriting the storage logic.
+- **Recipes:** the Storage Hub, a Storage Chip part and all five disk tiers are craftable, with recipe book unlocks.
 - **No fixed disk bay limit:** the hub holds an open-ended paged bay of fixed disk slots, so disks stay where they are placed.
-- **Searchable item grid:** search by item name, browse a paged grid with counts, and withdraw stacks or single items.
+- **Searchable item grid:** search by item name, item ID or `@namespace` such as `@dekubs`, browse a paged grid with counts, and withdraw stacks or single items.
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
+- **Server admin cleanup:** `/dekubs_storage orphans list` lists uninstalled disk records, and `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID.
 - **Optional recipe viewer support after V1:** a crafting grid that pulls from storage with "+" transfer for EMI (through the PF-EMI community port on 26.3), JEI and REI. None of them will be required at runtime.
 
 ## Requirements

@@ -5,15 +5,17 @@ This is a plan for the mod, not a release schedule. V1 focuses on simple, reliab
 ## V1: core storage
 
 - **Storage Hub block:** craftable, drops itself and any installed disks when broken. The block combines the disk bay and the terminal.
-- **Storage disks:** four starting tiers with capacities of 1,000, 5,000, 25,000 and 100,000 items. Capacity counts total items, with no limit on item types per disk. The tier list is open ended so more tiers are a registration and data change.
-- **Unlimited disk bay:** the hub holds an ordered server-side list of installed disks, shown in a paged or scrollable bay with no fixed slot cap.
-- **Searchable grid:** search by item display name or item ID, case-insensitive, and browse a paged grid of stored items with counts.
-- **Storage actions:** left-click a stored item to take a stack, right-click to take one item, and shift-click a player inventory stack to deposit it into the network.
-- **Disk handling:** install disks from the player inventory or carried cursor stack, and remove an installed disk back to the player inventory or drop it at their feet. Items stay on the disk through install, removal and moving it to another hub.
-- **Capacity display:** show used and total capacity and the number of stored item types.
+- **Storage disks:** five starting tiers with capacities of 1,000, 5,000, 25,000, 100,000 and 250,000 items. Capacity counts total items, with no limit on item types per disk. The tier list is open ended so more tiers are a registration and data change.
+- **Crafting and upgrades:** the hub, a Storage Chip part and all disk tiers have recipes and recipe book unlocks. Upgrading a disk in the crafting table keeps its disk ID, stored items and custom name while raising its capacity.
+- **Unlimited disk bay:** the hub holds installed disks in fixed sparse slots, shown in a paged bay with 18 slots per page and one trailing empty page for placement.
+- **Searchable grid:** search by item display name, item ID or `@namespace` such as `@dekubs`, case-insensitive, and browse a paged grid of stored items with counts.
+- **Storage actions:** left-click a stored item to take a stack, right-click to take one item, and shift-click a player inventory stack to deposit it into the network. Carried stacks can also be deposited by clicking the grid.
+- **Disk handling:** pick up a disk from the player inventory onto the cursor, click an empty bay cell to install it or an occupied cell to swap, and click an installed disk to pick it up. Shift-click moves disks or deposited stacks between the inventory and the bay or network; quick-move actions never drop overflow. Items stay on the disk through install, removal and moving it to another hub. Closing the screen returns or drops carried items safely.
+- **Capacity display:** show used and total capacity, with no item type count.
 - **Player inventory:** available in the same screen as the storage grid, with normal click, drag and shift-click behavior.
-- **Owner-only networks:** only the owner of a placed hub can use it. Disks are not owner-locked, so anyone holding a disk can install it in their own hub and read its contents.
+- **Owner-only networks:** only the owner of a placed hub can use it. Non-owners see a denial message. Disks are not owner-locked, so anyone holding a disk can install it in their own hub and read its contents. Hubs placed by commands without an owner stay inert.
 - **Persistence:** stored items survive restarts, chunk unloads and moving disks between hubs. The server is authoritative for every storage action.
+- **Orphan cleanup:** `/dekubs_storage orphans list` and `/dekubs_storage orphans delete <uuid>` let an admin inspect and remove uninstalled disk records.
 
 ## After V1
 
