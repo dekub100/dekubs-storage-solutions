@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -48,6 +49,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 		BlockHitResult hitResult
 	) {
 		if (!DiskTiers.isDiskItem(itemStack)) {
+			if (itemStack.getItem() instanceof BlockItem) {
+				return openHub(level, pos, player);
+			}
 			return InteractionResult.TRY_WITH_EMPTY_HAND;
 		}
 		if (level.isClientSide()) {
@@ -106,6 +110,10 @@ public class StorageHubBlock extends BaseEntityBlock {
 			player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
 			return InteractionResult.SUCCESS;
 		}
+		return openHub(level, pos, player);
+	}
+
+	private static InteractionResult openHub(Level level, BlockPos pos, Player player) {
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
 		}

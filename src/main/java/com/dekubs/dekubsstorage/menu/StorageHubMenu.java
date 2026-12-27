@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
 import com.dekubs.dekubsstorage.network.InstallHeldDiskPayload;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
@@ -10,6 +11,7 @@ import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageSort;
 import com.dekubs.dekubsstorage.network.StorageStateRequestPayload;
 import com.dekubs.dekubsstorage.network.TakeItemPayload;
+import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.AggregatedEntry;
@@ -43,8 +45,8 @@ import org.jspecify.annotations.Nullable;
 
 public class StorageHubMenu extends AbstractContainerMenu {
 	public static final int PLAYER_SLOTS = 36;
-	public static final int INVENTORY_LEFT = 8;
-	public static final int INVENTORY_TOP = 148;
+	public static final int INVENTORY_LEFT = 16;
+	public static final int INVENTORY_TOP = 162;
 
 	private final @Nullable StorageHubBlockEntity hub;
 	private final BlockPos pos;
@@ -180,6 +182,34 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			return;
 		}
 		ItemStack serverKey = match.key().copyWithCount(1);
+		TakeMode mode = payload.mode() == null ? TakeMode.CURSOR : payload.mode();
+		if (mode == TakeMode.CURSOR) {
+			int capacity = cursorTakeCapacity(this.getCarried(), serverKey);
+			if (capacity <= 0) {
+				this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+				return;
+			}
+			int effectiveAmount = clampTakeAmount(payload.amount(), capacity, match.count());
+			int taken = effectiveAmount <= 0
+				? 0
+				: store.take(this.networkId, this.hub.getInstalledDisks(), serverKey, effectiveAmount);
+			if (taken <= 0) {
+				this.sendActionResult(player, false, StorageError.UNKNOWN_ITEM);
+				this.pushState(player);
+				return;
+			}
+			this.hub.setChanged();
+			ItemStack carried = this.getCarried();
+			if (carried.isEmpty()) {
+				this.setCarried(serverKey.copyWithCount(taken));
+			} else {
+				carried.grow(taken);
+				this.setCarried(carried);
+			}
+			this.sendActionResult(player, true, StorageError.NONE);
+			this.pushState(player);
+			return;
+		}
 		int effectiveAmount = clampTakeAmount(payload.amount(), serverKey.getMaxStackSize(), match.count());
 		int taken = effectiveAmount <= 0
 			? 0
@@ -191,6 +221,36 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		}
 		this.hub.setChanged();
 		player.getInventory().placeItemBackInInventory(serverKey.copyWithCount(taken), true, Prediction.SERVER_ONLY);
+		this.sendActionResult(player, true, StorageError.NONE);
+		this.pushState(player);
+	}
+
+	public void handleDepositCarried(ServerPlayer player, DepositCarriedPayload payload) {
+		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player) || this.hub == null) {
+			return;
+		}
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		if (!isValidTakeAmount(payload.amount())) {
+			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+			return;
+		}
+		ItemStack carried = this.getCarried();
+		if (carried.isEmpty()) {
+			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+			return;
+		}
+		int requested = Math.min(payload.amount(), carried.getCount());
+		DiskStore store = DiskStore.get(level);
+		int accepted = store.deposit(this.networkId, this.hub.getInstalledDisks(), carried, requested);
+		if (accepted <= 0) {
+			this.sendActionResult(player, false, StorageError.NO_SPACE);
+			return;
+		}
+		carried.shrink(accepted);
+		this.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
+		this.hub.setChanged();
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
 	}
@@ -392,6 +452,17 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		}
 		long limit = Math.max(0L, Math.min((long) maxStackSize, storedCount));
 		return (int) Math.min((long) requestedAmount, limit);
+	}
+
+	static int cursorTakeCapacity(ItemStack carried, ItemStack serverKey) {
+		int maxStackSize = serverKey.getMaxStackSize();
+		if (carried == null || carried.isEmpty()) {
+			return maxStackSize;
+		}
+		if (!ItemStack.isSameItemSameComponents(carried, serverKey)) {
+			return 0;
+		}
+		return Math.max(0, maxStackSize - carried.getCount());
 	}
 
 	static boolean isValidQuery(String query) {

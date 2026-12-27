@@ -128,6 +128,18 @@ class StorageHubMenuLogicTest {
 	}
 
 	@Test
+	void cursorTakeCapacityChecksStackSizeAndMatchingCarriedItem() {
+		ItemStack stone = new ItemStack(Items.STONE);
+		ItemStack snowball = new ItemStack(Items.SNOWBALL);
+		assertEquals(64, StorageHubMenu.cursorTakeCapacity(ItemStack.EMPTY, stone));
+		assertEquals(16, StorageHubMenu.cursorTakeCapacity(ItemStack.EMPTY, snowball));
+		assertEquals(40, StorageHubMenu.cursorTakeCapacity(new ItemStack(Items.STONE, 24), stone));
+		assertEquals(0, StorageHubMenu.cursorTakeCapacity(new ItemStack(Items.STONE, 64), stone));
+		assertEquals(0, StorageHubMenu.cursorTakeCapacity(new ItemStack(Items.DIRT, 1), stone));
+		assertEquals(16, StorageHubMenu.cursorTakeCapacity(null, snowball));
+	}
+
+	@Test
 	void keyNormalizationRejectsEmptyAndIgnoresClientCount() {
 		ItemStack client = new ItemStack(Items.STONE, 37);
 		client.set(DataComponents.CUSTOM_NAME, Component.literal("Key"));

@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.client.screen;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
 import com.dekubs.dekubsstorage.network.InstallHeldDiskPayload;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
@@ -11,6 +12,7 @@ import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageSort;
 import com.dekubs.dekubsstorage.network.StorageStateRequestPayload;
 import com.dekubs.dekubsstorage.network.TakeItemPayload;
+import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -40,46 +42,46 @@ import org.jspecify.annotations.Nullable;
 public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
 
-	private static final int IMAGE_WIDTH = 220;
-	private static final int IMAGE_HEIGHT = 230;
+	private static final int IMAGE_WIDTH = 256;
+	private static final int IMAGE_HEIGHT = 248;
 
-	private static final int TITLE_X = 8;
+	private static final int TITLE_X = 16;
 	private static final int TITLE_Y = 6;
-	private static final int SEARCH_X = 8;
+	private static final int SEARCH_X = 16;
 	private static final int SEARCH_Y = 18;
-	private static final int SEARCH_WIDTH = 64;
-	private static final int SEARCH_HEIGHT = 12;
-	private static final int SORT_X = 76;
+	private static final int SEARCH_WIDTH = 84;
+	private static final int SEARCH_HEIGHT = 14;
+	private static final int SORT_X = 104;
 	private static final int SORT_Y = 18;
-	private static final int SORT_WIDTH = 52;
-	private static final int SORT_HEIGHT = 12;
-	private static final int INSTALL_X = 132;
+	private static final int SORT_WIDTH = 58;
+	private static final int SORT_HEIGHT = 14;
+	private static final int INSTALL_X = 166;
 	private static final int INSTALL_Y = 18;
-	private static final int INSTALL_WIDTH = 80;
-	private static final int INSTALL_HEIGHT = 12;
+	private static final int INSTALL_WIDTH = 74;
+	private static final int INSTALL_HEIGHT = 14;
 
-	private static final int GRID_X = 8;
-	private static final int GRID_Y = 38;
+	private static final int GRID_X = 16;
+	private static final int GRID_Y = 44;
 	private static final int CELL_SIZE = 16;
 	private static final int CELL_PITCH = 18;
-	private static final int DISK_BAY_X = 178;
-	private static final int DISK_BAY_Y = 38;
+	private static final int DISK_BAY_X = 204;
+	private static final int DISK_BAY_Y = 44;
 
-	private static final int GRID_PREV_X = 8;
-	private static final int GRID_PAGE_Y = 126;
-	private static final int PAGE_BUTTON_WIDTH = 52;
-	private static final int PAGE_BUTTON_HEIGHT = 12;
-	private static final int GRID_NEXT_X = 118;
+	private static final int GRID_PREV_X = 16;
+	private static final int GRID_PAGE_Y = 136;
+	private static final int PAGE_BUTTON_WIDTH = 56;
+	private static final int PAGE_BUTTON_HEIGHT = 14;
+	private static final int GRID_NEXT_X = 122;
 
-	private static final int DISK_PAGE_Y = 200;
-	private static final int DISK_PREV_X = 174;
-	private static final int DISK_BUTTON_WIDTH = 20;
-	private static final int DISK_NEXT_X = 196;
+	private static final int DISK_PAGE_Y = 208;
+	private static final int DISK_PREV_X = 204;
+	private static final int DISK_BUTTON_WIDTH = 17;
+	private static final int DISK_NEXT_X = 223;
 
 	private static final int LABEL_COLOR = 0xFF404040;
 	private static final int STATUS_COLOR = 0xFFFF5555;
 	private static final int HOVER_COLOR = 0x80FFFFFF;
-	private static final long SEARCH_DEBOUNCE_MILLIS = 200L;
+	private static final long SEARCH_DEBOUNCE_MILLIS = 50L;
 
 	private EditBox searchField;
 	private Button gridPrevButton;
@@ -114,7 +116,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.titleLabelX = TITLE_X;
 		this.titleLabelY = TITLE_Y;
 		this.inventoryLabelX = StorageHubMenu.INVENTORY_LEFT;
-		this.inventoryLabelY = 138;
+		this.inventoryLabelY = 152;
 	}
 
 	@Override
@@ -122,9 +124,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		super.init();
 		this.searchField = new EditBox(
 			this.font,
-			this.leftPos + SEARCH_X + 3,
+			this.leftPos + SEARCH_X + 4,
 			this.topPos + SEARCH_Y + 3,
-			SEARCH_WIDTH - 6,
+			SEARCH_WIDTH - 8,
 			9,
 			Component.translatable("gui.dekubs_storage.search")
 		);
@@ -208,13 +210,23 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (isInsideGrid(localX, localY)) {
 			this.clearFocus();
 			int index = this.gridIndexAt(localX, localY);
+			ItemStack carried = this.menu.getCarried();
+			if (!carried.isEmpty()) {
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+					this.sendDepositCarried(Math.min(carried.getCount(), StorageHubLimits.MAX_TAKE_AMOUNT));
+				} else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+					this.sendDepositCarried(1);
+				}
+				return true;
+			}
 			if (index >= 0 && index < this.entries.size()) {
 				StorageHubStatePayload.GridEntry entry = this.entries.get(index);
-				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-					int amount = (int) Math.min(entry.count(), (long) entry.key().getMaxStackSize());
-					this.sendTake(entry.key().copyWithCount(1), amount);
-				} else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
-					this.sendTake(entry.key().copyWithCount(1), 1);
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+					int amount = event.button() == InputConstants.MOUSE_BUTTON_LEFT
+						? (int) Math.min(entry.count(), (long) entry.key().getMaxStackSize())
+						: 1;
+					TakeMode mode = event.hasShiftDown() ? TakeMode.QUICK_MOVE : TakeMode.CURSOR;
+					this.sendTake(entry.key().copyWithCount(1), amount, mode);
 				}
 			}
 			return true;
@@ -222,7 +234,10 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (isInsideDiskBay(localX, localY)) {
 			this.clearFocus();
 			int index = this.diskIndexAt(localX, localY);
-			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && index >= 0 && index < this.diskEntries.size()) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
+				&& this.menu.getCarried().isEmpty()
+				&& index >= 0
+				&& index < this.diskEntries.size()) {
 				this.sendRemove(this.diskEntries.get(index).diskId());
 			}
 			return true;
@@ -281,7 +296,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		graphics.text(
 			this.font,
 			capacityText,
-			IMAGE_WIDTH - 8 - this.font.width(capacityText),
+			IMAGE_WIDTH - TITLE_X - this.font.width(capacityText),
 			TITLE_Y,
 			LABEL_COLOR,
 			false
@@ -290,7 +305,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.types", this.totalTypes),
 			TITLE_X,
-			30,
+			34,
 			LABEL_COLOR,
 			false
 		);
@@ -298,7 +313,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.disk_bay"),
 			DISK_BAY_X,
-			30,
+			34,
 			LABEL_COLOR,
 			false
 		);
@@ -306,7 +321,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.page", this.currentGridPage + 1, totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE)),
 			GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
-			GRID_PAGE_Y + 2,
+			GRID_PAGE_Y + 3,
 			LABEL_COLOR
 		);
 		graphics.centeredText(
@@ -321,7 +336,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 				this.font,
 				Component.translatable(this.statusError.translationKey()),
 				IMAGE_WIDTH / 2,
-				IMAGE_HEIGHT - 8,
+				IMAGE_HEIGHT - 10,
 				STATUS_COLOR
 			);
 		}
@@ -484,9 +499,20 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		ClientPlayNetworking.send(new InstallHeldDiskPayload(this.menu.networkId()));
 	}
 
-	private void sendTake(ItemStack key, int amount) {
+	private void sendTake(ItemStack key, int amount, TakeMode mode) {
 		this.statusError = null;
-		ClientPlayNetworking.send(new TakeItemPayload(this.menu.networkId(), key, Math.max(StorageHubLimits.MIN_TAKE_AMOUNT, amount)));
+		ClientPlayNetworking.send(new TakeItemPayload(
+			this.menu.networkId(),
+			key,
+			Math.max(StorageHubLimits.MIN_TAKE_AMOUNT, amount),
+			mode
+		));
+	}
+
+	private void sendDepositCarried(int amount) {
+		this.statusError = null;
+		int clampedAmount = Math.max(StorageHubLimits.MIN_TAKE_AMOUNT, Math.min(amount, StorageHubLimits.MAX_TAKE_AMOUNT));
+		ClientPlayNetworking.send(new DepositCarriedPayload(this.menu.networkId(), clampedAmount));
 	}
 
 	private void sendRemove(UUID diskId) {

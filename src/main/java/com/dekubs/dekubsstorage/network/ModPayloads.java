@@ -20,6 +20,7 @@ public final class ModPayloads {
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> serverbound = PayloadTypeRegistry.serverboundPlay();
 		serverbound.register(StorageStateRequestPayload.TYPE, StorageStateRequestPayload.STREAM_CODEC);
 		serverbound.register(TakeItemPayload.TYPE, TakeItemPayload.STREAM_CODEC);
+		serverbound.register(DepositCarriedPayload.TYPE, DepositCarriedPayload.STREAM_CODEC);
 		serverbound.register(InstallHeldDiskPayload.TYPE, InstallHeldDiskPayload.STREAM_CODEC);
 		serverbound.register(RemoveDiskPayload.TYPE, RemoveDiskPayload.STREAM_CODEC);
 
@@ -46,6 +47,16 @@ public final class ModPayloads {
 				return;
 			}
 			menu.handleTakeItem(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(DepositCarriedPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof StorageHubMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleDepositCarried(player, payload);
 		});
 		ServerPlayNetworking.registerGlobalReceiver(InstallHeldDiskPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();

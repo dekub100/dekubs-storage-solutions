@@ -59,12 +59,23 @@ class PayloadCodecTest {
 		StorageStateRequestPayload request = new StorageStateRequestPayload(network, 7, "stone", 2, 1, StorageSort.COUNT_DESC);
 		assertEquals(request, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, request));
 
-		TakeItemPayload take = new TakeItemPayload(network, namedStone(), 64);
+		TakeItemPayload take = new TakeItemPayload(network, namedStone(), 64, TakeMode.CURSOR);
 		TakeItemPayload decodedTake = TestBuffers.roundTrip(TakeItemPayload.STREAM_CODEC, take);
 		assertEquals(network, decodedTake.networkId());
 		assertEquals(64, decodedTake.amount());
+		assertEquals(TakeMode.CURSOR, decodedTake.mode());
 		assertEquals(5, decodedTake.key().getCount());
 		assertTrue(ItemStack.isSameItemSameComponents(take.key(), decodedTake.key()));
+
+		TakeItemPayload quickMove = new TakeItemPayload(network, namedStone(), 32, TakeMode.QUICK_MOVE);
+		TakeItemPayload decodedQuickMove = TestBuffers.roundTrip(TakeItemPayload.STREAM_CODEC, quickMove);
+		assertEquals(network, decodedQuickMove.networkId());
+		assertEquals(32, decodedQuickMove.amount());
+		assertEquals(TakeMode.QUICK_MOVE, decodedQuickMove.mode());
+		assertTrue(ItemStack.isSameItemSameComponents(quickMove.key(), decodedQuickMove.key()));
+
+		DepositCarriedPayload deposit = new DepositCarriedPayload(network, 37);
+		assertEquals(deposit, TestBuffers.roundTrip(DepositCarriedPayload.STREAM_CODEC, deposit));
 
 		InstallHeldDiskPayload install = new InstallHeldDiskPayload(network);
 		assertEquals(install, TestBuffers.roundTrip(InstallHeldDiskPayload.STREAM_CODEC, install));
@@ -210,6 +221,14 @@ class PayloadCodecTest {
 				assertSame(StorageError.INVALID_REQUEST, StorageError.STREAM_CODEC.decode(buffer));
 			} finally {
 				errorRaw.release();
+			}
+			ByteBuf modeRaw = Unpooled.buffer();
+			try {
+				RegistryFriendlyByteBuf buffer = TestBuffers.wrap(modeRaw);
+				buffer.writeVarInt(id < 0 ? -1 : 999);
+				assertSame(TakeMode.CURSOR, TakeMode.STREAM_CODEC.decode(buffer));
+			} finally {
+				modeRaw.release();
 			}
 		}
 	}

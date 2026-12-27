@@ -9,7 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
 
-public record TakeItemPayload(UUID networkId, ItemStack key, int amount) implements CustomPacketPayload {
+public record TakeItemPayload(UUID networkId, ItemStack key, int amount, TakeMode mode) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<TakeItemPayload> TYPE = new CustomPacketPayload.Type<>(
 		DekubsStorage.id("take_item")
 	);
@@ -21,6 +21,8 @@ public record TakeItemPayload(UUID networkId, ItemStack key, int amount) impleme
 		TakeItemPayload::key,
 		ByteBufCodecs.VAR_INT,
 		TakeItemPayload::amount,
+		TakeMode.STREAM_CODEC,
+		TakeItemPayload::mode,
 		TakeItemPayload::new
 	);
 
