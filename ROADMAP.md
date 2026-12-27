@@ -33,7 +33,9 @@ All viewers stay optional at runtime. No viewer is required to install or play t
 
 ### Network records
 
-Move network identity, owner, name and the ordered installed disk list into server-wide saved data, leaving the hub block entity as a reference to its network. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded. No save migration is planned; the mod has no permanent worlds yet.
+Move network identity, owner, name and the ordered installed disk list into server-wide saved data, leaving the hub block entity as a reference to its network. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded.
+
+The long-term network direction is inspired by Flux Networks: a network is a persistent named object with an owner, access list and storage, and blocks and items are endpoints bound to it by UUID. For now one hub anchors one network. Multiple hubs sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are not planned. A network management screen can come later. No save migration is planned; the mod has no permanent worlds yet.
 
 ### Wireless terminal
 

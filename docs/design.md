@@ -140,10 +140,14 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ### Network records
 
-The planned network record stage moves network identity out of hub block entities and into server-wide saved data:
+The long-term network direction is inspired by Flux Networks: a network is a persistent logical object, and blocks and items are endpoints that refer to it by UUID.
 
 - A `NetworkStore` saved data holds `NetworkRecord` entries with network ID, owner, display name, ordered installed disk list and an optional access list.
 - The hub block entity keeps only its network ID. Placement creates the network record, and breaking the hub removes it and drops its installed disks.
+- Endpoints resolve a network by UUID, not by block position, so they work while the hub chunk is unloaded and across dimensions. Planned endpoints are the Storage Hub (anchor and disk bay), the wireless terminal, the wireless access point and later automation targets.
+- Access checks read the network record (owner, later access list) at use time.
+- For now one hub anchors one network. Multiple hubs or disk bays sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are deliberately out of scope. If multi-hub networks are ever added, the network would survive while at least one hub anchor remains.
+- Network naming, sharing and a management screen can follow after the network record stage. Basic binding stays simple until then.
 - `DiskStore` operations resolve a network's installed disks from the network record instead of receiving them from a hub block entity.
 - No save migration is needed while the mod has no permanent worlds, so the saved-data shape can change freely.
 
