@@ -13,6 +13,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-26 | Stage 1 storage APIs: data components, SavedData, block entity save/load and registration on 26.3 | [2026-12-26-stage-1-storage-apis-26.3.md](2026-12-26-stage-1-storage-apis-26.3.md) |
 | 2026-12-27 | Stage 2 screen, widgets, payloads and server-authoritative storage actions on 26.3 | [2026-12-27-stage-2-screen-and-payloads-26.3.md](2026-12-27-stage-2-screen-and-payloads-26.3.md) |
 | 2026-12-27 | Inventory Profiles Next screen exclusion via `@IPNIgnore` | [2026-12-27-ipn-ignore.md](2026-12-27-ipn-ignore.md) |
+| 2026-12-27 | Vanilla slot hover highlight for custom grid cells | [2026-12-27-empty-slot-hover-highlight.md](2026-12-27-empty-slot-hover-highlight.md) |
 
 ## Rules
 

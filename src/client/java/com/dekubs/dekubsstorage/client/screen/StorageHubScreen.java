@@ -94,7 +94,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final int SCREEN_MARGIN = 4;
 	private static final int LABEL_COLOR = 0xFF404040;
 	private static final int STATUS_COLOR = 0xFFFF5555;
-	private static final int HOVER_COLOR = 0x80FFFFFF;
 	private static final int EMPTY_PLATE_COLOR = 0xD0202020;
 	private static final int EMPTY_TEXT_COLOR = 0xFFFFFFFF;
 	private static final Identifier SLOT_HIGHLIGHT_BACK = Identifier.withDefaultNamespace("container/slot_highlight_back");
@@ -437,27 +436,21 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
 		graphics.pose().scale(this.renderScale, this.renderScale);
 		if (this.renderHoveredSlot != null && this.renderHoveredSlot.isHighlightable()) {
-			graphics.blitSprite(
-				RenderPipelines.GUI_TEXTURED,
-				SLOT_HIGHLIGHT_BACK,
-				this.renderHoveredSlot.x - 4,
-				this.renderHoveredSlot.y - 4,
-				24,
-				24
-			);
+			renderSlotHighlightBack(graphics, this.renderHoveredSlot.x, this.renderHoveredSlot.y);
 		}
 		super.extractSlots(graphics, (int) Math.round(this.toLogicalX(mouseX)), (int) Math.round(this.toLogicalY(mouseY)));
 		if (this.renderHoveredSlot != null && this.renderHoveredSlot.isHighlightable()) {
-			graphics.blitSprite(
-				RenderPipelines.GUI_TEXTURED,
-				SLOT_HIGHLIGHT_FRONT,
-				this.renderHoveredSlot.x - 4,
-				this.renderHoveredSlot.y - 4,
-				24,
-				24
-			);
+			renderSlotHighlightFront(graphics, this.renderHoveredSlot.x, this.renderHoveredSlot.y);
 		}
 		graphics.pose().popMatrix();
+	}
+
+	private static void renderSlotHighlightBack(GuiGraphicsExtractor graphics, int slotX, int slotY) {
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK, slotX - 4, slotY - 4, 24, 24);
+	}
+
+	private static void renderSlotHighlightFront(GuiGraphicsExtractor graphics, int slotX, int slotY) {
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_FRONT, slotX - 4, slotY - 4, 24, 24);
 	}
 
 	@Override
@@ -523,13 +516,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		double localX = logicalMouseX - this.leftPos;
 		double localY = logicalMouseY - this.topPos;
 		int hoveredGrid = this.gridIndexAt(localX, localY);
-		if (hoveredGrid < 0 || hoveredGrid >= this.entries.size()) {
-			hoveredGrid = -1;
-		}
 		int hoveredDisk = this.diskIndexAt(localX, localY);
-		if (hoveredDisk < 0 || hoveredDisk >= this.diskEntries.size()) {
-			hoveredDisk = -1;
-		}
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
 		graphics.pose().scale(this.renderScale, this.renderScale);
@@ -611,23 +598,27 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	}
 
 	private void renderGrid(GuiGraphicsExtractor graphics, int hoveredIndex) {
-		for (int index = 0; index < this.entries.size(); index++) {
-			StorageHubStatePayload.GridEntry entry = this.entries.get(index);
+		int cellCount = StorageHubLimits.GRID_COLUMNS * StorageHubLimits.GRID_ROWS;
+		for (int index = 0; index < cellCount; index++) {
 			int column = index % StorageHubLimits.GRID_COLUMNS;
 			int row = index / StorageHubLimits.GRID_COLUMNS;
 			int slotX = GRID_X + column * CELL_PITCH;
 			int slotY = GRID_Y + row * CELL_PITCH;
 			if (index == hoveredIndex) {
-				graphics.fill(slotX, slotY, slotX + CELL_SIZE, slotY + CELL_SIZE, HOVER_COLOR);
+				renderSlotHighlightBack(graphics, slotX, slotY);
 			}
-			int itemX = slotX;
-			int itemY = slotY;
-			int seed = slotX + slotY * IMAGE_WIDTH;
-			ItemStack key = entry.key();
-			graphics.item(key, itemX, itemY, seed);
-			graphics.itemDecorations(this.font, key, itemX, itemY, null);
-			if (entry.count() > 1L) {
-				renderGridCount(graphics, formatCount(entry.count()), slotX, slotY);
+			if (index < this.entries.size()) {
+				StorageHubStatePayload.GridEntry entry = this.entries.get(index);
+				int seed = slotX + slotY * IMAGE_WIDTH;
+				ItemStack key = entry.key();
+				graphics.item(key, slotX, slotY, seed);
+				graphics.itemDecorations(this.font, key, slotX, slotY, null);
+				if (entry.count() > 1L) {
+					renderGridCount(graphics, formatCount(entry.count()), slotX, slotY);
+				}
+			}
+			if (index == hoveredIndex) {
+				renderSlotHighlightFront(graphics, slotX, slotY);
 			}
 		}
 		if (this.entries.isEmpty()) {
@@ -663,19 +654,23 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	}
 
 	private void renderDiskBay(GuiGraphicsExtractor graphics, int hoveredIndex) {
-		for (int index = 0; index < this.diskEntries.size(); index++) {
-			StorageHubStatePayload.DiskBayEntry entry = this.diskEntries.get(index);
+		int cellCount = StorageHubLimits.DISK_BAY_COLUMNS * StorageHubLimits.DISK_BAY_ROWS;
+		for (int index = 0; index < cellCount; index++) {
 			int column = index % StorageHubLimits.DISK_BAY_COLUMNS;
 			int row = index / StorageHubLimits.DISK_BAY_COLUMNS;
 			int slotX = DISK_BAY_X + column * CELL_PITCH;
 			int slotY = DISK_BAY_Y + row * CELL_PITCH;
 			if (index == hoveredIndex) {
-				graphics.fill(slotX, slotY, slotX + CELL_SIZE, slotY + CELL_SIZE, HOVER_COLOR);
+				renderSlotHighlightBack(graphics, slotX, slotY);
 			}
-			int itemX = slotX;
-			int itemY = slotY;
-			graphics.item(entry.stack(), itemX, itemY, slotX + slotY * IMAGE_WIDTH);
-			graphics.itemDecorations(this.font, entry.stack(), itemX, itemY, null);
+			if (index < this.diskEntries.size()) {
+				StorageHubStatePayload.DiskBayEntry entry = this.diskEntries.get(index);
+				graphics.item(entry.stack(), slotX, slotY, slotX + slotY * IMAGE_WIDTH);
+				graphics.itemDecorations(this.font, entry.stack(), slotX, slotY, null);
+			}
+			if (index == hoveredIndex) {
+				renderSlotHighlightFront(graphics, slotX, slotY);
+			}
 		}
 		if (this.diskEntries.isEmpty()) {
 			renderEmptyMessage(
