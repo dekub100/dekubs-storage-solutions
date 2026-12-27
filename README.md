@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete and tested in a development server and client. Not yet released.
+**Status:** V1 feature complete and tested in a development server and client. Crafting grid and recipe viewer transfer are implemented. Not yet released.
 
 ## Features
 
@@ -13,9 +13,10 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 - **No fixed disk bay limit:** the hub holds an open-ended paged bay of fixed disk slots, so disks stay where they are placed.
 - **Searchable item grid:** search by item name, item ID or `@namespace` such as `@dekubs`, browse a paged grid with counts, and withdraw stacks or single items.
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
+- **Crafting grid:** manual 3x3 crafting grid and result slot in the hub screen. Ingredients fill from network storage first, then the player inventory, and crafting leftovers return to storage. Optional recipe viewer transfer fills the grid from EMI (through PF-EMI), JEI or REI.
 - **Server admin cleanup:** `/dekubs_storage orphans list` lists uninstalled disk records, and `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID.
 
-Post-V1 plans, including recipe viewer support, are in [ROADMAP.md](ROADMAP.md).
+Post-V1 plans, including network records and wireless access, are in [ROADMAP.md](ROADMAP.md).
 
 ## 🤖 AI-Generated
 
@@ -32,6 +33,7 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - Fabric API 0.170.0+26.3
 - Java 25
 - Optional: Inventory Profiles Next. The Storage Hub screen opts out of its buttons, overlays and hotkeys. It is not required.
+- Optional recipe viewers: EMI (through the PF-EMI community port), JEI or REI for recipe grid transfer. None is required at runtime.
 
 All players, including the server, run Fabric Loader, Fabric API and the same mod jar. Vanilla clients are not supported.
 

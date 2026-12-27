@@ -21,15 +21,15 @@ This is a plan for the mod, not a release schedule. V1 focuses on simple, reliab
 
 ### Crafting grid and recipe viewer support
 
-Add a manual 3x3 crafting grid and result slot to the Storage Hub screen. Ingredients are pulled from network storage first, then from the player inventory, and leftovers return to the network after crafting.
+The Storage Hub screen includes a manual 3x3 crafting grid and result slot. Ingredients are pulled from network storage first, then from the player inventory, and crafting leftovers return to the network. The recipe book uses the same server fill path.
 
-Recipe viewers can fill the grid from a recipe with their "+" transfer button, including ingredients that exist only in network storage. Support order:
+Recipe viewers can fill the grid from a recipe with their "+" transfer button, including ingredients that exist only in network storage. Network items are synced to the client in bounded pages for previews. Supported viewers:
 
 1. EMI through the community PF-EMI port, the primary viewer on Fabric 26.3.
 2. JEI.
 3. REI.
 
-All viewers stay optional at runtime. No viewer is required to install or play the mod. The hub will also register as a crafting station in each supported viewer.
+All viewers stay optional at runtime. No viewer is required to install or play the mod. The hub also registers as a crafting station in each supported viewer.
 
 ### Network records
 
