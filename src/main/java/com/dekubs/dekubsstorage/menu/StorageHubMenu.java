@@ -74,12 +74,12 @@ public class StorageHubMenu extends AbstractCraftingMenu {
 	public static final int PLAYER_SLOTS = 36;
 	public static final int PLAYER_SLOT_START = CRAFT_SLOT_END;
 	public static final int PLAYER_SLOT_END = PLAYER_SLOT_START + PLAYER_SLOTS;
-	public static final int INVENTORY_LEFT = 196;
-	public static final int INVENTORY_TOP = 274;
+	public static final int INVENTORY_LEFT = 16;
+	public static final int INVENTORY_TOP = 260;
 	public static final int CRAFT_GRID_LEFT = 16;
-	public static final int CRAFT_GRID_TOP = 234;
+	public static final int CRAFT_GRID_TOP = 202;
 	public static final int CRAFT_RESULT_LEFT = 96;
-	public static final int CRAFT_RESULT_TOP = 252;
+	public static final int CRAFT_RESULT_TOP = 220;
 	private static final int MAX_VIEWER_PAGE = 4096;
 
 	private final @Nullable StorageHubBlockEntity hub;

@@ -59,56 +59,56 @@ import org.jspecify.annotations.Nullable;
 public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> implements RecipeUpdateListener {
 	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
 
-	private static final int IMAGE_WIDTH = 376;
-	private static final int IMAGE_HEIGHT = 360;
+	private static final int IMAGE_WIDTH = 248;
+	private static final int IMAGE_HEIGHT = 348;
 
-	private static final int TITLE_X = 16;
-	private static final int TITLE_Y = 6;
-	private static final int STATS_Y = 17;
-	private static final int SEARCH_X = 16;
-	private static final int SEARCH_Y = 28;
-	private static final int SEARCH_WIDTH = 344;
+	private static final int CONTENT_MARGIN = 16;
+	private static final int SEARCH_X = CONTENT_MARGIN;
+	private static final int SEARCH_Y = 6;
+	private static final int SEARCH_WIDTH = IMAGE_WIDTH - 2 * CONTENT_MARGIN;
 	private static final int SEARCH_HEIGHT = 14;
+	private static final int HEADER_Y = 26;
+	private static final int HEADER_LABEL_Y = 29;
 	private static final int SORT_X = 16;
-	private static final int SORT_Y = 44;
-	private static final int SORT_WIDTH = 108;
+	private static final int SORT_Y = HEADER_Y;
+	private static final int SORT_WIDTH = 70;
 	private static final int SORT_HEIGHT = 14;
 
-	private static final int SECTION_LABEL_Y = 62;
 	private static final int GRID_X = 16;
-	private static final int GRID_Y = 72;
+	private static final int GRID_Y = 46;
 	private static final int CELL_SIZE = 16;
 	private static final int CELL_PITCH = 18;
-	private static final int DISK_BAY_X = StorageHubMenu.INVENTORY_LEFT;
-	private static final int DISK_BAY_Y = 72;
+	private static final int DISK_BAY_X = 196;
+	private static final int DISK_BAY_Y = 46;
 	private static final int CRAFTING_X = StorageHubMenu.CRAFT_GRID_LEFT;
 	private static final int CRAFTING_Y = StorageHubMenu.CRAFT_GRID_TOP;
-	private static final int CRAFTING_LABEL_Y = 222;
-	private static final int CRAFTING_ARROW_X = 80;
-	private static final int CRAFTING_ARROW_Y = 256;
-	private static final int RECIPE_BOOK_BUTTON_X = 132;
-	private static final int RECIPE_BOOK_BUTTON_Y = 40;
+	private static final int CRAFTING_ARROW_X = 75;
+	private static final int CRAFTING_ARROW_Y = 223;
+	private static final int RECIPE_BOOK_BUTTON_X = 136;
+	private static final int RECIPE_BOOK_BUTTON_Y = 219;
 	private static final int RECIPE_BOOK_BUTTON_WIDTH = 20;
 	private static final int RECIPE_BOOK_BUTTON_HEIGHT = 18;
 
-	private static final int GRID_PREV_X = 120;
-	private static final int GRID_PREV_Y = 234;
-	private static final int GRID_PAGE_LABEL_Y = 252;
-	private static final int PAGE_BUTTON_WIDTH = 56;
+	private static final int GRID_PREV_X = 88;
+	private static final int GRID_PREV_Y = HEADER_Y;
+	private static final int GRID_PAGE_BUTTON_WIDTH = 14;
 	private static final int PAGE_BUTTON_HEIGHT = 14;
-	private static final int GRID_NEXT_X = 120;
-	private static final int GRID_NEXT_Y = 266;
+	private static final int GRID_NEXT_X = 164;
+	private static final int GRID_NEXT_Y = HEADER_Y;
+	private static final int GRID_PAGE_LABEL_Y = HEADER_LABEL_Y;
 
-	private static final int DISK_PAGE_Y = 236;
-	private static final int DISK_PAGE_LABEL_Y = 252;
+	private static final int DISK_PAGE_Y = 212;
+	private static final int DISK_PAGE_LABEL_Y = 232;
 	private static final int DISK_PREV_X = 196;
 	private static final int DISK_BUTTON_WIDTH = 17;
 	private static final int DISK_NEXT_X = 215;
+	private static final int CAPACITY_RIGHT_X = GRID_X + StorageHubLimits.GRID_COLUMNS * CELL_PITCH;
+	private static final int CAPACITY_Y = 191;
 
-	private static final int INVENTORY_LABEL_Y = 264;
 	private static final float COUNT_SCALE = 0.75F;
 	private static final int SCREEN_MARGIN = 4;
 	private static final int LABEL_COLOR = 0xFF404040;
+	private static final int ARROW_COLOR = 0xFF5E5E5E;
 	private static final int STATUS_COLOR = 0xFFFF5555;
 	private static final int EMPTY_PLATE_COLOR = 0xD0202020;
 	private static final int EMPTY_TEXT_COLOR = 0xFFFFFFFF;
@@ -165,10 +165,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 
 	public StorageHubScreen(StorageHubMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT);
-		this.titleLabelX = TITLE_X;
-		this.titleLabelY = TITLE_Y;
-		this.inventoryLabelX = StorageHubMenu.INVENTORY_LEFT;
-		this.inventoryLabelY = INVENTORY_LABEL_Y;
 		this.recipeBook = new CraftingRecipeBookComponent(menu);
 	}
 
@@ -198,13 +194,13 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 		this.addWidget(this.searchField);
 
 		this.gridPrevButton = this.addWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.prev_page"),
+			Component.literal("<"),
 			button -> this.onGridPage(-1)
-		).bounds(this.leftPos + GRID_PREV_X, this.topPos + GRID_PREV_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(this.leftPos + GRID_PREV_X, this.topPos + GRID_PREV_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.gridNextButton = this.addWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.next_page"),
+			Component.literal(">"),
 			button -> this.onGridPage(1)
-		).bounds(this.leftPos + GRID_NEXT_X, this.topPos + GRID_NEXT_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(this.leftPos + GRID_NEXT_X, this.topPos + GRID_NEXT_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.sortButton = this.addWidget(Button.builder(
 			this.sortLabel(),
 			button -> this.onSortToggle()
@@ -612,11 +608,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
-		graphics.pose().scale(this.renderScale, this.renderScale);
-		super.extractLabels(graphics, mouseX, mouseY);
-		graphics.pose().popMatrix();
+		// The compact layout draws its own labels and omits the vanilla title and inventory label.
 	}
 
 	@Override
@@ -744,16 +736,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 		graphics.text(
 			this.font,
 			capacityText,
-			IMAGE_WIDTH - TITLE_X - this.font.width(capacityText),
-			STATS_Y,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.items"),
-			TITLE_X,
-			SECTION_LABEL_Y,
+			CAPACITY_RIGHT_X - this.font.width(capacityText),
+			CAPACITY_Y,
 			LABEL_COLOR,
 			false
 		);
@@ -761,23 +745,15 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 			this.font,
 			Component.translatable("gui.dekubs_storage.disk_bay"),
 			DISK_BAY_X,
-			SECTION_LABEL_Y,
+			HEADER_LABEL_Y,
 			LABEL_COLOR,
 			false
 		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.crafting"),
-			CRAFTING_X,
-			CRAFTING_LABEL_Y,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(this.font, ">", CRAFTING_ARROW_X, CRAFTING_ARROW_Y, LABEL_COLOR, false);
+		renderCraftingArrow(graphics);
 		renderPlateText(
 			graphics,
 			Component.translatable("gui.dekubs_storage.page", this.currentGridPage + 1, totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE)),
-			GRID_PREV_X + PAGE_BUTTON_WIDTH / 2,
+			GRID_PREV_X + (GRID_NEXT_X + GRID_PAGE_BUTTON_WIDTH - GRID_PREV_X) / 2,
 			GRID_PAGE_LABEL_Y
 		);
 		renderPlateText(
@@ -794,6 +770,17 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> im
 				IMAGE_HEIGHT - 10,
 				STATUS_COLOR
 			);
+		}
+	}
+
+	private void renderCraftingArrow(GuiGraphicsExtractor graphics) {
+		int x = CRAFTING_ARROW_X;
+		int y = CRAFTING_ARROW_Y;
+		graphics.fill(x, y + 4, x + 11, y + 6, ARROW_COLOR);
+		int[] heights = {10, 8, 6, 4, 2};
+		for (int index = 0; index < heights.length; index++) {
+			int top = y + (10 - heights[index]) / 2;
+			graphics.fill(x + 11 + index, top, x + 12 + index, top + heights[index], ARROW_COLOR);
 		}
 	}
 
