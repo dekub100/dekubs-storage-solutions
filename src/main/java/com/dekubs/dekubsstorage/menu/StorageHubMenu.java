@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
 public class StorageHubMenu extends AbstractContainerMenu {
 	public static final int PLAYER_SLOTS = 36;
 	public static final int INVENTORY_LEFT = 16;
-	public static final int INVENTORY_TOP = 162;
+	public static final int INVENTORY_TOP = 274;
 
 	private final @Nullable StorageHubBlockEntity hub;
 	private final BlockPos pos;
@@ -503,9 +503,26 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		if (normalized.isEmpty()) {
 			return true;
 		}
-		String name = key.getHoverName().getString().toLowerCase(Locale.ROOT);
 		String id = itemId(key).toLowerCase(Locale.ROOT);
+		if (normalized.startsWith("@")) {
+			String namespaceQuery = normalized.substring(1);
+			if (namespaceQuery.isEmpty()) {
+				return false;
+			}
+			int colon = id.indexOf(':');
+			String namespace = colon >= 0 ? id.substring(0, colon) : id;
+			return namespace.contains(namespaceQuery);
+		}
+		String name = key.getHoverName().getString().toLowerCase(Locale.ROOT);
 		return name.contains(normalized) || id.contains(normalized);
+	}
+
+	public static boolean isSameCursorKey(ItemStack carried, ItemStack entryKey) {
+		return carried != null
+			&& !carried.isEmpty()
+			&& entryKey != null
+			&& !entryKey.isEmpty()
+			&& ItemStack.isSameItemSameComponents(carried, entryKey);
 	}
 
 	static List<AggregatedEntry> filterAndSort(List<AggregatedEntry> entries, String query, StorageSort sort) {

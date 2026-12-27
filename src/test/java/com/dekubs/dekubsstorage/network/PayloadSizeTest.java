@@ -111,8 +111,8 @@ class PayloadSizeTest {
 		int plain = encodedSize(stateWith(plainEntries()));
 		int shulkers = encodedSize(stateWith(shulkerEntries()));
 		int writtenBooks = encodedSize(stateWith(bookEntries(16, 500)));
-		System.out.printf("payload-size: plain=%d shulker45=%d writtenBook45(16x500)=%d limit=%d%n",
-			plain, shulkers, writtenBooks, CLIENTBOUND_PAYLOAD_LIMIT);
+		System.out.printf("payload-size: plain=%d shulkers=%d writtenBooks(16x500)=%d entries=%d limit=%d%n",
+			plain, shulkers, writtenBooks, StorageHubLimits.GRID_PAGE_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(plain < CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(shulkers < CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(writtenBooks < CLIENTBOUND_PAYLOAD_LIMIT);
@@ -121,7 +121,8 @@ class PayloadSizeTest {
 	@Test
 	void extremeBooksExceedClientboundLimitAndAreReported() {
 		int heavyBooks = encodedSize(stateWith(bookEntries(100, 1_000)));
-		System.out.printf("payload-size: writtenBook45(100x1000)=%d limit=%d%n", heavyBooks, CLIENTBOUND_PAYLOAD_LIMIT);
+		System.out.printf("payload-size: writtenBooks(100x1000)=%d entries=%d limit=%d%n",
+			heavyBooks, StorageHubLimits.GRID_PAGE_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(heavyBooks > CLIENTBOUND_PAYLOAD_LIMIT);
 	}
 }

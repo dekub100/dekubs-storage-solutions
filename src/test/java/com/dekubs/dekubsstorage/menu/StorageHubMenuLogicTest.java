@@ -52,6 +52,18 @@ class StorageHubMenuLogicTest {
 	}
 
 	@Test
+	void queryMatchingSupportsNamespacePrefix() {
+		ItemStack modItem = new ItemStack(DiskTiers.byId("disk_tier_1").item());
+		assertTrue(StorageHubMenu.matchesQuery(modItem, "@dekubs"));
+		assertTrue(StorageHubMenu.matchesQuery(modItem, "  @dekubs_storage "));
+		assertTrue(StorageHubMenu.matchesQuery(modItem, "@DEKUB"));
+		assertTrue(StorageHubMenu.matchesQuery(modItem, "@storage"));
+		assertFalse(StorageHubMenu.matchesQuery(modItem, "@minecraft"));
+		assertFalse(StorageHubMenu.matchesQuery(modItem, "@"));
+		assertFalse(StorageHubMenu.matchesQuery(modItem, "@unknown"));
+	}
+
+	@Test
 	void filteringAndSortingAreDeterministic() {
 		ItemStack apple = new ItemStack(Items.APPLE);
 		ItemStack namedA = new ItemStack(Items.DIRT);
@@ -96,13 +108,14 @@ class StorageHubMenuLogicTest {
 
 	@Test
 	void pageClampingHandlesEmptyAndOutOfRangePages() {
-		assertEquals(1, StorageHubMenu.totalPages(0, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(1, StorageHubMenu.totalPages(45, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(2, StorageHubMenu.totalPages(46, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(0, StorageHubMenu.clampPage(-5, 0, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(0, StorageHubMenu.clampPage(4, 0, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(2, StorageHubMenu.clampPage(99, 100, StorageHubLimits.GRID_PAGE_SIZE));
-		assertEquals(1, StorageHubMenu.clampPage(1, 100, StorageHubLimits.GRID_PAGE_SIZE));
+		int pageSize = StorageHubLimits.GRID_PAGE_SIZE;
+		assertEquals(1, StorageHubMenu.totalPages(0, pageSize));
+		assertEquals(1, StorageHubMenu.totalPages(pageSize, pageSize));
+		assertEquals(2, StorageHubMenu.totalPages(pageSize + 1, pageSize));
+		assertEquals(0, StorageHubMenu.clampPage(-5, 0, pageSize));
+		assertEquals(0, StorageHubMenu.clampPage(4, 0, pageSize));
+		assertEquals(2, StorageHubMenu.clampPage(99, pageSize * 2 + 1, pageSize));
+		assertEquals(1, StorageHubMenu.clampPage(1, pageSize * 2, pageSize));
 
 		assertEquals(1, StorageHubMenu.totalPages(18, StorageHubLimits.DISK_BAY_PAGE_SIZE));
 		assertEquals(2, StorageHubMenu.totalPages(19, StorageHubLimits.DISK_BAY_PAGE_SIZE));
@@ -137,6 +150,20 @@ class StorageHubMenuLogicTest {
 		assertEquals(0, StorageHubMenu.cursorTakeCapacity(new ItemStack(Items.STONE, 64), stone));
 		assertEquals(0, StorageHubMenu.cursorTakeCapacity(new ItemStack(Items.DIRT, 1), stone));
 		assertEquals(16, StorageHubMenu.cursorTakeCapacity(null, snowball));
+	}
+
+	@Test
+	void sameCursorKeyMatchesOnlySameItemAndComponents() {
+		ItemStack stone = new ItemStack(Items.STONE, 2);
+		ItemStack stoneKey = new ItemStack(Items.STONE, 1);
+		ItemStack namedStone = new ItemStack(Items.STONE);
+		namedStone.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
+		assertTrue(StorageHubMenu.isSameCursorKey(stone, stoneKey));
+		assertFalse(StorageHubMenu.isSameCursorKey(stone, new ItemStack(Items.DIRT)));
+		assertFalse(StorageHubMenu.isSameCursorKey(stone, namedStone));
+		assertFalse(StorageHubMenu.isSameCursorKey(ItemStack.EMPTY, stoneKey));
+		assertFalse(StorageHubMenu.isSameCursorKey(stone, ItemStack.EMPTY));
+		assertFalse(StorageHubMenu.isSameCursorKey(null, stoneKey));
 	}
 
 	@Test

@@ -4,7 +4,7 @@ import net.minecraft.world.item.Item;
 
 public final class StorageHubLimits {
 	public static final int GRID_COLUMNS = 9;
-	public static final int GRID_ROWS = 5;
+	public static final int GRID_ROWS = 8;
 	public static final int GRID_PAGE_SIZE = GRID_COLUMNS * GRID_ROWS;
 	public static final int DISK_BAY_COLUMNS = 2;
 	public static final int DISK_BAY_ROWS = 9;

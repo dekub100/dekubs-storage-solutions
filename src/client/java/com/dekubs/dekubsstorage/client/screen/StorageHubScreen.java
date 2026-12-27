@@ -43,44 +43,52 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
 
 	private static final int IMAGE_WIDTH = 256;
-	private static final int IMAGE_HEIGHT = 248;
+	private static final int IMAGE_HEIGHT = 360;
 
 	private static final int TITLE_X = 16;
 	private static final int TITLE_Y = 6;
+	private static final int STATS_Y = 17;
 	private static final int SEARCH_X = 16;
-	private static final int SEARCH_Y = 18;
-	private static final int SEARCH_WIDTH = 84;
+	private static final int SEARCH_Y = 28;
+	private static final int SEARCH_WIDTH = 224;
 	private static final int SEARCH_HEIGHT = 14;
-	private static final int SORT_X = 104;
-	private static final int SORT_Y = 18;
-	private static final int SORT_WIDTH = 58;
+	private static final int SORT_X = 16;
+	private static final int SORT_Y = 44;
+	private static final int SORT_WIDTH = 108;
 	private static final int SORT_HEIGHT = 14;
-	private static final int INSTALL_X = 166;
-	private static final int INSTALL_Y = 18;
-	private static final int INSTALL_WIDTH = 74;
+	private static final int INSTALL_X = 132;
+	private static final int INSTALL_Y = 44;
+	private static final int INSTALL_WIDTH = 108;
 	private static final int INSTALL_HEIGHT = 14;
 
+	private static final int SECTION_LABEL_Y = 62;
 	private static final int GRID_X = 16;
-	private static final int GRID_Y = 44;
+	private static final int GRID_Y = 72;
 	private static final int CELL_SIZE = 16;
 	private static final int CELL_PITCH = 18;
 	private static final int DISK_BAY_X = 204;
-	private static final int DISK_BAY_Y = 44;
+	private static final int DISK_BAY_Y = 72;
 
 	private static final int GRID_PREV_X = 16;
-	private static final int GRID_PAGE_Y = 136;
+	private static final int GRID_PAGE_Y = 218;
+	private static final int GRID_PAGE_LABEL_Y = 234;
 	private static final int PAGE_BUTTON_WIDTH = 56;
 	private static final int PAGE_BUTTON_HEIGHT = 14;
 	private static final int GRID_NEXT_X = 122;
 
-	private static final int DISK_PAGE_Y = 208;
+	private static final int DISK_PAGE_Y = 236;
+	private static final int DISK_PAGE_LABEL_Y = 252;
 	private static final int DISK_PREV_X = 204;
 	private static final int DISK_BUTTON_WIDTH = 17;
 	private static final int DISK_NEXT_X = 223;
 
+	private static final int INVENTORY_LABEL_Y = 264;
+	private static final float COUNT_SCALE = 0.75F;
 	private static final int LABEL_COLOR = 0xFF404040;
 	private static final int STATUS_COLOR = 0xFFFF5555;
 	private static final int HOVER_COLOR = 0x80FFFFFF;
+	private static final int EMPTY_PLATE_COLOR = 0xD0202020;
+	private static final int EMPTY_TEXT_COLOR = 0xFFFFFFFF;
 	private static final long SEARCH_DEBOUNCE_MILLIS = 50L;
 
 	private EditBox searchField;
@@ -116,7 +124,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.titleLabelX = TITLE_X;
 		this.titleLabelY = TITLE_Y;
 		this.inventoryLabelX = StorageHubMenu.INVENTORY_LEFT;
-		this.inventoryLabelY = 152;
+		this.inventoryLabelY = INVENTORY_LABEL_Y;
 	}
 
 	@Override
@@ -212,6 +220,15 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			int index = this.gridIndexAt(localX, localY);
 			ItemStack carried = this.menu.getCarried();
 			if (!carried.isEmpty()) {
+				if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && index >= 0 && index < this.entries.size()) {
+					ItemStack entryKey = this.entries.get(index).key();
+					if (StorageHubMenu.isSameCursorKey(carried, entryKey)) {
+						if (carried.getCount() < entryKey.getMaxStackSize()) {
+							this.sendTake(entryKey.copyWithCount(1), 1, TakeMode.CURSOR);
+						}
+						return true;
+					}
+				}
 				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 					this.sendDepositCarried(Math.min(carried.getCount(), StorageHubLimits.MAX_TAKE_AMOUNT));
 				} else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
@@ -260,8 +277,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			0.0F,
 			this.imageWidth,
 			this.imageHeight,
-			256,
-			256
+			IMAGE_WIDTH,
+			IMAGE_HEIGHT
 		);
 	}
 
@@ -297,7 +314,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			capacityText,
 			IMAGE_WIDTH - TITLE_X - this.font.width(capacityText),
-			TITLE_Y,
+			STATS_Y,
 			LABEL_COLOR,
 			false
 		);
@@ -305,7 +322,15 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.types", this.totalTypes),
 			TITLE_X,
-			34,
+			STATS_Y,
+			LABEL_COLOR,
+			false
+		);
+		graphics.text(
+			this.font,
+			Component.translatable("gui.dekubs_storage.items"),
+			TITLE_X,
+			SECTION_LABEL_Y,
 			LABEL_COLOR,
 			false
 		);
@@ -313,7 +338,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.disk_bay"),
 			DISK_BAY_X,
-			34,
+			SECTION_LABEL_Y,
 			LABEL_COLOR,
 			false
 		);
@@ -321,14 +346,14 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.font,
 			Component.translatable("gui.dekubs_storage.page", this.currentGridPage + 1, totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE)),
 			GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
-			GRID_PAGE_Y + 3,
+			GRID_PAGE_LABEL_Y,
 			LABEL_COLOR
 		);
 		graphics.centeredText(
 			this.font,
 			Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, totalPages(this.totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE)),
 			DISK_PREV_X + (DISK_NEXT_X + DISK_BUTTON_WIDTH - DISK_PREV_X) / 2,
-			DISK_PAGE_Y + PAGE_BUTTON_HEIGHT + 1,
+			DISK_PAGE_LABEL_Y,
 			LABEL_COLOR
 		);
 		if (this.statusError != null && this.statusError != StorageError.NONE) {
@@ -357,18 +382,38 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			int seed = slotX + slotY * IMAGE_WIDTH;
 			ItemStack key = entry.key();
 			graphics.item(key, itemX, itemY, seed);
-			String countText = entry.count() > 1L ? formatCount(entry.count()) : null;
-			graphics.itemDecorations(this.font, key, itemX, itemY, countText);
+			graphics.itemDecorations(this.font, key, itemX, itemY, null);
+			if (entry.count() > 1L) {
+				renderGridCount(graphics, formatCount(entry.count()), slotX, slotY);
+			}
 		}
 		if (this.entries.isEmpty()) {
-			graphics.centeredText(
-				this.font,
+			renderEmptyMessage(
+				graphics,
 				Component.translatable("gui.dekubs_storage.empty_grid"),
 				GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
-				GRID_Y + (StorageHubLimits.GRID_ROWS * CELL_PITCH) / 2 - 4,
-				LABEL_COLOR
+				GRID_Y + (StorageHubLimits.GRID_ROWS * CELL_PITCH) / 2
 			);
 		}
+	}
+
+	private void renderGridCount(GuiGraphicsExtractor graphics, String countText, int slotX, int slotY) {
+		float scaledWidth = this.font.width(countText) * COUNT_SCALE;
+		float x = slotX + CELL_SIZE - 1 - scaledWidth;
+		float y = slotY + CELL_SIZE - 1 - this.font.lineHeight * COUNT_SCALE;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x, y);
+		graphics.pose().scale(COUNT_SCALE, COUNT_SCALE);
+		graphics.text(this.font, countText, 0, 0, EMPTY_TEXT_COLOR, true);
+		graphics.pose().popMatrix();
+	}
+
+	private void renderEmptyMessage(GuiGraphicsExtractor graphics, Component message, int centerX, int centerY) {
+		int textWidth = this.font.width(message);
+		int textX = centerX - textWidth / 2;
+		int textY = centerY - 4;
+		graphics.fill(textX - 3, textY - 2, textX + textWidth + 3, textY + 10, EMPTY_PLATE_COLOR);
+		graphics.text(this.font, message, textX, textY, EMPTY_TEXT_COLOR, false);
 	}
 
 	private void renderDiskBay(GuiGraphicsExtractor graphics, int hoveredIndex) {
@@ -387,14 +432,11 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			graphics.itemDecorations(this.font, entry.stack(), itemX, itemY, null);
 		}
 		if (this.diskEntries.isEmpty()) {
-			Component emptyText = Component.translatable("gui.dekubs_storage.empty_disks");
-			graphics.text(
-				this.font,
-				emptyText,
-				DISK_BAY_X + StorageHubLimits.DISK_BAY_COLUMNS * CELL_PITCH - this.font.width(emptyText),
-				DISK_BAY_Y + (StorageHubLimits.DISK_BAY_ROWS * CELL_PITCH) / 2 - 4,
-				LABEL_COLOR,
-				false
+			renderEmptyMessage(
+				graphics,
+				Component.translatable("gui.dekubs_storage.empty_disks"),
+				DISK_BAY_X + (StorageHubLimits.DISK_BAY_COLUMNS * CELL_PITCH) / 2,
+				DISK_BAY_Y + (StorageHubLimits.DISK_BAY_ROWS * CELL_PITCH) / 2
 			);
 		}
 	}
