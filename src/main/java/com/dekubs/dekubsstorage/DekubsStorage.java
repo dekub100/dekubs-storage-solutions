@@ -1,10 +1,12 @@
 package com.dekubs.dekubsstorage;
 
+import com.dekubs.dekubsstorage.network.ModPayloads;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModCreativeTabs;
 import com.dekubs.dekubsstorage.registry.ModItems;
+import com.dekubs.dekubsstorage.registry.ModMenus;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
 import net.minecraft.core.component.DataComponents;
@@ -32,8 +34,10 @@ public class DekubsStorage implements ModInitializer {
 		ModBlocks.register();
 		ModItems.register();
 		ModBlockEntities.register();
+		ModMenus.register();
 		ModCreativeTabs.register();
 		ItemComponentTooltipProviderRegistry.addAfter(DataComponents.DAMAGE, ModComponents.DISK_SUMMARY);
+		ModPayloads.register();
 		contentInitialized = true;
 	}
 

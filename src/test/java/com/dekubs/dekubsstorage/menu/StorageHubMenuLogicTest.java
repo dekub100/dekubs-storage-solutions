@@ -1,0 +1,157 @@
+package com.dekubs.dekubsstorage.menu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.dekubs.dekubsstorage.TestSetup;
+import com.dekubs.dekubsstorage.network.StorageError;
+import com.dekubs.dekubsstorage.network.StorageHubLimits;
+import com.dekubs.dekubsstorage.network.StorageSort;
+import com.dekubs.dekubsstorage.storage.AggregatedEntry;
+import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.DiskTiers;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class StorageHubMenuLogicTest {
+	@BeforeAll
+	static void beforeAll() {
+		TestSetup.bootstrap();
+	}
+
+	private static AggregatedEntry entry(ItemStack key, long count) {
+		return new AggregatedEntry(key.copyWithCount(1), count);
+	}
+
+	private static String hoverName(AggregatedEntry entry) {
+		return entry.key().getHoverName().getString();
+	}
+
+	@Test
+	void queryMatchingIsCaseInsensitiveTrimmedAndMatchesNameAndId() {
+		ItemStack stone = new ItemStack(Items.STONE);
+		ItemStack named = new ItemStack(Items.DIRT);
+		named.set(DataComponents.CUSTOM_NAME, Component.literal("Special Compost"));
+		assertTrue(StorageHubMenu.matchesQuery(stone, ""));
+		assertTrue(StorageHubMenu.matchesQuery(stone, "   "));
+		assertTrue(StorageHubMenu.matchesQuery(stone, "  STONE "));
+		assertTrue(StorageHubMenu.matchesQuery(stone, "minecraft:stone"));
+		assertTrue(StorageHubMenu.matchesQuery(named, "special"));
+		assertTrue(StorageHubMenu.matchesQuery(named, "MINECRAFT:DIRT"));
+		assertFalse(StorageHubMenu.matchesQuery(named, "stone"));
+	}
+
+	@Test
+	void filteringAndSortingAreDeterministic() {
+		ItemStack apple = new ItemStack(Items.APPLE);
+		ItemStack namedA = new ItemStack(Items.DIRT);
+		namedA.set(DataComponents.CUSTOM_NAME, Component.literal("Same"));
+		namedA.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("A"))));
+		ItemStack namedB = new ItemStack(Items.DIRT);
+		namedB.set(DataComponents.CUSTOM_NAME, Component.literal("Same"));
+		namedB.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("B"))));
+		ItemStack stone = new ItemStack(Items.STONE);
+		List<AggregatedEntry> entries = List.of(
+			entry(stone, 5),
+			entry(namedB, 20),
+			entry(apple, 20),
+			entry(namedA, 20)
+		);
+
+		List<String> first = StorageHubMenu.filterAndSort(entries, "", StorageSort.NAME_ASC).stream()
+			.map(StorageHubMenuLogicTest::hoverName)
+			.toList();
+		assertEquals("Apple", first.get(0));
+		assertEquals("Same", first.get(1));
+		assertEquals("Same", first.get(2));
+		assertEquals("Stone", first.get(3));
+		List<AggregatedEntry> reversedInput = new ArrayList<>(entries);
+		Collections.reverse(reversedInput);
+		assertEquals(
+			StorageHubMenu.filterAndSort(entries, "", StorageSort.NAME_ASC),
+			StorageHubMenu.filterAndSort(reversedInput, "", StorageSort.NAME_ASC)
+		);
+
+		List<AggregatedEntry> byCount = StorageHubMenu.filterAndSort(entries, "", StorageSort.COUNT_DESC);
+		assertEquals("Apple", hoverName(byCount.get(0)));
+		assertEquals("Same", hoverName(byCount.get(1)));
+		assertEquals("Same", hoverName(byCount.get(2)));
+		assertEquals("Stone", hoverName(byCount.get(3)));
+		assertEquals(5L, byCount.get(3).count());
+
+		List<AggregatedEntry> filtered = StorageHubMenu.filterAndSort(entries, " dirt ", StorageSort.NAME_ASC);
+		assertEquals(2, filtered.size());
+		assertTrue(filtered.stream().allMatch(entry -> entry.key().is(Items.DIRT)));
+	}
+
+	@Test
+	void pageClampingHandlesEmptyAndOutOfRangePages() {
+		assertEquals(1, StorageHubMenu.totalPages(0, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(1, StorageHubMenu.totalPages(45, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(2, StorageHubMenu.totalPages(46, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(0, StorageHubMenu.clampPage(-5, 0, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(0, StorageHubMenu.clampPage(4, 0, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(2, StorageHubMenu.clampPage(99, 100, StorageHubLimits.GRID_PAGE_SIZE));
+		assertEquals(1, StorageHubMenu.clampPage(1, 100, StorageHubLimits.GRID_PAGE_SIZE));
+
+		assertEquals(1, StorageHubMenu.totalPages(18, StorageHubLimits.DISK_BAY_PAGE_SIZE));
+		assertEquals(2, StorageHubMenu.totalPages(19, StorageHubLimits.DISK_BAY_PAGE_SIZE));
+		assertEquals(1, StorageHubMenu.clampPage(1, 19, StorageHubLimits.DISK_BAY_PAGE_SIZE));
+	}
+
+	@Test
+	void takeAmountClampingRespectsBoundsStackSizeAndStoredCount() {
+		assertTrue(StorageHubMenu.isValidTakeAmount(1));
+		assertTrue(StorageHubMenu.isValidTakeAmount(99));
+		assertFalse(StorageHubMenu.isValidTakeAmount(0));
+		assertFalse(StorageHubMenu.isValidTakeAmount(-1));
+		assertFalse(StorageHubMenu.isValidTakeAmount(100));
+
+		assertEquals(64, StorageHubMenu.clampTakeAmount(64, 64, 1_000));
+		assertEquals(16, StorageHubMenu.clampTakeAmount(64, 16, 1_000));
+		assertEquals(1, StorageHubMenu.clampTakeAmount(64, 64, 1));
+		assertEquals(99, StorageHubMenu.clampTakeAmount(99, 99, 5_000));
+		assertEquals(5, StorageHubMenu.clampTakeAmount(64, 64, 5));
+		assertEquals(0, StorageHubMenu.clampTakeAmount(0, 64, 100));
+		assertEquals(0, StorageHubMenu.clampTakeAmount(100, 99, 100_000));
+		assertEquals(0, StorageHubMenu.clampTakeAmount(1, 64, 0));
+	}
+
+	@Test
+	void keyNormalizationRejectsEmptyAndIgnoresClientCount() {
+		ItemStack client = new ItemStack(Items.STONE, 37);
+		client.set(DataComponents.CUSTOM_NAME, Component.literal("Key"));
+		ItemStack normalized = StorageHubMenu.normalizeKey(client);
+		assertEquals(1, normalized.getCount());
+		assertEquals(client.get(DataComponents.CUSTOM_NAME), normalized.get(DataComponents.CUSTOM_NAME));
+		assertEquals(37, client.getCount());
+		assertThrows(IllegalArgumentException.class, () -> StorageHubMenu.normalizeKey(ItemStack.EMPTY));
+		assertThrows(IllegalArgumentException.class, () -> StorageHubMenu.normalizeKey(null));
+	}
+
+	@Test
+	void queryLengthAndInstallValidationHelpers() {
+		assertTrue(StorageHubMenu.isValidQuery("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH)));
+		assertFalse(StorageHubMenu.isValidQuery("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1)));
+		assertFalse(StorageHubMenu.isValidQuery(null));
+
+		ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_1").item());
+		assertFalse(StorageHubMenu.isInvalidDiskCount(disk));
+		assertTrue(StorageHubMenu.isInvalidDiskCount(disk.copyWithCount(2)));
+		assertFalse(StorageHubMenu.isInvalidDiskCount(new ItemStack(Items.STONE)));
+
+		assertSame(StorageError.NONE, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SUCCESS));
+		assertSame(StorageError.INVALID_DISK, StorageHubMenu.mapInstallError(DiskStore.InstallResult.INVALID_DISK));
+		assertSame(StorageError.ALREADY_INSTALLED, StorageHubMenu.mapInstallError(DiskStore.InstallResult.ALREADY_INSTALLED));
+	}
+}

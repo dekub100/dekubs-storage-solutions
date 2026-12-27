@@ -1,0 +1,236 @@
+package com.dekubs.dekubsstorage.network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.dekubs.dekubsstorage.TestBuffers;
+import com.dekubs.dekubsstorage.TestSetup;
+import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.registry.ModComponents;
+import com.dekubs.dekubsstorage.storage.DiskSummary;
+import com.dekubs.dekubsstorage.storage.DiskTiers;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class PayloadCodecTest {
+	@BeforeAll
+	static void beforeAll() {
+		TestSetup.bootstrap();
+	}
+
+	private static ItemStack namedStone() {
+		ItemStack stack = new ItemStack(Items.STONE, 5);
+		stack.set(DataComponents.CUSTOM_NAME, Component.literal("Special Stone"));
+		return stack;
+	}
+
+	private static ItemStack diskStack() {
+		ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_2").item());
+		disk.set(ModComponents.DISK_ID, UUID.fromString("12345678-1234-5678-9abc-123456789abc"));
+		disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(5_000, 321, 4));
+		return disk;
+	}
+
+	@Test
+	void openDataRoundTrip() {
+		StorageHubOpenData original = new StorageHubOpenData(new BlockPos(12, 64, -30), UUID.randomUUID());
+		StorageHubOpenData decoded = TestBuffers.roundTrip(StorageHubOpenData.STREAM_CODEC, original);
+		assertEquals(original, decoded);
+	}
+
+	@Test
+	void clientRequestPayloadsRoundTrip() {
+		UUID network = UUID.randomUUID();
+		StorageStateRequestPayload request = new StorageStateRequestPayload(network, 7, "stone", 2, 1, StorageSort.COUNT_DESC);
+		assertEquals(request, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, request));
+
+		TakeItemPayload take = new TakeItemPayload(network, namedStone(), 64);
+		TakeItemPayload decodedTake = TestBuffers.roundTrip(TakeItemPayload.STREAM_CODEC, take);
+		assertEquals(network, decodedTake.networkId());
+		assertEquals(64, decodedTake.amount());
+		assertEquals(5, decodedTake.key().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(take.key(), decodedTake.key()));
+
+		InstallHeldDiskPayload install = new InstallHeldDiskPayload(network);
+		assertEquals(install, TestBuffers.roundTrip(InstallHeldDiskPayload.STREAM_CODEC, install));
+
+		RemoveDiskPayload remove = new RemoveDiskPayload(network, UUID.randomUUID());
+		assertEquals(remove, TestBuffers.roundTrip(RemoveDiskPayload.STREAM_CODEC, remove));
+	}
+
+	@Test
+	void serverPayloadsRoundTripWithNestedEntries() {
+		UUID network = UUID.randomUUID();
+		UUID diskId = UUID.randomUUID();
+		StorageHubStatePayload state = new StorageHubStatePayload(
+			network,
+			4,
+			"special",
+			StorageSort.COUNT_DESC,
+			1,
+			2,
+			19,
+			46,
+			7,
+			1_234L,
+			25_000L,
+			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L)),
+			List.of(new StorageHubStatePayload.DiskBayEntry(diskId, diskStack(), 321, 5_000))
+		);
+		StorageHubStatePayload decoded = TestBuffers.roundTrip(StorageHubStatePayload.STREAM_CODEC, state);
+		assertEquals(network, decoded.networkId());
+		assertEquals(4, decoded.requestId());
+		assertEquals("special", decoded.query());
+		assertEquals(StorageSort.COUNT_DESC, decoded.sort());
+		assertEquals(1, decoded.gridPage());
+		assertEquals(2, decoded.diskPage());
+		assertEquals(19, decoded.totalDisks());
+		assertEquals(46, decoded.totalEntries());
+		assertEquals(7, decoded.totalTypes());
+		assertEquals(1_234L, decoded.usedCapacity());
+		assertEquals(25_000L, decoded.totalCapacity());
+		assertEquals(1, decoded.entries().size());
+		assertEquals(1_234L, decoded.entries().get(0).count());
+		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decoded.entries().get(0).key()));
+		assertEquals(1, decoded.diskEntries().size());
+		StorageHubStatePayload.DiskBayEntry decodedDisk = decoded.diskEntries().get(0);
+		assertEquals(diskId, decodedDisk.diskId());
+		assertEquals(321, decodedDisk.stored());
+		assertEquals(5_000, decodedDisk.capacity());
+		assertTrue(ItemStack.isSameItemSameComponents(diskStack(), decodedDisk.stack()));
+
+		for (StorageError error : StorageError.values()) {
+			ActionResultPayload result = new ActionResultPayload(network, error == StorageError.NONE, error);
+			assertEquals(result, TestBuffers.roundTrip(ActionResultPayload.STREAM_CODEC, result));
+		}
+	}
+
+	@Test
+	void oversizedQueryFailsDecode() {
+		UUID network = UUID.randomUUID();
+		ByteBuf raw = Unpooled.buffer();
+		try {
+			RegistryFriendlyByteBuf buffer = TestBuffers.wrap(raw);
+			buffer.writeUUID(network);
+			buffer.writeVarInt(1);
+			buffer.writeUtf("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1), 32_767);
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			byte[] bytes = new byte[raw.readableBytes()];
+			raw.getBytes(raw.readerIndex(), bytes);
+			assertThrows(DecoderException.class, () -> TestBuffers.decode(StorageStateRequestPayload.STREAM_CODEC, bytes));
+		} finally {
+			raw.release();
+		}
+		StorageStateRequestPayload tooLong = new StorageStateRequestPayload(
+			network,
+			1,
+			"a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1),
+			0,
+			0,
+			StorageSort.NAME_ASC
+		);
+		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageStateRequestPayload.STREAM_CODEC, tooLong));
+	}
+
+	@Test
+	void oversizedGridAndDiskListsFailDecode() {
+		UUID network = UUID.randomUUID();
+		byte[] gridTooLarge = statePrefix(network, 46, 0);
+		assertThrows(DecoderException.class, () -> TestBuffers.decode(StorageHubStatePayload.STREAM_CODEC, gridTooLarge));
+		byte[] diskTooLarge = statePrefix(network, 0, 19);
+		assertThrows(DecoderException.class, () -> TestBuffers.decode(StorageHubStatePayload.STREAM_CODEC, diskTooLarge));
+
+		List<StorageHubStatePayload.GridEntry> entries = new java.util.ArrayList<>();
+		for (int i = 0; i < StorageHubLimits.GRID_PAGE_SIZE + 1; i++) {
+			entries.add(new StorageHubStatePayload.GridEntry(new ItemStack(Items.STONE), 1L));
+		}
+		StorageHubStatePayload tooManyGrid = new StorageHubStatePayload(
+			network, 1, "", StorageSort.NAME_ASC, 0, 0, 0, 46, 1, 0L, 0L, entries, List.of()
+		);
+		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageHubStatePayload.STREAM_CODEC, tooManyGrid));
+	}
+
+	private static byte[] statePrefix(UUID network, int entryCount, int diskCount) {
+		ByteBuf raw = Unpooled.buffer();
+		try {
+			RegistryFriendlyByteBuf buffer = TestBuffers.wrap(raw);
+			buffer.writeUUID(network);
+			buffer.writeVarInt(1);
+			buffer.writeUtf("");
+			buffer.writeVarInt(StorageSort.NAME_ASC.id());
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			buffer.writeVarInt(0);
+			buffer.writeVarLong(0L);
+			buffer.writeVarLong(0L);
+			buffer.writeVarInt(entryCount);
+			buffer.writeVarInt(diskCount);
+			byte[] bytes = new byte[raw.readableBytes()];
+			raw.getBytes(raw.readerIndex(), bytes);
+			return bytes;
+		} finally {
+			raw.release();
+		}
+	}
+
+	@Test
+	void invalidSortAndErrorIdsFallBackSafely() {
+		for (int id : new int[] {-1, 2, 999}) {
+			ByteBuf raw = Unpooled.buffer();
+			try {
+				RegistryFriendlyByteBuf buffer = TestBuffers.wrap(raw);
+				buffer.writeVarInt(id);
+				assertSame(StorageSort.NAME_ASC, StorageSort.STREAM_CODEC.decode(buffer));
+			} finally {
+				raw.release();
+			}
+			ByteBuf errorRaw = Unpooled.buffer();
+			try {
+				RegistryFriendlyByteBuf buffer = TestBuffers.wrap(errorRaw);
+				buffer.writeVarInt(id < 0 ? -1 : 999);
+				assertSame(StorageError.INVALID_REQUEST, StorageError.STREAM_CODEC.decode(buffer));
+			} finally {
+				errorRaw.release();
+			}
+		}
+	}
+
+	@Test
+	void itemKeyCodecsRoundTripWithComponents() {
+		ItemStack disk = diskStack();
+		ItemStack decodedDisk = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, disk);
+		assertTrue(ItemStack.isSameItemSameComponents(disk, decodedDisk));
+		assertEquals(disk.get(ModComponents.DISK_ID), decodedDisk.get(ModComponents.DISK_ID));
+		assertEquals(disk.get(ModComponents.DISK_SUMMARY), decodedDisk.get(ModComponents.DISK_SUMMARY));
+
+		ItemStack enchanted = TestBuffers.enchantedStack(Items.DIAMOND_SWORD);
+		ItemStack decodedEnchanted = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, enchanted);
+		assertTrue(ItemStack.isSameItemSameComponents(enchanted, decodedEnchanted));
+		assertFalse(decodedEnchanted.get(DataComponents.ENCHANTMENTS).isEmpty());
+
+		ItemStack named = new ItemStack(Items.STONE);
+		named.set(DataComponents.CUSTOM_NAME, Component.literal("Special Rock"));
+		ItemStack decodedNamed = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, named);
+		assertTrue(ItemStack.isSameItemSameComponents(named, decodedNamed));
+		assertEquals("Special Rock", decodedNamed.getHoverName().getString());
+	}
+}

@@ -1,5 +1,7 @@
 package com.dekubs.dekubsstorage.block;
 
+import com.dekubs.dekubsstorage.menu.StorageHubMenu;
+import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -8,9 +10,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,7 +26,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class StorageHubBlockEntity extends BlockEntity {
+public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuProvider<StorageHubOpenData> {
 	private @Nullable UUID networkId;
 	private @Nullable UUID owner;
 	private final List<ItemStack> installedDisks = new ArrayList<>();
@@ -92,6 +99,33 @@ public class StorageHubBlockEntity extends BlockEntity {
 		ItemStack removed = this.installedDisks.remove(this.installedDisks.size() - 1);
 		this.setChanged();
 		return removed;
+	}
+
+	public @Nullable ItemStack removeInstalledDisk(UUID diskId) {
+		for (int index = 0; index < this.installedDisks.size(); index++) {
+			ItemStack disk = this.installedDisks.get(index);
+			if (diskId.equals(disk.get(ModComponents.DISK_ID))) {
+				ItemStack removed = this.installedDisks.remove(index);
+				this.setChanged();
+				return removed;
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public Component getDisplayName() {
+		return Component.translatable("container.dekubs_storage.storage_hub");
+	}
+
+	@Override
+	public StorageHubMenu createMenu(int containerId, Inventory inventory, Player player) {
+		return new StorageHubMenu(containerId, inventory, this);
+	}
+
+	@Override
+	public StorageHubOpenData getScreenOpeningData(ServerPlayer player) {
+		return new StorageHubOpenData(this.worldPosition, this.ensureNetworkId());
 	}
 
 	@Override

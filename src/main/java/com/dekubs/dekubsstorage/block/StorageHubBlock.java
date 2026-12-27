@@ -5,6 +5,7 @@ import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
@@ -75,33 +76,51 @@ public class StorageHubBlock extends BaseEntityBlock {
 
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-		if (!player.isSecondaryUseActive() || !player.getMainHandItem().isEmpty()) {
+		if (!player.getMainHandItem().isEmpty()) {
 			return InteractionResult.PASS;
+		}
+		if (player.isSecondaryUseActive()) {
+			if (level.isClientSide()) {
+				return InteractionResult.SUCCESS;
+			}
+			if (!(level instanceof ServerLevel serverLevel)) {
+				return InteractionResult.PASS;
+			}
+			if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
+				return InteractionResult.PASS;
+			}
+			if (!hub.isOwnedBy(player.getUUID())) {
+				return InteractionResult.CONSUME;
+			}
+			UUID networkId = hub.ensureNetworkId();
+			ItemStack removed = hub.removeLastInstalledDisk();
+			if (removed == null) {
+				return InteractionResult.CONSUME;
+			}
+			DiskStore store = DiskStore.get(serverLevel);
+			UUID diskId = removed.get(ModComponents.DISK_ID);
+			if (diskId != null) {
+				store.removeDisk(networkId, diskId);
+			}
+			store.refreshSummary(removed);
+			player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
+			return InteractionResult.SUCCESS;
 		}
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
 		}
-		if (!(level instanceof ServerLevel serverLevel)) {
+		if (!(level instanceof ServerLevel)) {
 			return InteractionResult.PASS;
 		}
 		if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
 			return InteractionResult.PASS;
 		}
 		if (!hub.isOwnedBy(player.getUUID())) {
+			player.sendOverlayMessage(Component.translatable("gui.dekubs_storage.error.not_owner"));
 			return InteractionResult.CONSUME;
 		}
-		UUID networkId = hub.ensureNetworkId();
-		ItemStack removed = hub.removeLastInstalledDisk();
-		if (removed == null) {
-			return InteractionResult.CONSUME;
-		}
-		DiskStore store = DiskStore.get(serverLevel);
-		UUID diskId = removed.get(ModComponents.DISK_ID);
-		if (diskId != null) {
-			store.removeDisk(networkId, diskId);
-		}
-		store.refreshSummary(removed);
-		player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
+		hub.ensureNetworkId();
+		player.openMenu(hub);
 		return InteractionResult.SUCCESS;
 	}
 }
