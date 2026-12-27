@@ -1,0 +1,16 @@
+{
+  "type": "dekubs_storage:disk_upgrade",
+  "category": "misc",
+  "key": {
+    "M": "minecraft:diamond",
+    "D": "dekubs_storage:disk_tier_4"
+  },
+  "pattern": [
+    "MMM",
+    "MDM",
+    "MMM"
+  ],
+  "result": {
+    "id": "dekubs_storage:disk_tier_5"
+  }
+}

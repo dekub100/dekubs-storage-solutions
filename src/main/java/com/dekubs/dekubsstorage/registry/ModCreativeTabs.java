@@ -20,6 +20,7 @@ public final class ModCreativeTabs {
 			output.accept(ModBlocks.STORAGE_HUB_ITEM);
 		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(output -> {
+			output.accept(ModItems.STORAGE_CHIP);
 			for (DiskTier tier : DiskTiers.all()) {
 				output.accept(tier.item());
 			}

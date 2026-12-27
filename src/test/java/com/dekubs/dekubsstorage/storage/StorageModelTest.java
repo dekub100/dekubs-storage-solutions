@@ -5,14 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
+import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SortedMap;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -209,14 +212,95 @@ class StorageModelTest {
 	}
 
 	@Test
+	void diskRecordWithCapacityPreservesItemsAndRejectsShrink() {
+		DiskRecord record = new DiskRecord(1_000);
+		record.deposit(item(Items.STONE, 64), 700);
+		DiskRecord upgraded = record.withCapacity(5_000);
+		assertEquals(5_000, upgraded.capacity());
+		assertEquals(700, upgraded.storedCount());
+		assertEquals(700, upgraded.countOf(item(Items.STONE, 1)));
+		assertEquals(1_000, record.capacity());
+		assertEquals(700, record.storedCount());
+		assertTrue(record.withCapacity(1_000).capacity() == 1_000);
+		assertThrows(IllegalArgumentException.class, () -> record.withCapacity(699));
+		assertThrows(IllegalArgumentException.class, () -> record.withCapacity(0));
+	}
+
+	@Test
+	void craftCapacityRaiseUpdatesRecordAndSummaryIdempotently() {
+		DiskStore store = new DiskStore();
+		UUID network = UUID.randomUUID();
+		List<ItemStack> disks = new ArrayList<>();
+		UUID diskId = install(store, network, disks, "disk_tier_1");
+		assertEquals(700, store.deposit(network, disks, item(Items.STONE, 64), 700));
+
+		assertTrue(store.raiseCapacityForCraft(diskId, 5_000));
+		assertEquals(5_000, store.getRecord(diskId).capacity());
+		assertEquals(700, store.getRecord(diskId).storedCount());
+		assertFalse(store.raiseCapacityForCraft(diskId, 5_000));
+		assertFalse(store.raiseCapacityForCraft(diskId, 1_000));
+		assertFalse(store.raiseCapacityForCraft(UUID.randomUUID(), 5_000));
+		assertFalse(store.raiseCapacityForCraft(null, 5_000));
+		assertTrue(store.raiseCapacityForCraft(diskId, 25_000));
+		store.refreshSummary(disks.get(0));
+		assertEquals(new DiskSummary(25_000, 700), disks.get(0).get(ModComponents.DISK_SUMMARY));
+
+		DiskStore decoded = DiskStore.CODEC.parse(
+			JsonOps.INSTANCE,
+			DiskStore.CODEC.encodeStart(JsonOps.INSTANCE, store).getOrThrow()
+		).getOrThrow();
+		assertEquals(25_000, decoded.getRecord(diskId).capacity());
+		assertEquals(700, decoded.getRecord(diskId).storedCount());
+	}
+
+	@Test
+	void uninstalledRecordsCanBeListedSortedAndDeleted() {
+		DiskStore store = new DiskStore();
+		UUID network = UUID.randomUUID();
+		List<ItemStack> disks = new ArrayList<>();
+		UUID orphanOne = install(store, network, disks, "disk_tier_1");
+		assertEquals(120, store.deposit(network, disks, item(Items.STONE, 64), 120));
+		store.removeDisk(network, orphanOne);
+		disks.clear();
+		UUID orphanTwo = install(store, network, disks, "disk_tier_2");
+		assertEquals(60, store.deposit(network, disks, item(Items.DIRT, 64), 60));
+		store.removeDisk(network, orphanTwo);
+		disks.clear();
+		UUID installed = install(store, network, disks, "disk_tier_3");
+		assertEquals(30, store.deposit(network, disks, item(Items.IRON_INGOT, 64), 30));
+
+		SortedMap<UUID, DiskRecord> uninstalled = store.getUninstalledRecords();
+		assertEquals(2, uninstalled.size());
+		List<UUID> sorted = new ArrayList<>(uninstalled.keySet());
+		List<UUID> expected = new ArrayList<>(List.of(orphanOne, orphanTwo));
+		expected.sort(UUID::compareTo);
+		assertEquals(expected, sorted);
+		assertEquals(120, uninstalled.get(orphanOne).storedCount());
+		assertEquals(60, uninstalled.get(orphanTwo).storedCount());
+		assertFalse(uninstalled.containsKey(installed));
+
+		assertFalse(store.deleteUninstalledRecord(installed));
+		assertFalse(store.deleteUninstalledRecord(UUID.randomUUID()));
+		assertTrue(store.deleteUninstalledRecord(orphanOne));
+		assertNull(store.getRecord(orphanOne));
+		assertEquals(1, store.getUninstalledRecords().size());
+		assertTrue(store.isInstalled(installed));
+	}
+
+	@Test
 	void tierLimitsAndLargeCounts() {
-		assertEquals(List.of("disk_tier_1", "disk_tier_2", "disk_tier_3", "disk_tier_4"),
-			DiskTiers.all().stream().map(DiskTier::id).toList());
+		assertEquals(
+			List.of("disk_tier_1", "disk_tier_2", "disk_tier_3", "disk_tier_4", "disk_tier_5"),
+			DiskTiers.all().stream().map(DiskTier::id).toList()
+		);
 		assertEquals(1_000, DiskTiers.byId("disk_tier_1").capacity());
 		assertEquals(5_000, DiskTiers.byId("disk_tier_2").capacity());
 		assertEquals(25_000, DiskTiers.byId("disk_tier_3").capacity());
 		assertEquals(100_000, DiskTiers.byId("disk_tier_4").capacity());
-		assertSame(DiskTiers.byId("disk_tier_4").item().getClass(), DiskTiers.byId("disk_tier_1").item().getClass());
+		assertEquals(250_000, DiskTiers.byId("disk_tier_5").capacity());
+		assertSame(DiskTiers.byId("disk_tier_5").item().getClass(), DiskTiers.byId("disk_tier_1").item().getClass());
+		assertNotNull(com.dekubs.dekubsstorage.registry.ModItems.STORAGE_CHIP);
+		assertNull(DiskTiers.forItem(com.dekubs.dekubsstorage.registry.ModItems.STORAGE_CHIP));
 
 		for (DiskTier tier : DiskTiers.all()) {
 			DiskStore store = new DiskStore();

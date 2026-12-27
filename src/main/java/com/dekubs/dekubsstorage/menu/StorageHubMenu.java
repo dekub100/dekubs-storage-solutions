@@ -248,6 +248,10 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
 			return;
 		}
+		if (this.hub.getInstalledDisks().isEmpty()) {
+			this.sendActionResult(player, false, StorageError.NO_DISKS);
+			return;
+		}
 		int requested = Math.min(payload.amount(), carried.getCount());
 		DiskStore store = DiskStore.get(level);
 		int accepted = store.deposit(this.networkId, this.hub.getInstalledDisks(), carried, requested);
@@ -404,6 +408,10 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			} else {
 				this.sendActionResult(serverPlayer, false, mapInstallError(result));
 			}
+			return ItemStack.EMPTY;
+		}
+		if (hub.getInstalledDisks().isEmpty()) {
+			this.sendActionResult(serverPlayer, false, StorageError.NO_DISKS);
 			return ItemStack.EMPTY;
 		}
 		int accepted = store.deposit(this.networkId, hub.getInstalledDisks(), slotStack, slotStack.getCount());

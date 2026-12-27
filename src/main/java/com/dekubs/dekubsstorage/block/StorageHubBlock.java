@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.block;
 
+import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
@@ -52,6 +53,12 @@ public class StorageHubBlock extends BaseEntityBlock {
 			if (itemStack.getItem() instanceof BlockItem) {
 				return openHub(level, pos, player);
 			}
+			if (DiskTiers.forItem(itemStack) != null) {
+				if (level.isClientSide()) {
+					return InteractionResult.SUCCESS;
+				}
+				return deny(player, StorageError.INVALID_DISK);
+			}
 			return InteractionResult.TRY_WITH_EMPTY_HAND;
 		}
 		if (level.isClientSide()) {
@@ -64,14 +71,14 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 		if (!hub.isOwnedBy(player.getUUID())) {
-			return InteractionResult.CONSUME;
+			return deny(player, StorageError.NOT_OWNER);
 		}
 		UUID networkId = hub.ensureNetworkId();
 		DiskStore store = DiskStore.get(serverLevel);
 		ItemStack disk = itemStack.copyWithCount(1);
 		DiskStore.InstallResult result = store.installDisk(networkId, disk);
 		if (result != DiskStore.InstallResult.SUCCESS) {
-			return InteractionResult.CONSUME;
+			return deny(player, mapInstallError(result));
 		}
 		int targetSlot = hub.firstFreeSlot();
 		if (!hub.installDiskAt(targetSlot, disk)) {
@@ -79,7 +86,7 @@ public class StorageHubBlock extends BaseEntityBlock {
 			if (diskId != null) {
 				store.removeDisk(networkId, diskId);
 			}
-			return InteractionResult.CONSUME;
+			return deny(player, StorageError.INVALID_REQUEST);
 		}
 		itemStack.shrink(1);
 		return InteractionResult.SUCCESS;
@@ -101,16 +108,15 @@ public class StorageHubBlock extends BaseEntityBlock {
 				return InteractionResult.PASS;
 			}
 			if (!hub.isOwnedBy(player.getUUID())) {
-				return InteractionResult.CONSUME;
+				return deny(player, StorageError.NOT_OWNER);
 			}
 			if (player.getInventory().getFreeSlot() == -1) {
-				player.sendOverlayMessage(Component.translatable("gui.dekubs_storage.error.inventory_full"));
-				return InteractionResult.CONSUME;
+				return deny(player, StorageError.INVENTORY_FULL);
 			}
 			UUID networkId = hub.ensureNetworkId();
 			ItemStack removed = hub.removeHighestInstalledDisk();
 			if (removed == null) {
-				return InteractionResult.CONSUME;
+				return deny(player, StorageError.NO_DISKS);
 			}
 			DiskStore store = DiskStore.get(serverLevel);
 			UUID diskId = removed.get(ModComponents.DISK_ID);
@@ -135,11 +141,23 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 		if (!hub.isOwnedBy(player.getUUID())) {
-			player.sendOverlayMessage(Component.translatable("gui.dekubs_storage.error.not_owner"));
-			return InteractionResult.CONSUME;
+			return deny(player, StorageError.NOT_OWNER);
 		}
 		hub.ensureNetworkId();
 		player.openMenu(hub);
 		return InteractionResult.SUCCESS;
+	}
+
+	private static InteractionResult deny(Player player, StorageError error) {
+		player.sendOverlayMessage(Component.translatable(error.translationKey()));
+		return InteractionResult.CONSUME;
+	}
+
+	private static StorageError mapInstallError(DiskStore.InstallResult result) {
+		return switch (result) {
+			case SUCCESS -> StorageError.NONE;
+			case INVALID_DISK -> StorageError.INVALID_DISK;
+			case ALREADY_INSTALLED -> StorageError.ALREADY_INSTALLED;
+		};
 	}
 }

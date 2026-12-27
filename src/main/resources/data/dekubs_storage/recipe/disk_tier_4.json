@@ -1,0 +1,16 @@
+{
+  "type": "dekubs_storage:disk_upgrade",
+  "category": "misc",
+  "key": {
+    "M": "minecraft:emerald_block",
+    "D": "dekubs_storage:disk_tier_3"
+  },
+  "pattern": [
+    "MMM",
+    "MDM",
+    "MMM"
+  ],
+  "result": {
+    "id": "dekubs_storage:disk_tier_4"
+  }
+}

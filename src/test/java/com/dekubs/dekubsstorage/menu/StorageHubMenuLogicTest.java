@@ -246,5 +246,6 @@ class StorageHubMenuLogicTest {
 		assertSame(StorageError.NONE, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SUCCESS));
 		assertSame(StorageError.INVALID_DISK, StorageHubMenu.mapInstallError(DiskStore.InstallResult.INVALID_DISK));
 		assertSame(StorageError.ALREADY_INSTALLED, StorageHubMenu.mapInstallError(DiskStore.InstallResult.ALREADY_INSTALLED));
+		assertEquals("gui.dekubs_storage.error.no_disks", StorageError.NO_DISKS.translationKey());
 	}
 }

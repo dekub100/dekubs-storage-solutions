@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.registry;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
+import com.dekubs.dekubsstorage.item.DiskItem;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTier;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
@@ -19,8 +20,11 @@ public final class ModItems {
 		new DiskDefinition("disk_tier_1", 1_000),
 		new DiskDefinition("disk_tier_2", 5_000),
 		new DiskDefinition("disk_tier_3", 25_000),
-		new DiskDefinition("disk_tier_4", 100_000)
+		new DiskDefinition("disk_tier_4", 100_000),
+		new DiskDefinition("disk_tier_5", 250_000)
 	);
+
+	public static Item STORAGE_CHIP;
 
 	private static boolean registered;
 
@@ -32,12 +36,18 @@ public final class ModItems {
 			return;
 		}
 		registered = true;
+		ResourceKey<Item> chipKey = ResourceKey.create(Registries.ITEM, DekubsStorage.id("storage_chip"));
+		STORAGE_CHIP = Registry.register(
+			BuiltInRegistries.ITEM,
+			chipKey,
+			new Item(new Item.Properties().setId(chipKey))
+		);
 		for (DiskDefinition definition : DISK_DEFINITIONS) {
 			ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, DekubsStorage.id(definition.id()));
 			Item item = Registry.register(
 				BuiltInRegistries.ITEM,
 				key,
-				new Item(new Item.Properties()
+				new DiskItem(new Item.Properties()
 					.setId(key)
 					.stacksTo(1)
 					.component(ModComponents.DISK_SUMMARY, new DiskSummary(definition.capacity(), 0)))

@@ -12,6 +12,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
@@ -136,6 +138,40 @@ public final class DiskStore extends SavedData {
 
 	public int networkCount() {
 		return this.installedByNetwork.size();
+	}
+
+	public SortedMap<UUID, DiskRecord> getUninstalledRecords() {
+		TreeMap<UUID, DiskRecord> result = new TreeMap<>();
+		for (Map.Entry<UUID, DiskRecord> entry : this.records.entrySet()) {
+			if (!this.networkByDisk.containsKey(entry.getKey())) {
+				result.put(entry.getKey(), entry.getValue());
+			}
+		}
+		return Collections.unmodifiableSortedMap(result);
+	}
+
+	public boolean deleteUninstalledRecord(UUID diskId) {
+		if (diskId == null || this.networkByDisk.containsKey(diskId)) {
+			return false;
+		}
+		boolean removed = this.records.remove(diskId) != null;
+		if (removed) {
+			this.setDirty();
+		}
+		return removed;
+	}
+
+	public boolean raiseCapacityForCraft(UUID diskId, int capacity) {
+		if (diskId == null || capacity <= 0) {
+			return false;
+		}
+		DiskRecord record = this.records.get(diskId);
+		if (record == null || record.capacity() >= capacity) {
+			return false;
+		}
+		this.records.put(diskId, record.withCapacity(capacity));
+		this.setDirty();
+		return true;
 	}
 
 	public InstallResult installDisk(UUID networkId, ItemStack diskStack) {

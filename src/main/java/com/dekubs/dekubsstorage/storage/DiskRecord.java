@@ -49,6 +49,16 @@ public final class DiskRecord {
 		return this.capacity;
 	}
 
+	public DiskRecord withCapacity(int newCapacity) {
+		if (newCapacity <= 0) {
+			throw new IllegalArgumentException("Disk capacity must be positive");
+		}
+		if (newCapacity < this.stored) {
+			throw new IllegalArgumentException("Disk capacity cannot be below stored item count");
+		}
+		return new DiskRecord(newCapacity, this.items());
+	}
+
 	public List<StoredItem> items() {
 		List<StoredItem> result = new ArrayList<>(this.items.size());
 		for (Map.Entry<ItemKey, Integer> entry : this.items.entrySet()) {

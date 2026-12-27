@@ -1,9 +1,11 @@
 {
   "block.dekubs_storage.storage_hub": "Storage Hub",
+  "item.dekubs_storage.storage_chip": "Storage Chip",
   "item.dekubs_storage.disk_tier_1": "Storage Disk (Tier 1)",
   "item.dekubs_storage.disk_tier_2": "Storage Disk (Tier 2)",
   "item.dekubs_storage.disk_tier_3": "Storage Disk (Tier 3)",
   "item.dekubs_storage.disk_tier_4": "Storage Disk (Tier 4)",
+  "item.dekubs_storage.disk_tier_5": "Storage Disk (Tier 5)",
   "tooltip.dekubs_storage.disk.capacity": "Capacity: %s",
   "tooltip.dekubs_storage.disk.stored": "Stored: %s",
   "container.dekubs_storage.storage_hub": "Storage Hub",
@@ -26,6 +28,12 @@
   "gui.dekubs_storage.error.already_installed": "That disk is already installed",
   "gui.dekubs_storage.error.unknown_item": "That item is no longer stored",
   "gui.dekubs_storage.error.disk_not_found": "That disk is no longer installed",
+  "gui.dekubs_storage.error.no_disks": "No storage disks installed",
   "gui.dekubs_storage.error.no_space": "Not enough free storage space",
-  "gui.dekubs_storage.error.inventory_full": "Your inventory is full"
+  "gui.dekubs_storage.error.inventory_full": "Your inventory is full",
+  "commands.dekubs_storage.orphans.empty": "No uninstalled disk records",
+  "commands.dekubs_storage.orphans.entry": "%s: %s / %s stored",
+  "commands.dekubs_storage.orphans.delete.success": "Deleted disk record %s. Any matching disk item will start empty on its next install.",
+  "commands.dekubs_storage.orphans.delete.not_found": "No disk record with UUID %s",
+  "commands.dekubs_storage.orphans.delete.installed": "Disk %s is installed in a hub. Remove it from the hub first."
 }

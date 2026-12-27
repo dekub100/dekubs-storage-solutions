@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage;
 
+import com.dekubs.dekubsstorage.command.OrphanCommand;
 import com.dekubs.dekubsstorage.network.ModPayloads;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
@@ -7,6 +8,7 @@ import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModCreativeTabs;
 import com.dekubs.dekubsstorage.registry.ModItems;
 import com.dekubs.dekubsstorage.registry.ModMenus;
+import com.dekubs.dekubsstorage.registry.ModRecipes;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
 import net.minecraft.core.component.DataComponents;
@@ -23,6 +25,7 @@ public class DekubsStorage implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		initializeContent();
+		OrphanCommand.register();
 		LOGGER.info("dekub's storage solutions loaded");
 	}
 
@@ -33,6 +36,7 @@ public class DekubsStorage implements ModInitializer {
 		ModComponents.register();
 		ModBlocks.register();
 		ModItems.register();
+		ModRecipes.register();
 		ModBlockEntities.register();
 		ModMenus.register();
 		ModCreativeTabs.register();
