@@ -16,9 +16,12 @@ import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -39,6 +42,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
@@ -129,6 +133,10 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private int lastLogicalMouseY;
 	private @Nullable Slot renderHoveredSlot;
 	private boolean suppressSlotHover;
+	private boolean quickMoveDragging;
+	private double lastQuickMoveX;
+	private double lastQuickMoveY;
+	private final Set<Integer> quickMovedSlots = new HashSet<>();
 
 	public StorageHubScreen(StorageHubMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT);
@@ -250,6 +258,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		MouseButtonEvent physicalEvent = event;
 		MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
+		this.quickMoveDragging = false;
+		this.quickMovedSlots.clear();
 		double localX = logicalEvent.x() - this.leftPos;
 		double localY = logicalEvent.y() - this.topPos;
 		if (isInsideGrid(localX, localY)) {
@@ -310,6 +320,15 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			return true;
 		}
 		this.hoveredSlot = this.findHoveredSlot((int) Math.round(logicalEvent.x()), (int) Math.round(logicalEvent.y()));
+		if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT
+			&& logicalEvent.hasShiftDown()
+			&& this.menu.getCarried().isEmpty()
+			&& this.hoveredSlot != null) {
+			this.quickMoveDragging = true;
+			this.lastQuickMoveX = logicalEvent.x();
+			this.lastQuickMoveY = logicalEvent.y();
+			this.quickMovedSlots.add(this.hoveredSlot.index);
+		}
 		try {
 			return super.mouseClicked(physicalEvent, doubleClick);
 		} finally {
@@ -345,6 +364,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
+		this.quickMoveDragging = false;
+		this.quickMovedSlots.clear();
 		GuiEventListener focused = this.getFocused();
 		boolean wasDragging = this.isDragging();
 		this.setDragging(false);
@@ -367,7 +388,114 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (this.isDragging() && this.getFocused() != null) {
 			return this.getFocused().mouseDragged(this.toLogicalEvent(event), dx / this.renderScale, dy / this.renderScale);
 		}
+		if (this.quickMoveDragging) {
+			MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
+			if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT
+				&& logicalEvent.hasShiftDown()
+				&& this.menu.getCarried().isEmpty()) {
+				this.handleQuickMoveDrag(logicalEvent.x(), logicalEvent.y());
+				return true;
+			}
+			this.quickMoveDragging = false;
+			this.quickMovedSlots.clear();
+		}
 		return super.mouseDragged(event, dx, dy);
+	}
+
+	private void handleQuickMoveDrag(double x, double y) {
+		double startX = this.lastQuickMoveX;
+		double startY = this.lastQuickMoveY;
+		double deltaX = x - startX;
+		double deltaY = y - startY;
+		if (deltaX == 0.0 && deltaY == 0.0) {
+			return;
+		}
+		List<Slot> candidates = new ArrayList<>();
+		int slotsToCheck = Math.min(this.menu.slots.size(), StorageHubMenu.PLAYER_SLOTS);
+		for (int index = 0; index < slotsToCheck; index++) {
+			Slot slot = this.menu.slots.get(index);
+			if (!slot.isActive()
+				|| !slot.hasItem()
+				|| this.quickMovedSlots.contains(slot.index)) {
+				continue;
+			}
+			if (segmentIntersectsRect(startX, startY, x, y, slot.x - 1, slot.y - 1, slot.x + 17, slot.y + 17)) {
+				candidates.add(slot);
+			}
+		}
+		this.lastQuickMoveX = x;
+		this.lastQuickMoveY = y;
+		if (candidates.isEmpty()) {
+			return;
+		}
+		candidates.sort(Comparator.comparingDouble(slot -> segmentProgress(startX, startY, deltaX, deltaY, slot.x + 8, slot.y + 8)));
+		for (Slot slot : candidates) {
+			if (!slot.hasItem() || !this.quickMovedSlots.add(slot.index)) {
+				continue;
+			}
+			this.slotClicked(slot, slot.index, 0, ContainerInput.QUICK_MOVE);
+		}
+	}
+
+	private static double segmentProgress(double startX, double startY, double deltaX, double deltaY, double targetX, double targetY) {
+		double lengthSquared = deltaX * deltaX + deltaY * deltaY;
+		if (lengthSquared == 0.0) {
+			return 0.0;
+		}
+		return ((targetX - startX) * deltaX + (targetY - startY) * deltaY) / lengthSquared;
+	}
+
+	private static boolean segmentIntersectsRect(
+		double startX,
+		double startY,
+		double endX,
+		double endY,
+		double minX,
+		double minY,
+		double maxX,
+		double maxY
+	) {
+		double deltaX = endX - startX;
+		double deltaY = endY - startY;
+		double tMin = 0.0;
+		double tMax = 1.0;
+		if (Math.abs(deltaX) < 1.0E-9) {
+			if (startX < minX || startX > maxX) {
+				return false;
+			}
+		} else {
+			double t1 = (minX - startX) / deltaX;
+			double t2 = (maxX - startX) / deltaX;
+			if (t1 > t2) {
+				double swap = t1;
+				t1 = t2;
+				t2 = swap;
+			}
+			tMin = Math.max(tMin, t1);
+			tMax = Math.min(tMax, t2);
+			if (tMin > tMax) {
+				return false;
+			}
+		}
+		if (Math.abs(deltaY) < 1.0E-9) {
+			if (startY < minY || startY > maxY) {
+				return false;
+			}
+		} else {
+			double t1 = (minY - startY) / deltaY;
+			double t2 = (maxY - startY) / deltaY;
+			if (t1 > t2) {
+				double swap = t1;
+				t1 = t2;
+				t2 = swap;
+			}
+			tMin = Math.max(tMin, t1);
+			tMax = Math.min(tMax, t2);
+			if (tMin > tMax) {
+				return false;
+			}
+		}
+		return tMin <= tMax;
 	}
 
 	@Override
