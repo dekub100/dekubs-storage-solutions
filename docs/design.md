@@ -72,9 +72,9 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
   - Shift-clicking a player inventory disk follows the menu's quick-move path and installs it.
   - Shift-clicking a player inventory stack deposits it into the network.
   - Clicking a grid entry picks up items onto the carried cursor (left click a stack, right click one). Shift-clicking a grid entry quick-moves the requested amount into the player inventory, dropping overflow at the player. The server clamps against cursor capacity, item max stack size and stored count.
-  - Clicking the storage grid while carrying a stack deposits the carried stack into the network (right click deposits one), leaving any remainder on the cursor if the network fills.
-- The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes.
-- Grid pages default to 9 columns by 5 rows, 45 entries. Disk bay pages default to 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 256 x 248 logical area on a 256 x 256 texture canvas.
+  - Clicking the storage grid while carrying a stack deposits the carried stack into the network (right click deposits one), leaving any remainder on the cursor if the network fills. When the cursor already holds the same item as a clicked grid entry, right-click adds one more to the cursor instead of depositing (up to max stack size); left-click still deposits the carried stack.
+- The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes. Plain queries match item display name or item ID; a query starting with `@` matches the item namespace, so `@dekubs` finds items from `dekubs_storage`.
+- Grid pages use 9 columns by 8 rows, 72 entries. Disk bay pages use 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 256 x 360 logical area and texture canvas: title row, stats row, full-width search, sort and install-held button row, section labels, grid and disk bay, separate paging rows, then the player inventory and status line. Grid counts are drawn smaller so they fit inside a cell; empty-state text sits on a small plate.
 
 ## Networking and server authority
 
@@ -90,7 +90,7 @@ Client to server requests include:
 
 Server to client messages include:
 
-- Bounded state snapshots with request ID echo, query, sort, accepted pages, grid entries, disk bay entries, total counts, stored capacity and total capacity. Grid entries are capped at 45 and disk bay entries at 18.
+- Bounded state snapshots with request ID echo, query, sort, accepted pages, grid entries, disk bay entries, total counts, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18.
 - Action results with success flag and error code.
 
 Server checks for every request:

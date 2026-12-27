@@ -268,8 +268,8 @@ All payload records are `CustomPacketPayload` records. The shared bounds are con
 | Constant | Value |
 | --- | --- |
 | `GRID_COLUMNS` | `9` |
-| `GRID_ROWS` | `5` |
-| `GRID_PAGE_SIZE` | `45` |
+| `GRID_ROWS` | `8` |
+| `GRID_PAGE_SIZE` | `72` |
 | `DISK_BAY_COLUMNS` | `2` |
 | `DISK_BAY_ROWS` | `9` |
 | `DISK_BAY_PAGE_SIZE` | `18` |
@@ -296,7 +296,7 @@ Server to client:
 
 | Payload ID | Record fields | Notes |
 | --- | --- | --- |
-| `dekubs_storage:storage_state` | `UUID networkId, int requestId, String query, StorageSort sort, int gridPage, int diskPage, int totalDisks, int totalEntries, int totalTypes, long usedCapacity, long totalCapacity, List<GridEntry> entries, List<DiskBayEntry> diskEntries` | 13 composite fields, under the 14-field `StreamCodec.composite` limit. `entries` is bounded by `ByteBufCodecs.list(45)`, `diskEntries` by `ByteBufCodecs.list(18)`. Query uses `ByteBufCodecs.stringUtf8(64)`. Client derives total grid pages from `totalEntries` and `GRID_PAGE_SIZE`, and total disk pages from `totalDisks` and `DISK_BAY_PAGE_SIZE`. |
+| `dekubs_storage:storage_state` | `UUID networkId, int requestId, String query, StorageSort sort, int gridPage, int diskPage, int totalDisks, int totalEntries, int totalTypes, long usedCapacity, long totalCapacity, List<GridEntry> entries, List<DiskBayEntry> diskEntries` | 13 composite fields, under the 14-field `StreamCodec.composite` limit. `entries` is bounded by `ByteBufCodecs.list(72)`, `diskEntries` by `ByteBufCodecs.list(18)`. Query uses `ByteBufCodecs.stringUtf8(64)`. Client derives total grid pages from `totalEntries` and `GRID_PAGE_SIZE`, and total disk pages from `totalDisks` and `DISK_BAY_PAGE_SIZE`. |
 | `dekubs_storage:action_result` | `UUID networkId, boolean success, StorageError error` | Small result payload for explicit actions and shift-click failures. `error` is `NONE` when `success` is true. |
 
 Nested state records:
@@ -316,10 +316,10 @@ The payloads use `networkId` rather than a hub position for all storage actions.
   - Validates the open menu, network ID and `stillValid`.
   - Treats any `query.length() > 64` as `INVALID_REQUEST` with no mutation as defense in depth. Normal wire decoding enforces the same cap through `ByteBufCodecs.stringUtf8(64)` before the handler runs.
   - Uses the current hub installed list to call `DiskStore.aggregate(networkId, installedDisks)` and `DiskStore.summary(networkId, installedDisks)` on the server thread.
-  - Filters entries case-insensitively using the trimmed query against `entry.key().getHoverName().getString()` and the item registry ID string. An empty query matches all entries.
+  - Filters entries case-insensitively using the trimmed query against `entry.key().getHoverName().getString()` and the item registry ID string. An empty query matches all entries. A query starting with `@` is a namespace search: the text after `@` is matched against the namespace part of the item registry ID (for example `@dekubs` matches `dekubs_storage:storage_hub`); a bare `@` matches nothing. Plain queries continue to match display name or full item ID.
   - Sorts deterministically: `NAME_ASC` by display name case-insensitive, then item registry ID, then a deterministic component-patch tie-breaker so component variants with identical names still have a stable order; `COUNT_DESC` by count descending, then the same name, ID and component tie-breakers. Component-specific variants remain distinct through `ItemKey`.
-  - Computes accepted grid page as `clamp(requestedGridPage, 0, max(0, ceil(totalEntries / 45) - 1))` and disk page as `clamp(requestedDiskPage, 0, max(0, ceil(totalDisks / 18) - 1))`. `totalPages` for the UI is `max(1, ceil(...))`.
-  - Slices the filtered grid to at most 45 entries and installed disks (in installed order) to at most 18 entries.
+  - Computes accepted grid page as `clamp(requestedGridPage, 0, max(0, ceil(totalEntries / 72) - 1))` and disk page as `clamp(requestedDiskPage, 0, max(0, ceil(totalDisks / 18) - 1))`. `totalPages` for the UI is `max(1, ceil(...))`.
+  - Slices the filtered grid to at most 72 entries and installed disks (in installed order) to at most 18 entries.
   - Reads capacity, stored and type counts from `NetworkSummary`. `totalTypes` is `summary.types()`, the unfiltered type count. `usedCapacity` is `summary.stored()` and `totalCapacity` is `summary.capacity()`.
   - Stores `lastStateRequestId`, `currentQuery`, `currentGridPage`, `currentDiskPage` and `currentSort` on the menu, then sends `StorageHubStatePayload` echoing the request id and accepted pages.
 - State request pages are zero-based. Invalid sort IDs decode to `NAME_ASC`; negative pages clamp to 0; pages above the last page clamp to the last page. Total pages in the client UI are at least 1 so the page label and disabled buttons stay well-defined for empty storage.
@@ -374,15 +374,15 @@ The payloads use `networkId` rather than a hub position for all storage actions.
 ### Screen behavior and rendering
 
 - `StorageHubScreen` extends `AbstractContainerScreen<StorageHubMenu>`, constructed with the Stage 2 logical image size. Owner-feedback layout (2026-12-27) after the first placeholder screenshot was cramped:
-  - Logical image `256 x 248` pixels, texture canvas `256 x 256` pixels at `src/client/resources/assets/dekubs_storage/textures/gui/storage_hub.png`.
+  - Owner-follow-up layout (2026-12-27, after checklist and screenshots): logical image `256 x 360` pixels, texture canvas `256 x 360` pixels at `src/client/resources/assets/dekubs_storage/textures/gui/storage_hub.png`. Title at `(16, 6)`; stats row at y 17 (types left, capacity right aligned); full-width search at `(16, 28)` width 224 height 14; sort and install-held buttons at y 44, each width 108 with an 8 pixel gap; section labels at y 62; grid 9 x 8 starts at `(16, 72)` and disk bay 2 x 9 at `(204, 72)`; grid paging buttons at y 218 with page label at y 234; disk paging buttons at y 236 with page label at y 252; inventory label at y 264; player slots top at 274 with hotbar at 332; status line at `IMAGE_HEIGHT - 10`.
   - Title at `(16, 6)`, header controls at y 18 with 14-pixel height: search at x 16 width 84, sort at x 104 width 58, install-held at x 166 width 74. Types and Disks labels sit at y 34. Grid starts at `(16, 44)`, disk bay at `(204, 44)`. Grid paging buttons are at y 136 with width 56 each; inventory label is at `(16, 152)`; player inventory slots via `addStandardInventorySlots(inventory, 16, 162)` put main rows at y 162, 180, 198 and hotbar at y 220. Disk paging buttons and label sit below the disk bay, and the status line is at the footer.
   - The 2 x 9 vertical disk bay orientation is chosen to keep the screen compact while preserving the 18-entry disk page size. `docs/design.md` was updated to match.
-  - Pixel positions and placeholder artwork still need owner visual checking at GUI scales 1, 2, 3 and Auto, while keeping 9 x 5 grid and 18-entry disk bay page sizes and leaving the 36 player slots reachable.
-- `extractBackground` calls `super.extractBackground`, then blits the full logical `imageWidth x imageHeight` region from the 256 x 256 texture with `RenderPipelines.GUI_TEXTURED`. The texture contains the frame, all 9 x 5 grid slot backgrounds, all disk bay slot backgrounds, the 3 x 9 main inventory and 9 hotbar slot backgrounds, and separators. Vanilla does not draw slot backgrounds for real slots.
+  - Pixel positions and placeholder artwork still need owner visual checking at GUI scales 1, 2, 3 and Auto, while keeping the 9 x 8 grid and 18-entry disk bay page sizes and leaving the 36 player slots reachable.
+- `extractBackground` calls `super.extractBackground`, then blits the full logical `imageWidth x imageHeight` region from the 256 x 360 texture with `RenderPipelines.GUI_TEXTURED`. The texture contains the frame, all 9 x 8 grid slot backgrounds, all disk bay slot backgrounds, the 3 x 9 main inventory and 9 hotbar slot backgrounds, and the search field backdrop. Vanilla does not draw slot backgrounds for real slots.
 - `AbstractContainerScreen.extractContents` restores the pose after drawing labels and real slots. The screen overrides `extractContents`, calls `super.extractContents`, then pushes the pose, translates by `leftPos/topPos`, draws the custom grid and disk bay in local coordinates, schedules any custom tooltip, and pops the pose. Because `AbstractContainerScreen.extractRenderState` calls `extractCarriedItem` after `extractContents`, the carried item still draws above the virtual grid, and deferred tooltips draw after all strata.
 - Grid cells:
   - Render `graphics.item(entry.key(), slotX + 1, slotY + 1, seed)` or `fakeItem` with a deterministic per-cell seed so enchanted glints and model variants are stable. `key` has count 1.
-  - Draw count text with `graphics.itemDecorations(font, entry.key(), slotX + 1, slotY + 1, countText)`. For counts greater than 1, format compact values above 999 (for example `1.2K`, `25K`, `100K`) or the full number for smaller values; counts up to any long value render. For count 1 pass `null` so no count is overlaid. The exact count is shown in the tooltip.
+  - Draw item decorations with `graphics.itemDecorations(font, entry.key(), slotX + 1, slotY + 1, null)` so item bar and cooldown still render without the default full-size count. For counts greater than 1, format compact values above 999 (for example `1.2K`, `25K`, `100K`) or the full number for smaller values, then draw the text manually at `0.75F` scale with `graphics.pose().pushMatrix()`, `translate`, `scale(COUNT_SCALE, COUNT_SCALE)`, `graphics.text(font, countText, 0, 0, 0xFFFFFFFF, true)`, and `popMatrix()`, right-aligned inside the 16 pixel slot. For count 1 draw no count. The exact count is shown in the tooltip.
   - Hover detection uses the cell rectangle in screen coordinates. Hovered grid cell draws a translucent `graphics.fill(slotX, slotY, slotX + 16, slotY + 16, hoverColor)` highlight before the item icon so the icon stays clear. This is independent of `AbstractContainerScreen.hoveredSlot`, which only covers real player slots.
   - Grid tooltip is scheduled with `graphics.setTooltipForNextFrame(font, lines, item.getTooltipImage(), mouseX, mouseY, item.get(DataComponents.TOOLTIP_STYLE), true)` where `lines` is a mutable copy of `Screen.getTooltipFromItem(minecraft, entry.key())` plus `Component.translatable("gui.dekubs_storage.tooltip.count", formatLong(entry.count()))`. Suppress the custom tooltip while `menu.getCarried()` is non-empty, matching vanilla slot tooltip behavior. Deferred tooltip drawing happens in `extractDeferredElements` after all strata.
   - With an empty cursor, left click sends `TakeItemPayload` with `TakeMode.CURSOR` and amount `min(entry.count(), entry.key().getMaxStackSize())`, right click sends `CURSOR` amount 1, and shift-click sends `QUICK_MOVE` with the same amount selection. Cursor takes pick up onto the cursor; quick-move takes insert into the player inventory or drop overflow. With a carried stack, left click sends `DepositCarriedPayload` for the carried count and right click sends 1, so dragging an item from the inventory to the grid deposits it. The client does not mutate storage locally; the server re-resolves and clamps.
@@ -408,10 +408,10 @@ The payloads use `networkId` rather than a hub position for all storage actions.
   - Page labels use `Component.translatable("gui.dekubs_storage.page", currentPage + 1, totalPages)`.
 - Readouts and labels:
   - Capacity readout uses `Component.translatable("gui.dekubs_storage.capacity", formatLong(used), formatLong(total))` and type count uses `Component.translatable("gui.dekubs_storage.types", totalTypes)`. Disk bay label uses `Component.translatable("gui.dekubs_storage.disk_bay")`.
-  - Empty grid and empty disk bay show `gui.dekubs_storage.empty_grid` and `gui.dekubs_storage.empty_disks` respectively.
+  - Empty grid and empty disk bay show `gui.dekubs_storage.empty_grid` and `gui.dekubs_storage.empty_disks` respectively, each drawn centered with a small translucent plate behind the text so it stays readable over the slot grid. The disk bay message is shortened to fit the narrow bay.
   - The footer status line shows the translated error code from `ActionResultPayload` when `success` is false and clears on the next successful action or state request. `StorageError.NONE` shows nothing.
 - Scissoring:
-  - Fixed 9 x 5 and 2 x 9 pages fit inside the logical image, so Stage 2 does not need scissoring for normal grid rendering. `GuiGraphicsExtractor.enableScissor`/`disableScissor` are verified if a future scrolling layout or clipped custom widget is added. Any scissor must always be paired with `disableScissor` before drawing deferred tooltips.
+  - Fixed 9 x 8 and 2 x 9 pages fit inside the logical image, so Stage 2 does not need scissoring for normal grid rendering. `GuiGraphicsExtractor.enableScissor`/`disableScissor` are verified if a future scrolling layout or clipped custom widget is added. Any scissor must always be paired with `disableScissor` before drawing deferred tooltips.
 - Closing:
   - `StorageHubScreen.onClose` uses `AbstractContainerScreen.onClose` behavior (`player.closeContainer` then `super.onClose`), which closes the screen and triggers server `removed`. Escape closes the screen even while the search box is focused. Pending debounce state is local to the screen and disappears when the screen closes.
 - Assets:
@@ -433,10 +433,11 @@ Add these keys to `src/main/resources/assets/dekubs_storage/lang/en_us.json` (ex
 | `gui.dekubs_storage.page` | `Page %s / %s` |
 | `gui.dekubs_storage.capacity` | `Stored: %s / %s` |
 | `gui.dekubs_storage.types` | `Types: %s` |
+| `gui.dekubs_storage.items` | `Items` |
 | `gui.dekubs_storage.disk_bay` | `Disks` |
 | `gui.dekubs_storage.install_held` | `Install held disk` |
 | `gui.dekubs_storage.empty_grid` | `No matching items` |
-| `gui.dekubs_storage.empty_disks` | `No disks installed` |
+| `gui.dekubs_storage.empty_disks` | `No disks` |
 | `gui.dekubs_storage.tooltip.count` | `Stored: %s` |
 | `gui.dekubs_storage.tooltip.remove_disk` | `Click to remove` |
 | `gui.dekubs_storage.error.not_owner` | `Not your storage` |
@@ -451,26 +452,27 @@ Add these keys to `src/main/resources/assets/dekubs_storage/lang/en_us.json` (ex
 
 - Stage 2 implementation should add JUnit tests using `TestSetup` for:
   - Stream codec round trips for `StorageHubOpenData` and every payload record using `RegistryFriendlyByteBuf` over `Unpooled.buffer()` and a `RegistryAccess` exposing `BuiltInRegistries.ITEM` and `BuiltInRegistries.DATA_COMPONENT_TYPE` (for example `RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)`, as `TestSetup` already does, or `RegistryAccess.ImmutableRegistryAccess`).
-  - Bounded decoding: query strings over 64 fail decode; grid entry lists over 45 and disk lists over 18 fail decode; invalid sort and error ids fall back safely.
+  - Bounded decoding: query strings over 64 fail decode; grid entry lists over 72 and disk lists over 18 fail decode; invalid sort and error ids fall back safely.
   - Item stack key codec round trips with components, including a disk stack with `disk_id` and `disk_summary`, enchanted items and custom named items.
   - Pure query matching, sorting, page clamping and take amount clamping helpers if they are exposed as package-private static methods.
   - Normalization helper rejects empty keys, copies to count 1 and never uses the client stack count for storage.
-  - Payload byte-size measurements for representative worst-case pages (for example 45 shulker boxes or books with components) to check the 1 MiB clientbound limit.
+  - Payload byte-size measurements for representative worst-case pages (for example 72 shulker boxes or books with components) to check the 1 MiB clientbound limit.
 - Headless `./gradlew test` and `./gradlew runServer` cannot verify visual layout, mouse or keyboard input, text focus and IME behavior, actual tooltip rendering, texture alignment, button clicks, client payload timing, client screen opening from Fabric menu packets, or the client `stillValid` closing path. Those require a real Minecraft 26.3 client and are listed below.
 
 ## Open items
 
 Resolved during implementation (2026-12-27):
 
-- Layout and artwork: after owner screenshot feedback, adjusted the logical image to 256 x 248 on the 256 x 256 placeholder texture. Header controls are 14 pixels high with wider search, sort and install-held buttons so hint and labels fit; types/disks labels sit on their own row; grid paging, inventory label, player slots, disk paging and status line were respaced. Exact pixel positions and final artwork still need owner visual checking at GUI scales 1, 2, 3 and Auto; adjust positions and texture while keeping the 9 x 5 grid, 18-entry disk bay and 36 reachable player slots.
+- Owner checklist 2026-12-27: the owner ran the full client checklist. All storage actions, ownership checks, persistence, disk handling and translations passed. Remaining issues were readability (overlapping header and page labels, clipped install button, tight spacing, oversized grid counts, empty messages over slots), `@modid` search missing, and right-click on the same item while carrying it depositing instead of adding one more. The owner asked for a taller screen with a 9 x 8 grid (72 entries per page). Follow-up fixes use a 256 x 360 layout, scaled grid counts with `pose().scale(0.75F, 0.75F)` and `graphics.text`, `@namespace` search, and right-click cursor add.
+- Layout history: the first owner screenshot feedback adjusted the logical image to 256 x 248 on a 256 x 256 placeholder texture. The 2026-12-27 checklist follow-up then moved to the 256 x 360 layout described above with a 9 x 8 grid, keeping the 18-entry disk bay and 36 reachable player slots. Final artwork and pixel positions still need owner visual checking at GUI scales 1, 2, 3 and Auto.
 - Disk bay orientation: confirmed the compact 2 column by 9 row vertical bay on the right, and updated `docs/design.md`. Page size remains 18.
 - Take request shape: owner feedback changed grid clicks to cursor-based pickup. `TakeItemPayload` now carries a named `TakeMode` (`CURSOR` for normal clicks, `QUICK_MOVE` for shift-click) and the server clamps against cursor capacity or item max stack size and stored count. `DepositCarriedPayload` was added so clicking the grid with a carried inventory stack deposits it. Search debounce was lowered to 50 ms. Right-clicking an owned hub with any block item opens the menu.
-- Large component payload size: measured with `PayloadSizeTest` using the full `StorageHubStatePayload` codec and a full 45-entry grid plus 18 disk entries against the 1048576-byte clientbound limit:
-  - 45 plain stone entries: 1313 bytes.
-  - 45 shulker boxes each holding 27 named, enchanted diamond swords, with per-entry lore variants: 38158 bytes.
-  - 45 written books with 16 pages of 500 characters each, with per-entry lore variants: 365803 bytes (about 35 percent of the limit).
-  - Extreme case, 45 written books with 100 pages of 1000 characters each: 4520923 bytes, over the limit.
-  - Normal items, component-rich shulkers and moderately long books fit comfortably. Extreme player-written or command-created books can still exceed the 1 MiB limit; Stage 2 did not change page size or split the payload. If this becomes a concern, the verified options remain lowering the grid page size, splitting the state snapshot across packets, or using a compact key representation.
+- Large component payload size: measured with `PayloadSizeTest` using the full `StorageHubStatePayload` codec and a full page plus 18 disk entries against the 1048576-byte clientbound limit:
+  - 72 plain stone entries: 1502 bytes.
+  - 72 shulker boxes each holding 27 named, enchanted diamond swords, with per-entry lore variants: 60468 bytes.
+  - 72 written books with 16 pages of 500 characters each, with per-entry lore variants: 584692 bytes (about 56 percent of the limit).
+  - Extreme case, 72 written books with 100 pages of 1000 characters each: 7232884 bytes, over the limit.
+  - Normal items, component-rich shulkers and moderately long books still fit. Extreme player-written or command-created books can exceed the 1 MiB limit, more easily with the 72-entry page than the earlier 45-entry page. If this becomes a concern, the verified options remain lowering the grid page size, splitting the state snapshot across packets, or using a compact key representation.
 - Mouse wheel paging over the grid or disk bay remains deferred for Stage 2. No `mouseScrolled` override was added. If added later, call `super.mouseScrolled` for non-paging cases and re-check carried bundle behavior.
 - Server-side aggregate caching remains explicitly deferred for Stage 2. `StorageHubMenu` recomputes `DiskStore.aggregate` and `DiskStore.summary` on every state request and mutation sync, and the client keeps only the last bounded page snapshot. Revisit if profiling shows scanning installed disks is noticeable, and invalidate on install, remove, deposit, take and load when caching is added.
 - Owner client checklist, to run with the built mod jar plus Fabric API 0.170.0+26.3 and Minecraft 26.3:
@@ -484,5 +486,13 @@ Resolved during implementation (2026-12-27):
   8. Stale and invalid cases: open the screen, send two rapid actions against the same screen (for example two takes of a small stack or two remove clicks) and confirm the stale second action shows the matching error and refreshes state without duplicating or deleting items. Break the hub while the screen is open, walk more than 4 blocks away, change dimension, and confirm the screen closes and all installed disks drop and persist on the ground. Check server restart and chunk unload persistence after deposits, takes, installs and removals.
   9. Two-player ownership isolation and disk gifting: player B cannot open player A's hub, and a disk removed from A can be installed and read by B as designed.
   10. Check `en_us.json` has all new keys with no missing translation markers and no text clipping in widgets or tooltips.
+
+### Owner checklist follow-up (2026-12-27)
+
+- The owner ran the Stage 2 checklist and reported all actions working: opening rules, non-owner denial, cursor and quick-move taking, deposits, sorting, paging, disk bay install/remove, persistence, screen closing and two-player isolation.
+- Follow-up changes requested and implemented: 256 x 360 logical layout, 9 x 8 grid (72 entries per page), smaller grid count rendering, empty-state plates, `@namespace` search, right-click matching cursor item adds one more instead of depositing, and no overlap of labels or buttons.
+- Verified 26.3 count rendering: `GuiGraphicsExtractor.pose()` returns `Matrix3x2fStack`, and `Matrix3x2fStack` has `pushMatrix()`, `translate(float, float)`, `scale(float, float)` and `popMatrix()`; the vanilla `itemDecorations` path itself uses these calls. Grid counts are drawn manually with scale `0.75F`, right-aligned inside the 16 pixel cell, while `itemDecorations` still draws item bar and cooldown with `null` count text.
+- Payload cap raised with the page size: `ByteBufCodecs.list(72)` for `entries`. `PayloadSizeTest` passes for representative pages: 72 plain entries 1502 bytes, 72 component-rich shulkers 60468 bytes, 72 moderately long written books 584692 bytes, extreme 72 long books 7232884 bytes (reported as over the 1 MiB limit).
+- Added JUnit coverage for `@namespace` search and the same-cursor-item helper; suite now has 32 tests and passes. `./gradlew build` passes and headless `./gradlew runServer` logs `Done` with the mod loaded.
 
 Last verified: 2026-12-27
