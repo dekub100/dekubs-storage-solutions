@@ -27,6 +27,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -84,6 +85,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	private static final int INVENTORY_LABEL_Y = 264;
 	private static final float COUNT_SCALE = 0.75F;
+	private static final int SCREEN_MARGIN = 4;
 	private static final int LABEL_COLOR = 0xFF404040;
 	private static final int STATUS_COLOR = 0xFFFF5555;
 	private static final int HOVER_COLOR = 0x80FFFFFF;
@@ -118,6 +120,11 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private List<StorageHubStatePayload.GridEntry> entries = List.of();
 	private List<StorageHubStatePayload.DiskBayEntry> diskEntries = List.of();
 	private @Nullable StorageError statusError;
+	private float renderScale = 1.0F;
+	private float renderOffsetX;
+	private float renderOffsetY;
+	private double physicalMouseX;
+	private double physicalMouseY;
 
 	public StorageHubScreen(StorageHubMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT);
@@ -130,6 +137,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	@Override
 	protected void init() {
 		super.init();
+		this.updateRenderTransform();
+		this.leftPos = 0;
+		this.topPos = 0;
 		this.searchField = new EditBox(
 			this.font,
 			this.leftPos + SEARCH_X + 4,
@@ -178,6 +188,29 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.updateButtons();
 	}
 
+	private void updateRenderTransform() {
+		float availableWidth = Math.max(1.0F, this.width - 2.0F * SCREEN_MARGIN);
+		float availableHeight = Math.max(1.0F, this.height - 2.0F * SCREEN_MARGIN);
+		this.renderScale = Math.min(1.0F, Math.min(availableWidth / IMAGE_WIDTH, availableHeight / IMAGE_HEIGHT));
+		if (this.renderScale <= 0.0F) {
+			this.renderScale = 0.1F;
+		}
+		this.renderOffsetX = (this.width - IMAGE_WIDTH * this.renderScale) / 2.0F;
+		this.renderOffsetY = (this.height - IMAGE_HEIGHT * this.renderScale) / 2.0F;
+	}
+
+	private double toLogicalX(double screenX) {
+		return (screenX - this.renderOffsetX) / this.renderScale;
+	}
+
+	private double toLogicalY(double screenY) {
+		return (screenY - this.renderOffsetY) / this.renderScale;
+	}
+
+	private MouseButtonEvent toLogicalEvent(MouseButtonEvent event) {
+		return new MouseButtonEvent(this.toLogicalX(event.x()), this.toLogicalY(event.y()), event.buttonInfo());
+	}
+
 	@Override
 	protected void containerTick() {
 		super.containerTick();
@@ -213,6 +246,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		event = this.toLogicalEvent(event);
 		double localX = event.x() - this.leftPos;
 		double localY = event.y() - this.topPos;
 		if (isInsideGrid(localX, localY)) {
@@ -266,8 +300,31 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	}
 
 	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		return super.mouseReleased(this.toLogicalEvent(event));
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		return super.mouseDragged(this.toLogicalEvent(event), dx / this.renderScale, dy / this.renderScale);
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		return super.mouseScrolled(this.toLogicalX(x), this.toLogicalY(y), scrollX, scrollY);
+	}
+
+	@Override
+	public void mouseMoved(double x, double y) {
+		super.mouseMoved(this.toLogicalX(x), this.toLogicalY(y));
+	}
+
+	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractBackground(graphics, mouseX, mouseY, a);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
+		graphics.pose().scale(this.renderScale, this.renderScale);
 		graphics.blit(
 			RenderPipelines.GUI_TEXTURED,
 			TEXTURE,
@@ -280,6 +337,39 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			IMAGE_WIDTH,
 			IMAGE_HEIGHT
 		);
+		graphics.pose().popMatrix();
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		this.physicalMouseX = mouseX;
+		this.physicalMouseY = mouseY;
+		int logicalMouseX = (int) Math.round(this.toLogicalX(mouseX));
+		int logicalMouseY = (int) Math.round(this.toLogicalY(mouseY));
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
+		graphics.pose().scale(this.renderScale, this.renderScale);
+		super.extractRenderState(graphics, logicalMouseX, logicalMouseY, a);
+		graphics.pose().popMatrix();
+	}
+
+	@Override
+	protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+			ItemStack item = this.hoveredSlot.getItem();
+			if (this.menu.getCarried().isEmpty()
+				|| item.getTooltipImage().map(ClientTooltipComponent::create).map(ClientTooltipComponent::showTooltipWithItemInHand).orElse(false)) {
+				graphics.setTooltipForNextFrame(
+					this.font,
+					this.getTooltipFromContainerItem(item),
+					item.getTooltipImage(),
+					(int) this.physicalMouseX,
+					(int) this.physicalMouseY,
+					item.get(DataComponents.TOOLTIP_STYLE),
+					true
+				);
+			}
+		}
 	}
 
 	@Override
@@ -342,19 +432,17 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			LABEL_COLOR,
 			false
 		);
-		graphics.centeredText(
-			this.font,
+		renderPlateText(
+			graphics,
 			Component.translatable("gui.dekubs_storage.page", this.currentGridPage + 1, totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE)),
 			GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
-			GRID_PAGE_LABEL_Y,
-			LABEL_COLOR
+			GRID_PAGE_LABEL_Y
 		);
-		graphics.centeredText(
-			this.font,
+		renderPlateText(
+			graphics,
 			Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, totalPages(this.totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE)),
 			DISK_PREV_X + (DISK_NEXT_X + DISK_BUTTON_WIDTH - DISK_PREV_X) / 2,
-			DISK_PAGE_LABEL_Y,
-			LABEL_COLOR
+			DISK_PAGE_LABEL_Y
 		);
 		if (this.statusError != null && this.statusError != StorageError.NONE) {
 			graphics.centeredText(
@@ -377,8 +465,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			if (index == hoveredIndex) {
 				graphics.fill(slotX, slotY, slotX + CELL_SIZE, slotY + CELL_SIZE, HOVER_COLOR);
 			}
-			int itemX = slotX + 1;
-			int itemY = slotY + 1;
+			int itemX = slotX;
+			int itemY = slotY;
 			int seed = slotX + slotY * IMAGE_WIDTH;
 			ItemStack key = entry.key();
 			graphics.item(key, itemX, itemY, seed);
@@ -409,9 +497,12 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	}
 
 	private void renderEmptyMessage(GuiGraphicsExtractor graphics, Component message, int centerX, int centerY) {
+		renderPlateText(graphics, message, centerX, centerY - 4);
+	}
+
+	private void renderPlateText(GuiGraphicsExtractor graphics, Component message, int centerX, int textY) {
 		int textWidth = this.font.width(message);
 		int textX = centerX - textWidth / 2;
-		int textY = centerY - 4;
 		graphics.fill(textX - 3, textY - 2, textX + textWidth + 3, textY + 10, EMPTY_PLATE_COLOR);
 		graphics.text(this.font, message, textX, textY, EMPTY_TEXT_COLOR, false);
 	}
@@ -426,8 +517,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			if (index == hoveredIndex) {
 				graphics.fill(slotX, slotY, slotX + CELL_SIZE, slotY + CELL_SIZE, HOVER_COLOR);
 			}
-			int itemX = slotX + 1;
-			int itemY = slotY + 1;
+			int itemX = slotX;
+			int itemY = slotY;
 			graphics.item(entry.stack(), itemX, itemY, slotX + slotY * IMAGE_WIDTH);
 			graphics.itemDecorations(this.font, entry.stack(), itemX, itemY, null);
 		}
@@ -453,8 +544,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 				this.font,
 				lines,
 				entry.key().getTooltipImage(),
-				mouseX,
-				mouseY,
+				(int) this.physicalMouseX,
+				(int) this.physicalMouseY,
 				entry.key().get(DataComponents.TOOLTIP_STYLE),
 				true
 			);
@@ -470,8 +561,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 				this.font,
 				lines,
 				entry.stack().getTooltipImage(),
-				mouseX,
-				mouseY,
+				(int) this.physicalMouseX,
+				(int) this.physicalMouseY,
 				entry.stack().get(DataComponents.TOOLTIP_STYLE),
 				true
 			);
