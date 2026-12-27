@@ -71,9 +71,10 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
   - Clicking an installed disk requests removal by disk UUID, never by list index. The server moves it to the player inventory or drops it at the player.
   - Shift-clicking a player inventory disk follows the menu's quick-move path and installs it.
   - Shift-clicking a player inventory stack deposits it into the network.
-  - Clicking a grid entry sends a take request with an amount (left click a stack, right click one). The server clamps the amount, withdraws items and inserts them into the player inventory, dropping overflow at the player.
+  - Clicking a grid entry picks up items onto the carried cursor (left click a stack, right click one). Shift-clicking a grid entry quick-moves the requested amount into the player inventory, dropping overflow at the player. The server clamps against cursor capacity, item max stack size and stored count.
+  - Clicking the storage grid while carrying a stack deposits the carried stack into the network (right click deposits one), leaving any remainder on the cursor if the network fills.
 - The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes.
-- Grid pages default to 9 columns by 5 rows, 45 entries. Disk bay pages default to 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 220 x 230 logical area on a 256 x 256 texture canvas.
+- Grid pages default to 9 columns by 5 rows, 45 entries. Disk bay pages default to 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 256 x 248 logical area on a 256 x 256 texture canvas.
 
 ## Networking and server authority
 
@@ -82,7 +83,8 @@ All custom messages are Fabric custom payloads registered in the common initiali
 Client to server requests include:
 
 - State requests with network ID, request ID, query, grid page, disk page and sort mode. The disk bay is folded into the same state snapshot, so there is no separate disk bay request.
-- Take requests with network ID, item key and requested amount. Left click requests a stack amount and right click requests one; the server clamps to the item's real max stack size and the stored count. A named take mode can be added later if shift or half-stack semantics are wanted.
+- Take requests with network ID, item key, requested amount and named mode (`CURSOR` or `QUICK_MOVE`). Left click requests a stack amount and right click requests one; the server clamps to cursor capacity or the item's real max stack size and the stored count. No raw mouse button is trusted or sent.
+- Deposit carried requests with network ID and amount; the server reads the carried stack and clamps to its count and available network space.
 - Install held disk requests with network ID; the server reads the carried stack.
 - Remove disk requests with network ID and disk UUID.
 
@@ -98,7 +100,7 @@ Server checks for every request:
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
 
-The server never trusts client counts, item data or derived totals. Item keys from the client are normalized stacks with count 1, and the server re-derives the stored data. Search requests are debounced on the client for 200 ms, so typing does not flood the server with packets. Paged responses keep payload size bounded regardless of network size.
+The server never trusts client counts, item data or derived totals. Item keys from the client are normalized stacks with count 1, and the server re-derives the stored data. Search requests use a short 50 ms client debounce so filtering feels near instant while avoiding a packet for every keystroke in the same tick. Paged responses keep payload size bounded regardless of network size.
 
 Stage 2 recomputes aggregation and network summary from the installed disks on every state request and mutation sync, storing no server aggregate cache. The client keeps only the last bounded page snapshot. This is a deliberate Stage 2 shortcut to revisit if profiling shows scanning disk lists is noticeable; when a server aggregate cache is added, invalidate it on install, remove, deposit, take and load.
 
