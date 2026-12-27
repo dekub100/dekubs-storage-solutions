@@ -5,7 +5,7 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 ## Overview
 
 - One block, the **Storage Hub**, is the whole network. Each placed hub has its own network UUID and an owner UUID.
-- Installed disks live in an ordered, open-ended `List<ItemStack>` on the hub block entity. There is no fixed disk slot count.
+- Installed disks live in fixed slots on the hub block entity, stored as a sorted slot map. There is no fixed disk slot count.
 - Disk contents live in server-wide `SavedData` keyed by disk UUID. A disk item carries its UUID and a derived tooltip summary as data components.
 - The network view is the aggregate of every installed disk. Each disk keeps its own item map and capacity.
 - The client screen renders a searchable, paged grid and a paged disk bay from server-sent pages. They are not made of fixed container slots. Player inventory slots are normal menu slots.
@@ -15,8 +15,8 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 1. **The server is the source of truth.** The client sends requests containing a network ID, a normalized item key with count 1, and an amount. The server checks menu state, ownership, bounds and capacity, then performs the action.
 2. **One copy of the truth.** Storage consists of the `SavedData` records plus the disk items installed in hub block entities. Grid pages, totals, tooltips and caches are derived. The planned network record stage moves the installed disk list into saved data too, leaving hub block entities with only a network reference.
 3. **A disk UUID can be installed in at most one hub at a time.** Installing a disk that is already installed elsewhere is refused.
-4. **Deposits fill disks in installed order; withdrawals drain in installed order.** Each disk respects its own capacity.
-5. **Removing a disk needs no overflow handling.** Its items leave the network with it.
+4. **Deposits fill disks in slot order; withdrawals drain in slot order.** Each disk respects its own capacity.
+5. **Removing a disk needs no overflow handling and never shifts other disks.** Its slot becomes empty and its items leave the network with it.
 6. **Item identity is item plus data components.** Stored keys are normalized to count 1. Counts are stored separately and may exceed 64.
 7. **Disk capacity is stored in the disk record.** It is not derived only from the current tier table, so old disks stay readable if tiers change.
 8. **All saved data uses codecs and all payloads use `StreamCodec`.**
@@ -28,8 +28,8 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 ```text
 DiskRecord      capacity: int, items: list of (ItemStack count 1, count int)
 SavedData       Map<UUID, DiskRecord> records plus a network-to-installed-disks map
-HubBlockEntity  networkId: UUID, owner: UUID, disks: List<ItemStack>
-DiskSummary     derived component(capacity, stored, types) for tooltips
+HubBlockEntity  networkId: UUID, owner: UUID, disks: sorted map<slot index, ItemStack>
+DiskSummary     derived component(capacity, stored) for tooltips
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
 Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
 ```
@@ -53,11 +53,12 @@ Storing disk contents in world-level `SavedData` instead of inside the hub block
 
 ### Storage Hub block entity
 
-- Stores its network UUID, owner UUID and an ordered `List<ItemStack>` of installed disks. Totals and aggregates are derived at runtime, not persisted. This changes in the planned network record stage: owner and installed disks move into a `NetworkRecord` in saved data, and the block entity keeps only the network UUID.
-- The installed disk list is saved as a list, not a fixed-size container.
+- Stores its network UUID, owner UUID and a sorted map from fixed slot index to installed disk stack. Totals and aggregates are derived at runtime, not persisted. This changes in the planned network record stage: owner and installed disks move into a `NetworkRecord` in saved data, and the block entity keeps only the network UUID.
+- Disks are saved as sparse `(slot, disk)` entries, so removing one disk leaves a hole instead of shifting the others. Totals and aggregates still read disks in ascending slot order.
+- The bay has 18 fixed slots per page and always keeps one empty trailing page after the last occupied page, so a disk can be placed on the next page even when earlier pages have holes. Removing the last disk on a higher page removes the old trailing page.
 - On placement, the hub receives a new network UUID and the placing player as owner.
 - Breaking the hub drops the block item and every installed disk. The disks keep their contents. The network record is removed.
-- Only valid storage disks can be installed. A disk already installed in another hub is refused, checked by disk UUID. A missing disk UUID is assigned server-side on first install.
+- Only valid storage disks can be installed. A disk already installed in another hub is refused, checked by disk UUID. A missing disk UUID is assigned server-side on first install. Right-clicking a hub with a disk installs it into the first free slot; sneak-right-clicking with an empty hand removes the highest occupied slot.
 - Creative-mode copies of a disk item share a disk UUID and therefore share one record. Regenerating the UUID on creative clone is a possible later safeguard.
 
 ## Screen and menu
@@ -67,14 +68,14 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
 - Menu slots handle the player inventory, including normal click, drag and shift-click behavior.
 - The storage grid, disk bay, search bar, sorting and paging are custom screen elements driven by server-sent pages.
 - Disk bay actions and grid actions are custom payloads:
-  - From a player inventory slot or the carried cursor stack, the server moves a disk into the hub's installed list.
-  - Clicking an installed disk requests removal by disk UUID, never by list index. The server moves it to the player inventory or drops it at the player.
-  - Shift-clicking a player inventory disk follows the menu's quick-move path and installs it.
+  - Pick up a disk from the player inventory onto the cursor, then click an empty bay cell to install it in that exact slot. Clicking an occupied cell with a disk on the cursor swaps the two disks.
+  - Clicking an installed disk with an empty cursor picks it up onto the cursor. Shift-clicking an installed disk quick-moves it into the player inventory, refusing with an inventory-full error and leaving the disk installed when no slot is free. Closing the screen returns or drops any carried disk through vanilla `AbstractContainerMenu.removed`.
+  - Shift-clicking a player inventory disk follows the menu's quick-move path and installs it into the first free slot.
   - Shift-clicking a player inventory stack deposits it into the network.
-  - Clicking a grid entry picks up items onto the carried cursor (left click a stack, right click one). Shift-clicking a grid entry quick-moves the requested amount into the player inventory, dropping overflow at the player. The server clamps against cursor capacity, item max stack size and stored count.
+  - Clicking a grid entry picks up items onto the carried cursor (left click a stack, right click one). Shift-clicking a grid entry quick-moves as much as fits into free inventory space and leaves the rest in storage. When no space is available it refuses with an inventory-full error and takes nothing. The server clamps against cursor or inventory capacity, item max stack size and stored count. Quick-move actions never drop overflow on the ground.
   - Clicking the storage grid while carrying a stack deposits the carried stack into the network (right click deposits one), leaving any remainder on the cursor if the network fills. When the cursor already holds the same item as a clicked grid entry, right-click adds one more to the cursor instead of depositing (up to max stack size); left-click still deposits the carried stack.
 - The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes. Plain queries match item display name or item ID; a query starting with `@` matches the item namespace, so `@dekubs` finds items from `dekubs_storage`.
-- Grid pages use 9 columns by 8 rows, 72 entries. Disk bay pages use 2 columns by 9 rows, a compact 18-entry vertical bay beside the grid. Page sizes are constants. The screen uses a 256 x 360 logical area and texture canvas: title row, stats row, full-width search, sort and install-held button row, section labels, grid and disk bay, separate paging rows, then the player inventory and status line. Grid counts are drawn smaller so they fit inside a cell; empty-state and page labels sit on a small dark plate with white text. If the current GUI viewport is smaller than the logical screen (for example GUI scale 3 or 4 on a 1080p display), our screen content is scaled down proportionally and centered so it stays on screen, with mouse input converted into logical coordinates. The scaling is applied only to this mod's own rendering passes, not to the whole container render pipeline, so optional overlays such as EMI that hook container rendering still draw at normal screen coordinates. Slot frames are 18 x 18 with a 16 x 16 interior so item icons and blocks stay inside their cells.
+- Grid pages use 9 columns by 8 rows, 72 entries. Disk bay pages use 2 columns by 9 rows, a compact 18-slot vertical bay beside the grid, with one trailing empty page available for placement. Page sizes are constants. The screen uses a 256 x 360 logical area and texture canvas: title row, capacity readout row, full-width search, sort button, section labels, grid and disk bay, separate paging rows, then the player inventory and status line. Empty disk bay cells show only the slot background and hover highlight, with no "No disks" message. Grid counts are drawn smaller so they fit inside a cell; empty-state and page labels sit on a small dark plate with white text. If the current GUI viewport is smaller than the logical screen (for example GUI scale 3 or 4 on a 1080p display), our screen content is scaled down proportionally and centered so it stays on screen, with mouse input converted into logical coordinates. The scaling is applied only to this mod's own rendering passes, not to the whole container render pipeline, so optional overlays such as EMI that hook container rendering still draw at normal screen coordinates. Slot frames are 18 x 18 with a 16 x 16 interior so item icons and blocks stay inside their cells.
 
 ## Networking and server authority
 
@@ -85,12 +86,12 @@ Client to server requests include:
 - State requests with network ID, request ID, query, grid page, disk page and sort mode. The disk bay is folded into the same state snapshot, so there is no separate disk bay request.
 - Take requests with network ID, item key, requested amount and named mode (`CURSOR` or `QUICK_MOVE`). Left click requests a stack amount and right click requests one; the server clamps to cursor capacity or the item's real max stack size and the stored count. No raw mouse button is trusted or sent.
 - Deposit carried requests with network ID and amount; the server reads the carried stack and clamps to its count and available network space.
-- Install held disk requests with network ID; the server reads the carried stack.
-- Remove disk requests with network ID and disk UUID.
+- Install disk requests with network ID and target slot index; the server reads the carried stack and installs or swaps at that slot.
+- Remove disk requests with network ID, disk UUID and named mode (`CURSOR` or `QUICK_MOVE`). The server picks the disk up onto the cursor or, when there is a free inventory slot, quick-moves it to the player inventory. A full inventory refuses the quick-move without removing the disk.
 
 Server to client messages include:
 
-- Bounded state snapshots with request ID echo, query, sort, accepted pages, grid entries, disk bay entries, total counts, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18.
+- Bounded state snapshots with request ID echo, query, sort, accepted pages, disk bay page count, grid entries, disk bay entries with slot positions, total entries, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18.
 - Action results with success flag and error code.
 
 Server checks for every request:

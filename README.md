@@ -17,7 +17,7 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - **One block:** the Storage Hub combines the disk bay and the storage terminal.
 - **Removable disks:** each disk is an item that keeps its stored items when removed from a hub.
 - **Open-ended disk tiers:** V1 starts with 1,000, 5,000, 25,000 and 100,000 item capacities. More tiers can be added later without rewriting the storage logic.
-- **No fixed disk bay limit:** the hub holds an open-ended, ordered list of installed disks shown in a scrollable or paged bay.
+- **No fixed disk bay limit:** the hub holds an open-ended paged bay of fixed disk slots, so disks stay where they are placed.
 - **Searchable item grid:** search by item name, browse a paged grid with counts, and withdraw stacks or single items.
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
 - **Optional recipe viewer support after V1:** a crafting grid that pulls from storage with "+" transfer for EMI (through the PF-EMI community port on 26.3), JEI and REI. None of them will be required at runtime.
