@@ -11,6 +11,8 @@ import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageSort;
 import com.dekubs.dekubsstorage.network.StorageStateRequestPayload;
+import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
+import com.dekubs.dekubsstorage.network.StorageViewerRequestPayload;
 import com.dekubs.dekubsstorage.network.TakeItemPayload;
 import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.registry.ModComponents;
@@ -28,11 +30,15 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -45,14 +51,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
-public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
+public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> implements RecipeUpdateListener {
 	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
 
-	private static final int IMAGE_WIDTH = 256;
+	private static final int IMAGE_WIDTH = 376;
 	private static final int IMAGE_HEIGHT = 360;
 
 	private static final int TITLE_X = 16;
@@ -60,7 +67,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final int STATS_Y = 17;
 	private static final int SEARCH_X = 16;
 	private static final int SEARCH_Y = 28;
-	private static final int SEARCH_WIDTH = 224;
+	private static final int SEARCH_WIDTH = 344;
 	private static final int SEARCH_HEIGHT = 14;
 	private static final int SORT_X = 16;
 	private static final int SORT_Y = 44;
@@ -72,21 +79,31 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final int GRID_Y = 72;
 	private static final int CELL_SIZE = 16;
 	private static final int CELL_PITCH = 18;
-	private static final int DISK_BAY_X = 204;
+	private static final int DISK_BAY_X = StorageHubMenu.INVENTORY_LEFT;
 	private static final int DISK_BAY_Y = 72;
+	private static final int CRAFTING_X = StorageHubMenu.CRAFT_GRID_LEFT;
+	private static final int CRAFTING_Y = StorageHubMenu.CRAFT_GRID_TOP;
+	private static final int CRAFTING_LABEL_Y = 222;
+	private static final int CRAFTING_ARROW_X = 80;
+	private static final int CRAFTING_ARROW_Y = 256;
+	private static final int RECIPE_BOOK_BUTTON_X = 132;
+	private static final int RECIPE_BOOK_BUTTON_Y = 40;
+	private static final int RECIPE_BOOK_BUTTON_WIDTH = 20;
+	private static final int RECIPE_BOOK_BUTTON_HEIGHT = 18;
 
-	private static final int GRID_PREV_X = 16;
-	private static final int GRID_PAGE_Y = 218;
-	private static final int GRID_PAGE_LABEL_Y = 238;
+	private static final int GRID_PREV_X = 120;
+	private static final int GRID_PREV_Y = 234;
+	private static final int GRID_PAGE_LABEL_Y = 252;
 	private static final int PAGE_BUTTON_WIDTH = 56;
 	private static final int PAGE_BUTTON_HEIGHT = 14;
-	private static final int GRID_NEXT_X = 122;
+	private static final int GRID_NEXT_X = 120;
+	private static final int GRID_NEXT_Y = 266;
 
 	private static final int DISK_PAGE_Y = 236;
-	private static final int DISK_PAGE_LABEL_Y = 256;
-	private static final int DISK_PREV_X = 204;
+	private static final int DISK_PAGE_LABEL_Y = 252;
+	private static final int DISK_PREV_X = 196;
 	private static final int DISK_BUTTON_WIDTH = 17;
-	private static final int DISK_NEXT_X = 223;
+	private static final int DISK_NEXT_X = 215;
 
 	private static final int INVENTORY_LABEL_Y = 264;
 	private static final float COUNT_SCALE = 0.75F;
@@ -99,6 +116,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final Identifier SLOT_HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front");
 	private static final long SEARCH_DEBOUNCE_MILLIS = 50L;
 
+	private final CraftingRecipeBookComponent recipeBook;
 	private EditBox searchField;
 	private Button gridPrevButton;
 	private Button gridNextButton;
@@ -123,6 +141,13 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private long totalCapacity;
 	private List<StorageHubStatePayload.GridEntry> entries = List.of();
 	private List<StorageHubStatePayload.DiskBayEntry> diskEntries = List.of();
+	private final List<StorageHubStatePayload.GridEntry> viewerEntries = new ArrayList<>();
+	private final Set<Integer> viewerPagesReceived = new HashSet<>();
+	private int viewerRequestId;
+	private int viewerPagesTotal;
+	private long lastViewerUsedCapacity = -1L;
+	private long lastViewerTotalCapacity = -1L;
+	private int lastViewerTotalEntries = -1;
 	private @Nullable StorageError statusError;
 	private float renderScale = 1.0F;
 	private float renderOffsetX;
@@ -144,6 +169,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.titleLabelY = TITLE_Y;
 		this.inventoryLabelX = StorageHubMenu.INVENTORY_LEFT;
 		this.inventoryLabelY = INVENTORY_LABEL_Y;
+		this.recipeBook = new CraftingRecipeBookComponent(menu);
 	}
 
 	@Override
@@ -174,11 +200,11 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.gridPrevButton = this.addWidget(Button.builder(
 			Component.translatable("gui.dekubs_storage.prev_page"),
 			button -> this.onGridPage(-1)
-		).bounds(this.leftPos + GRID_PREV_X, this.topPos + GRID_PAGE_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(this.leftPos + GRID_PREV_X, this.topPos + GRID_PREV_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.gridNextButton = this.addWidget(Button.builder(
 			Component.translatable("gui.dekubs_storage.next_page"),
 			button -> this.onGridPage(1)
-		).bounds(this.leftPos + GRID_NEXT_X, this.topPos + GRID_PAGE_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(this.leftPos + GRID_NEXT_X, this.topPos + GRID_NEXT_Y, PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.sortButton = this.addWidget(Button.builder(
 			this.sortLabel(),
 			button -> this.onSortToggle()
@@ -191,6 +217,17 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			Component.literal(">"),
 			button -> this.onDiskPage(1)
 		).bounds(this.leftPos + DISK_NEXT_X, this.topPos + DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		this.addWidget(new ImageButton(
+			this.leftPos + RECIPE_BOOK_BUTTON_X,
+			this.topPos + RECIPE_BOOK_BUTTON_Y,
+			RECIPE_BOOK_BUTTON_WIDTH,
+			RECIPE_BOOK_BUTTON_HEIGHT,
+			RecipeBookComponent.RECIPE_BUTTON_SPRITES,
+			button -> this.recipeBook.toggleVisibility()
+		));
+		int bookLeft = (this.width - 147) / 2;
+		int bookTop = (this.height - 166) / 2;
+		this.recipeBook.init(2 * (bookLeft + 86) + 147, 2 * bookTop + 166, this.minecraft, false);
 
 		this.updateSortButton();
 		this.updateButtons();
@@ -229,6 +266,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			&& Util.getMillis() - this.lastEditAt >= SEARCH_DEBOUNCE_MILLIS) {
 			this.sendStateRequest(this.pendingQuery, 0, this.currentDiskPage);
 		}
+		this.recipeBook.tick();
 		this.updateButtons();
 	}
 
@@ -236,6 +274,13 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	public boolean keyPressed(KeyEvent event) {
 		if (!event.isEscape() && this.searchField != null && this.searchField.isFocused()) {
 			this.searchField.keyPressed(event);
+			return true;
+		}
+		if (event.isEscape() && this.recipeBook.isVisible()) {
+			this.recipeBook.toggleVisibility();
+			return true;
+		}
+		if (this.recipeBook.keyPressed(event)) {
 			return true;
 		}
 		this.hoveredSlot = this.findHoveredSlot(this.lastLogicalMouseX, this.lastLogicalMouseY);
@@ -251,11 +296,22 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (this.searchField != null && this.searchField.isFocused() && this.searchField.charTyped(event)) {
 			return true;
 		}
+		if (this.recipeBook.charTyped(event)) {
+			return true;
+		}
 		return super.charTyped(event);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (this.recipeBook.isVisible() && this.isMouseOverRecipeBook(event.x(), event.y())) {
+			this.clearFocus();
+			if (this.searchField != null) {
+				this.searchField.setFocused(false);
+			}
+			this.recipeBook.mouseClicked(event, doubleClick);
+			return true;
+		}
 		MouseButtonEvent physicalEvent = event;
 		MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
 		this.quickMoveDragging = false;
@@ -323,7 +379,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT
 			&& logicalEvent.hasShiftDown()
 			&& this.menu.getCarried().isEmpty()
-			&& this.hoveredSlot != null) {
+			&& this.hoveredSlot != null
+			&& this.hoveredSlot.index >= StorageHubMenu.PLAYER_SLOT_START
+			&& this.hoveredSlot.index < StorageHubMenu.PLAYER_SLOT_END) {
 			this.quickMoveDragging = true;
 			this.lastQuickMoveX = logicalEvent.x();
 			this.lastQuickMoveY = logicalEvent.y();
@@ -363,6 +421,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (this.recipeBook.isVisible() && this.isMouseOverRecipeBook(event.x(), event.y())) {
+			return true;
+		}
 		MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
 		this.quickMoveDragging = false;
 		this.quickMovedSlots.clear();
@@ -385,6 +446,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (this.recipeBook.isVisible() && this.recipeBook.mouseDragged(event, dx, dy)) {
+			return true;
+		}
 		if (this.isDragging() && this.getFocused() != null) {
 			return this.getFocused().mouseDragged(this.toLogicalEvent(event), dx / this.renderScale, dy / this.renderScale);
 		}
@@ -411,8 +475,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			return;
 		}
 		List<Slot> candidates = new ArrayList<>();
-		int slotsToCheck = Math.min(this.menu.slots.size(), StorageHubMenu.PLAYER_SLOTS);
-		for (int index = 0; index < slotsToCheck; index++) {
+		for (int index = StorageHubMenu.PLAYER_SLOT_START;
+			index < this.menu.slots.size() && index < StorageHubMenu.PLAYER_SLOT_END;
+			index++) {
 			Slot slot = this.menu.slots.get(index);
 			if (!slot.isActive()
 				|| !slot.hasItem()
@@ -563,6 +628,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			renderSlotHighlightBack(graphics, this.renderHoveredSlot.x, this.renderHoveredSlot.y);
 		}
 		super.extractSlots(graphics, (int) Math.round(this.toLogicalX(mouseX)), (int) Math.round(this.toLogicalY(mouseY)));
+		if (this.recipeBook.isVisible()) {
+			this.recipeBook.extractGhostRecipe(graphics, true);
+		}
 		if (this.renderHoveredSlot != null && this.renderHoveredSlot.isHighlightable()) {
 			renderSlotHighlightFront(graphics, this.renderHoveredSlot.x, this.renderHoveredSlot.y);
 		}
@@ -609,7 +677,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	@Override
 	protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		if (this.renderHoveredSlot != null && this.renderHoveredSlot.hasItem()) {
+		boolean overRecipeBook = this.recipeBook.isVisible() && this.isMouseOverRecipeBook(this.physicalMouseX, this.physicalMouseY);
+		if (!overRecipeBook && this.renderHoveredSlot != null && this.renderHoveredSlot.hasItem()) {
 			ItemStack item = this.renderHoveredSlot.getItem();
 			if (this.menu.getCarried().isEmpty()
 				|| item.getTooltipImage().map(ClientTooltipComponent::create).map(ClientTooltipComponent::showTooltipWithItemInHand).orElse(false)) {
@@ -623,6 +692,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 					true
 				);
 			}
+		}
+		if (this.recipeBook.isVisible()) {
+			this.recipeBook.extractTooltip(graphics, mouseX, mouseY, this.renderHoveredSlot);
 		}
 	}
 
@@ -649,6 +721,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.renderDiskBay(graphics, hoveredDisk);
 		this.renderWidgets(graphics, logicalMouseX, logicalMouseY, a);
 		graphics.pose().popMatrix();
+		if (this.recipeBook.isVisible()) {
+			this.recipeBook.extractRenderState(graphics, mouseX, mouseY, a);
+		}
 		this.scheduleTooltips(graphics, logicalMouseX, logicalMouseY, hoveredGrid, hoveredDisk);
 	}
 
@@ -690,10 +765,19 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			LABEL_COLOR,
 			false
 		);
+		graphics.text(
+			this.font,
+			Component.translatable("gui.dekubs_storage.crafting"),
+			CRAFTING_X,
+			CRAFTING_LABEL_Y,
+			LABEL_COLOR,
+			false
+		);
+		graphics.text(this.font, ">", CRAFTING_ARROW_X, CRAFTING_ARROW_Y, LABEL_COLOR, false);
 		renderPlateText(
 			graphics,
 			Component.translatable("gui.dekubs_storage.page", this.currentGridPage + 1, totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE)),
-			GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
+			GRID_PREV_X + PAGE_BUTTON_WIDTH / 2,
 			GRID_PAGE_LABEL_Y
 		);
 		renderPlateText(
@@ -804,7 +888,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	}
 
 	private void scheduleTooltips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int hoveredGrid, int hoveredDisk) {
-		if (!this.menu.getCarried().isEmpty()) {
+		if (!this.menu.getCarried().isEmpty()
+			|| (this.recipeBook.isVisible() && this.isMouseOverRecipeBook(this.physicalMouseX, this.physicalMouseY))) {
 			return;
 		}
 		if (hoveredGrid >= 0 && hoveredGrid < this.entries.size()) {
@@ -859,8 +944,127 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.totalCapacity = Math.max(0L, payload.totalCapacity());
 		this.entries = payload.entries() == null ? List.of() : List.copyOf(payload.entries());
 		this.diskEntries = payload.diskEntries() == null ? List.of() : List.copyOf(payload.diskEntries());
+		boolean storageChanged = this.lastViewerUsedCapacity != this.usedCapacity
+			|| this.lastViewerTotalCapacity != this.totalCapacity
+			|| this.lastViewerTotalEntries != this.totalEntries;
+		this.lastViewerUsedCapacity = this.usedCapacity;
+		this.lastViewerTotalCapacity = this.totalCapacity;
+		this.lastViewerTotalEntries = this.totalEntries;
+		if (storageChanged) {
+			this.requestViewerSync();
+		}
 		this.updateSortButton();
 		this.updateButtons();
+	}
+
+	private void requestViewerSync() {
+		this.viewerRequestId++;
+		this.viewerPagesTotal = 0;
+		this.viewerPagesReceived.clear();
+		this.viewerEntries.clear();
+		this.menu.setClientViewerEntries(List.of());
+		ClientPlayNetworking.send(new StorageViewerRequestPayload(this.menu.networkId(), this.viewerRequestId, 0));
+	}
+
+	public void acceptViewerPage(StorageViewerPagePayload payload) {
+		if (payload == null || payload.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+			return;
+		}
+		if (payload.requestId() != this.viewerRequestId) {
+			return;
+		}
+		int totalPages = Math.max(1, payload.totalPages());
+		if (this.viewerPagesTotal == 0) {
+			this.viewerPagesTotal = totalPages;
+			for (int page = 1; page < totalPages; page++) {
+				ClientPlayNetworking.send(new StorageViewerRequestPayload(this.menu.networkId(), this.viewerRequestId, page));
+			}
+		}
+		int page = payload.page();
+		if (page < 0 || page >= totalPages || !this.viewerPagesReceived.add(page)) {
+			return;
+		}
+		if (payload.entries() != null) {
+			this.viewerEntries.addAll(payload.entries());
+		}
+		this.menu.setClientViewerEntries(new ArrayList<>(this.viewerEntries));
+	}
+
+	@Override
+	public void recipesUpdated() {
+		this.recipeBook.recipesUpdated();
+	}
+
+	@Override
+	public void fillGhostRecipe(RecipeDisplay display) {
+		this.recipeBook.fillGhostRecipe(display);
+	}
+
+	@Override
+	protected void slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput containerInput) {
+		super.slotClicked(slot, slotId, buttonNum, containerInput);
+		this.recipeBook.slotClicked(slot);
+	}
+
+	private boolean isMouseOverRecipeBook(double mouseX, double mouseY) {
+		int bookLeft = (this.width - 147) / 2;
+		int bookTop = (this.height - 166) / 2;
+		return mouseX >= bookLeft - 30 && mouseX < bookLeft + 147
+			&& mouseY >= bookTop && mouseY < bookTop + 166;
+	}
+
+	public int renderedX() {
+		return (int) Math.floor(this.renderOffsetX);
+	}
+
+	public int renderedY() {
+		return (int) Math.floor(this.renderOffsetY);
+	}
+
+	public int renderedWidth() {
+		return Math.max(1, (int) Math.ceil(IMAGE_WIDTH * this.renderScale));
+	}
+
+	public int renderedHeight() {
+		return Math.max(1, (int) Math.ceil(IMAGE_HEIGHT * this.renderScale));
+	}
+
+	public int renderedLogicalX(int logicalX) {
+		return (int) Math.round(this.renderOffsetX + logicalX * this.renderScale);
+	}
+
+	public int renderedLogicalY(int logicalY) {
+		return (int) Math.round(this.renderOffsetY + logicalY * this.renderScale);
+	}
+
+	public int renderedLogicalSize(int logicalSize) {
+		return Math.max(1, (int) Math.round(logicalSize * this.renderScale));
+	}
+
+	public @Nullable ItemStack hoveredItemAt(double mouseX, double mouseY) {
+		if (this.recipeBook.isVisible() && this.isMouseOverRecipeBook(mouseX, mouseY)) {
+			return null;
+		}
+		int logicalX = (int) Math.round(this.toLogicalX(mouseX));
+		int logicalY = (int) Math.round(this.toLogicalY(mouseY));
+		Slot slot = this.findHoveredSlot(logicalX, logicalY);
+		if (slot != null && slot.hasItem()) {
+			return slot.getItem();
+		}
+		double localX = logicalX - this.leftPos;
+		double localY = logicalY - this.topPos;
+		int gridIndex = this.gridIndexAt(localX, localY);
+		if (gridIndex >= 0 && gridIndex < this.entries.size()) {
+			return this.entries.get(gridIndex).key();
+		}
+		int diskIndex = this.diskIndexAt(localX, localY);
+		if (diskIndex >= 0) {
+			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(diskIndex);
+			if (entry != null) {
+				return entry.stack();
+			}
+		}
+		return null;
 	}
 
 	public void acceptActionResult(ActionResultPayload payload) {

@@ -23,10 +23,13 @@ public final class ModPayloads {
 		serverbound.register(DepositCarriedPayload.TYPE, DepositCarriedPayload.STREAM_CODEC);
 		serverbound.register(InstallDiskPayload.TYPE, InstallDiskPayload.STREAM_CODEC);
 		serverbound.register(RemoveDiskPayload.TYPE, RemoveDiskPayload.STREAM_CODEC);
+		serverbound.register(FillRecipePayload.TYPE, FillRecipePayload.STREAM_CODEC);
+		serverbound.register(StorageViewerRequestPayload.TYPE, StorageViewerRequestPayload.STREAM_CODEC);
 
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> clientbound = PayloadTypeRegistry.clientboundPlay();
 		clientbound.register(StorageHubStatePayload.TYPE, StorageHubStatePayload.STREAM_CODEC);
 		clientbound.register(ActionResultPayload.TYPE, ActionResultPayload.STREAM_CODEC);
+		clientbound.register(StorageViewerPagePayload.TYPE, StorageViewerPagePayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -77,6 +80,26 @@ public final class ModPayloads {
 				return;
 			}
 			menu.handleRemoveDisk(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(FillRecipePayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof StorageHubMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleFillRecipe(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(StorageViewerRequestPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof StorageHubMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleViewerRequest(player, payload);
 		});
 	}
 }

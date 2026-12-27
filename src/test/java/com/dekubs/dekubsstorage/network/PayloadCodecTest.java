@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -85,6 +86,39 @@ class PayloadCodecTest {
 		assertEquals(remove, TestBuffers.roundTrip(RemoveDiskPayload.STREAM_CODEC, remove));
 		RemoveDiskPayload quickRemove = new RemoveDiskPayload(network, removeDiskId, TakeMode.QUICK_MOVE);
 		assertEquals(quickRemove, TestBuffers.roundTrip(RemoveDiskPayload.STREAM_CODEC, quickRemove));
+
+		FillRecipePayload fill = new FillRecipePayload(network, Identifier.fromNamespaceAndPath("minecraft", "stick"), false);
+		assertEquals(fill, TestBuffers.roundTrip(FillRecipePayload.STREAM_CODEC, fill));
+		FillRecipePayload fillMax = new FillRecipePayload(network, Identifier.fromNamespaceAndPath("minecraft", "gold_block"), true);
+		assertEquals(fillMax, TestBuffers.roundTrip(FillRecipePayload.STREAM_CODEC, fillMax));
+
+		StorageViewerRequestPayload viewerRequest = new StorageViewerRequestPayload(network, 9, 3);
+		assertEquals(viewerRequest, TestBuffers.roundTrip(StorageViewerRequestPayload.STREAM_CODEC, viewerRequest));
+
+		StorageViewerPagePayload viewerPage = new StorageViewerPagePayload(
+			network,
+			9,
+			3,
+			5,
+			300,
+			1_234L,
+			25_000L,
+			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L))
+		);
+		StorageViewerPagePayload decodedViewerPage = TestBuffers.roundTrip(
+			StorageViewerPagePayload.STREAM_CODEC,
+			viewerPage
+		);
+		assertEquals(network, decodedViewerPage.networkId());
+		assertEquals(9, decodedViewerPage.requestId());
+		assertEquals(3, decodedViewerPage.page());
+		assertEquals(5, decodedViewerPage.totalPages());
+		assertEquals(300, decodedViewerPage.totalEntries());
+		assertEquals(1_234L, decodedViewerPage.usedCapacity());
+		assertEquals(25_000L, decodedViewerPage.totalCapacity());
+		assertEquals(1, decodedViewerPage.entries().size());
+		assertEquals(1_234L, decodedViewerPage.entries().get(0).count());
+		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decodedViewerPage.entries().get(0).key()));
 	}
 
 	@Test

@@ -15,7 +15,9 @@ public enum StorageError {
 	DISK_NOT_FOUND,
 	NO_DISKS,
 	NO_SPACE,
-	INVENTORY_FULL;
+	INVENTORY_FULL,
+	RECIPE_NOT_FOUND,
+	MISSING_INGREDIENTS;
 
 	public static final StreamCodec<ByteBuf, StorageError> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(
 		StorageError::fromId,

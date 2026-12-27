@@ -12,6 +12,29 @@ repositories {
 			includeGroup("org.anti_ad.mc")
 		}
 	}
+	maven {
+		name = "Modrinth"
+		url = uri("https://api.modrinth.com/maven")
+		content {
+			includeGroup("maven.modrinth")
+		}
+	}
+	maven {
+		name = "BlameJared"
+		url = uri("https://maven.blamejared.com")
+		content {
+			includeGroup("mezz.jei")
+		}
+	}
+	maven {
+		name = "Shedaniel"
+		url = uri("https://maven.shedaniel.me")
+		content {
+			includeGroup("me.shedaniel")
+			includeGroup("me.shedaniel.cloth")
+			includeGroup("dev.architectury")
+		}
+	}
 }
 
 loom {
@@ -33,6 +56,30 @@ dependencies {
 		transitive = false
 	}
 	clientCompileOnly("org.anti_ad.mc:InventoryProfilesNext-fabric-26.3:2.3.9") {
+		transitive = false
+	}
+	clientCompileOnly("maven.modrinth:TfSvU3a3:3.0.0+26.3+fabric") {
+		transitive = false
+	}
+	clientCompileOnly("mezz.jei:jei-26.3-common-api:31.25.0.136") {
+		transitive = false
+	}
+	clientCompileOnly("mezz.jei:jei-26.3-fabric-api:31.25.0.136") {
+		transitive = false
+	}
+	clientCompileOnly("me.shedaniel:RoughlyEnoughItems-api:26.3.825") {
+		transitive = false
+	}
+	clientCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin:26.3.825") {
+		transitive = false
+	}
+	clientCompileOnly("dev.architectury:architectury:22.0.3") {
+		transitive = false
+	}
+	clientCompileOnly("dev.architectury:architectury-fabric:22.0.3") {
+		transitive = false
+	}
+	clientCompileOnly("me.shedaniel.cloth:basic-math:0.6.1") {
 		transitive = false
 	}
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
