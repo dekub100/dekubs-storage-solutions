@@ -28,6 +28,7 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - Fabric Loader 0.20.1 or newer
 - Fabric API 0.170.0+26.3
 - Java 25
+- Optional: Inventory Profiles Next. The Storage Hub screen opts out of its buttons, overlays and hotkeys. It is not required.
 
 All players, including the server, run Fabric Loader, Fabric API and the same mod jar. Vanilla clients are not supported.
 

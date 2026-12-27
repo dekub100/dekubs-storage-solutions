@@ -42,8 +42,10 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
+@IPNIgnore
 public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
 

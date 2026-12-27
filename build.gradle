@@ -5,6 +5,13 @@ plugins {
 
 repositories {
 	// Loom adds the essential maven repositories automatically.
+	maven {
+		name = "IPN"
+		url = uri("https://maven.ipn-mod.org/releases")
+		content {
+			includeGroup("org.anti_ad.mc")
+		}
+	}
 }
 
 loom {
@@ -22,6 +29,12 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	compileOnly("org.anti_ad.mc:InventoryProfilesNext-fabric-26.3:2.3.9") {
+		transitive = false
+	}
+	clientCompileOnly("org.anti_ad.mc:InventoryProfilesNext-fabric-26.3:2.3.9") {
+		transitive = false
+	}
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 }
 

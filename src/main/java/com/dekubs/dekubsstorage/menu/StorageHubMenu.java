@@ -41,8 +41,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
+@IPNIgnore
 public class StorageHubMenu extends AbstractContainerMenu {
 	public static final int PLAYER_SLOTS = 36;
 	public static final int INVENTORY_LEFT = 16;
