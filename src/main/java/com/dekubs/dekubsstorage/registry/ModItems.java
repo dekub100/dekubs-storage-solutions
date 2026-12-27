@@ -40,7 +40,7 @@ public final class ModItems {
 				new Item(new Item.Properties()
 					.setId(key)
 					.stacksTo(1)
-					.component(ModComponents.DISK_SUMMARY, new DiskSummary(definition.capacity(), 0, 0)))
+					.component(ModComponents.DISK_SUMMARY, new DiskSummary(definition.capacity(), 0)))
 			);
 			DiskTier tier = DiskTiers.register(definition.id(), definition.capacity(), item);
 			DekubsStorage.LOGGER.debug("Registered disk tier {} with capacity {}", tier.id(), tier.capacity());

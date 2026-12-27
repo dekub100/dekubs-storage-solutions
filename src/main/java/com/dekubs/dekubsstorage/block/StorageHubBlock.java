@@ -73,7 +73,14 @@ public class StorageHubBlock extends BaseEntityBlock {
 		if (result != DiskStore.InstallResult.SUCCESS) {
 			return InteractionResult.CONSUME;
 		}
-		hub.addInstalledDisk(disk);
+		int targetSlot = hub.firstFreeSlot();
+		if (!hub.installDiskAt(targetSlot, disk)) {
+			UUID diskId = disk.get(ModComponents.DISK_ID);
+			if (diskId != null) {
+				store.removeDisk(networkId, diskId);
+			}
+			return InteractionResult.CONSUME;
+		}
 		itemStack.shrink(1);
 		return InteractionResult.SUCCESS;
 	}
@@ -96,8 +103,12 @@ public class StorageHubBlock extends BaseEntityBlock {
 			if (!hub.isOwnedBy(player.getUUID())) {
 				return InteractionResult.CONSUME;
 			}
+			if (player.getInventory().getFreeSlot() == -1) {
+				player.sendOverlayMessage(Component.translatable("gui.dekubs_storage.error.inventory_full"));
+				return InteractionResult.CONSUME;
+			}
 			UUID networkId = hub.ensureNetworkId();
-			ItemStack removed = hub.removeLastInstalledDisk();
+			ItemStack removed = hub.removeHighestInstalledDisk();
 			if (removed == null) {
 				return InteractionResult.CONSUME;
 			}

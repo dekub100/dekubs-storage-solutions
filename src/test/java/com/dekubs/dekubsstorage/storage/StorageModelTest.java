@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dekubs.dekubsstorage.TestSetup;
+import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
+import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -87,7 +90,7 @@ class StorageModelTest {
 		DiskRecord record = store.getRecord(diskId);
 		assertNotNull(record);
 		assertEquals(1_000, record.capacity());
-		assertEquals(new DiskSummary(1_000, 0, 0), disk.get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 0), disk.get(ModComponents.DISK_SUMMARY));
 
 		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(network, disk.copy()));
 		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(otherNetwork, disk.copy()));
@@ -127,13 +130,13 @@ class StorageModelTest {
 		assertEquals(100, store.deposit(network, disks, item(Items.DIRT, 64), 100));
 		assertEquals(700, store.getRecord(first).storedCount());
 		assertEquals(0, store.getRecord(second).storedCount());
-		assertEquals(new DiskSummary(1_000, 700, 2), disks.get(0).get(ModComponents.DISK_SUMMARY));
-		assertEquals(new DiskSummary(1_000, 0, 0), disks.get(1).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 700), disks.get(0).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 0), disks.get(1).get(ModComponents.DISK_SUMMARY));
 
 		assertEquals(600, store.deposit(network, disks, item(Items.STONE, 64), 600));
 		assertEquals(900, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(300, store.getRecord(second).countOf(item(Items.STONE, 1)));
-		assertEquals(new NetworkSummary(2_000, 1_300, 2), store.summary(network, disks));
+		assertEquals(new NetworkSummary(2_000, 1_300), store.summary(network, disks));
 
 		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
 		assertEquals(2, aggregate.size());
@@ -145,15 +148,15 @@ class StorageModelTest {
 		assertEquals(350, store.take(network, disks, item(Items.STONE, 1), 350));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(300, store.getRecord(second).countOf(item(Items.STONE, 1)));
-		assertEquals(new DiskSummary(1_000, 650, 2), disks.get(0).get(ModComponents.DISK_SUMMARY));
-		assertEquals(new DiskSummary(1_000, 300, 1), disks.get(1).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 650), disks.get(0).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 300), disks.get(1).get(ModComponents.DISK_SUMMARY));
 
 		store.removeDisk(network, first);
 		List<ItemStack> remaining = List.of(disks.get(1));
 		List<AggregatedEntry> afterRemoval = store.aggregate(network, remaining);
 		assertEquals(1, afterRemoval.size());
 		assertEquals(300, afterRemoval.get(0).count());
-		assertEquals(new NetworkSummary(1_000, 300, 1), store.summary(network, remaining));
+		assertEquals(new NetworkSummary(1_000, 300), store.summary(network, remaining));
 
 		assertNotNull(store.getRecord(first));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
@@ -164,7 +167,7 @@ class StorageModelTest {
 		moved.set(ModComponents.DISK_ID, first);
 		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(otherNetwork, moved));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
-		assertEquals(new DiskSummary(1_000, 650, 2), moved.get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 650), moved.get(ModComponents.DISK_SUMMARY));
 
 		assertEquals(300, store.take(network, remaining, item(Items.STONE, 1), 1_000));
 		assertEquals(0, store.getRecord(second).storedCount());
@@ -191,7 +194,7 @@ class StorageModelTest {
 		assertEquals(17, record.countOf(plain));
 		assertEquals(5, record.countOf(named));
 		assertEquals(2, record.typeCount());
-		assertEquals(new DiskSummary(5_000, 22, 2), disks.get(0).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(5_000, 22), disks.get(0).get(ModComponents.DISK_SUMMARY));
 
 		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
 		assertEquals(2, aggregate.size());
@@ -228,7 +231,7 @@ class StorageModelTest {
 			assertEquals(capacity, store.deposit(network, disks, item(Items.COBBLESTONE, 64), capacity + 500));
 			assertEquals(capacity, store.getRecord(diskId).storedCount());
 			assertEquals(0, store.deposit(network, disks, item(Items.COBBLESTONE, 1), 1));
-			assertEquals(new DiskSummary(capacity, capacity, 1), disk.get(ModComponents.DISK_SUMMARY));
+			assertEquals(new DiskSummary(capacity, capacity), disk.get(ModComponents.DISK_SUMMARY));
 
 			assertEquals(capacity, store.take(network, disks, item(Items.COBBLESTONE, 1), capacity));
 			assertEquals(0, store.getRecord(diskId).storedCount());
@@ -249,24 +252,24 @@ class StorageModelTest {
 
 		int amount = 123_456;
 		assertEquals(amount, store.deposit(network, disks, item(Items.IRON_INGOT, 64), amount));
-		assertEquals(new NetworkSummary(200_000, amount, 1), store.summary(network, disks));
+		assertEquals(new NetworkSummary(200_000, amount), store.summary(network, disks));
 		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
 		assertEquals(1, aggregate.size());
 		assertEquals(amount, aggregate.get(0).count());
 
 		for (int i = 0; i < 123; i++) {
 			assertEquals(1_000, store.getRecord(diskIds.get(i)).storedCount());
-			assertEquals(new DiskSummary(1_000, 1_000, 1), disks.get(i).get(ModComponents.DISK_SUMMARY));
+			assertEquals(new DiskSummary(1_000, 1_000), disks.get(i).get(ModComponents.DISK_SUMMARY));
 		}
 		assertEquals(456, store.getRecord(diskIds.get(123)).storedCount());
-		assertEquals(new DiskSummary(1_000, 456, 1), disks.get(123).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 456), disks.get(123).get(ModComponents.DISK_SUMMARY));
 		assertEquals(0, store.getRecord(diskIds.get(124)).storedCount());
-		assertEquals(new DiskSummary(1_000, 0, 0), disks.get(124).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 0), disks.get(124).get(ModComponents.DISK_SUMMARY));
 
 		assertEquals(amount, store.take(network, disks, item(Items.IRON_INGOT, 1), amount + 10));
 		assertEquals(0, store.getRecord(diskIds.get(0)).storedCount());
 		assertTrue(store.aggregate(network, disks).isEmpty());
-		assertEquals(new NetworkSummary(200_000, 0, 0), store.summary(network, disks));
+		assertEquals(new NetworkSummary(200_000, 0), store.summary(network, disks));
 
 		store.removeDisk(network, diskIds.get(0));
 		assertNull(store.getRecord(diskIds.get(0)));
@@ -275,20 +278,60 @@ class StorageModelTest {
 	}
 
 	@Test
-	void summaryTooltipListsCapacityStoredAndTypes() {
+	void summaryTooltipListsCapacityAndStoredOnly() {
 		List<Component> lines = new ArrayList<>();
-		DiskSummary summary = new DiskSummary(100_000, 5_432, 17);
+		DiskSummary summary = new DiskSummary(100_000, 5_432);
 		summary.addToTooltip(null, lines::add, null, null);
-		assertEquals(3, lines.size());
+		assertEquals(2, lines.size());
 		assertTrue(lines.get(0).getContents() instanceof TranslatableContents);
 		TranslatableContents capacity = (TranslatableContents) lines.get(0).getContents();
 		TranslatableContents stored = (TranslatableContents) lines.get(1).getContents();
-		TranslatableContents types = (TranslatableContents) lines.get(2).getContents();
 		assertEquals("tooltip.dekubs_storage.disk.capacity", capacity.getKey());
 		assertEquals("tooltip.dekubs_storage.disk.stored", stored.getKey());
-		assertEquals("tooltip.dekubs_storage.disk.types", types.getKey());
 		assertEquals("100,000", capacity.getArgs()[0]);
 		assertEquals("5,432", stored.getArgs()[0]);
-		assertEquals("17", types.getArgs()[0]);
+	}
+
+	@Test
+	void hubDiskSlotsKeepFixedPositionsAndOrder() {
+		StorageHubBlockEntity hub = new StorageHubBlockEntity(BlockPos.ZERO, ModBlocks.STORAGE_HUB.defaultBlockState());
+		ItemStack first = disk("disk_tier_1");
+		ItemStack second = disk("disk_tier_2");
+		ItemStack third = disk("disk_tier_3");
+
+		assertTrue(hub.installDiskAt(2, first));
+		assertFalse(hub.installDiskAt(2, third));
+		assertTrue(hub.installDiskAt(5, second));
+		assertEquals(5, hub.highestInstalledSlot());
+		assertEquals(0, hub.firstFreeSlot());
+		assertDiskOrder(hub, first, second);
+		assertEquals(List.of(2, 5), List.copyOf(hub.getInstalledDiskSlots().keySet()));
+
+		assertTrue(hub.installDiskAt(0, third));
+		assertEquals(1, hub.firstFreeSlot());
+		assertDiskOrder(hub, third, first, second);
+
+		ItemStack removed = hub.removeInstalledDiskAt(2);
+		assertTrue(ItemStack.matches(first, removed));
+		assertNull(hub.getInstalledDiskAt(2));
+		assertDiskOrder(hub, third, second);
+		assertEquals(5, hub.highestInstalledSlot());
+		assertEquals(1, hub.firstFreeSlot());
+
+		assertTrue(hub.installDiskAt(2, first));
+		assertDiskOrder(hub, third, first, second);
+		ItemStack highest = hub.removeHighestInstalledDisk();
+		assertTrue(ItemStack.matches(second, highest));
+		assertNull(hub.getInstalledDiskAt(5));
+		assertEquals(2, hub.highestInstalledSlot());
+		assertDiskOrder(hub, third, first);
+	}
+
+	private static void assertDiskOrder(StorageHubBlockEntity hub, ItemStack... expected) {
+		List<ItemStack> installed = hub.getInstalledDisks();
+		assertEquals(expected.length, installed.size());
+		for (int index = 0; index < expected.length; index++) {
+			assertTrue(ItemStack.matches(expected[index], installed.get(index)));
+		}
 	}
 }

@@ -42,7 +42,7 @@ class PayloadCodecTest {
 	private static ItemStack diskStack() {
 		ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_2").item());
 		disk.set(ModComponents.DISK_ID, UUID.fromString("12345678-1234-5678-9abc-123456789abc"));
-		disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(5_000, 321, 4));
+		disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(5_000, 321));
 		return disk;
 	}
 
@@ -77,11 +77,14 @@ class PayloadCodecTest {
 		DepositCarriedPayload deposit = new DepositCarriedPayload(network, 37);
 		assertEquals(deposit, TestBuffers.roundTrip(DepositCarriedPayload.STREAM_CODEC, deposit));
 
-		InstallHeldDiskPayload install = new InstallHeldDiskPayload(network);
-		assertEquals(install, TestBuffers.roundTrip(InstallHeldDiskPayload.STREAM_CODEC, install));
+		InstallDiskPayload install = new InstallDiskPayload(network, 19);
+		assertEquals(install, TestBuffers.roundTrip(InstallDiskPayload.STREAM_CODEC, install));
 
-		RemoveDiskPayload remove = new RemoveDiskPayload(network, UUID.randomUUID());
+		UUID removeDiskId = UUID.randomUUID();
+		RemoveDiskPayload remove = new RemoveDiskPayload(network, removeDiskId, TakeMode.CURSOR);
 		assertEquals(remove, TestBuffers.roundTrip(RemoveDiskPayload.STREAM_CODEC, remove));
+		RemoveDiskPayload quickRemove = new RemoveDiskPayload(network, removeDiskId, TakeMode.QUICK_MOVE);
+		assertEquals(quickRemove, TestBuffers.roundTrip(RemoveDiskPayload.STREAM_CODEC, quickRemove));
 	}
 
 	@Test
@@ -95,13 +98,12 @@ class PayloadCodecTest {
 			StorageSort.COUNT_DESC,
 			1,
 			2,
-			19,
+			3,
 			46,
-			7,
 			1_234L,
 			25_000L,
 			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L)),
-			List.of(new StorageHubStatePayload.DiskBayEntry(diskId, diskStack(), 321, 5_000))
+			List.of(new StorageHubStatePayload.DiskBayEntry(19, diskId, diskStack(), 321, 5_000))
 		);
 		StorageHubStatePayload decoded = TestBuffers.roundTrip(StorageHubStatePayload.STREAM_CODEC, state);
 		assertEquals(network, decoded.networkId());
@@ -110,9 +112,8 @@ class PayloadCodecTest {
 		assertEquals(StorageSort.COUNT_DESC, decoded.sort());
 		assertEquals(1, decoded.gridPage());
 		assertEquals(2, decoded.diskPage());
-		assertEquals(19, decoded.totalDisks());
+		assertEquals(3, decoded.diskPages());
 		assertEquals(46, decoded.totalEntries());
-		assertEquals(7, decoded.totalTypes());
 		assertEquals(1_234L, decoded.usedCapacity());
 		assertEquals(25_000L, decoded.totalCapacity());
 		assertEquals(1, decoded.entries().size());
@@ -120,6 +121,7 @@ class PayloadCodecTest {
 		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decoded.entries().get(0).key()));
 		assertEquals(1, decoded.diskEntries().size());
 		StorageHubStatePayload.DiskBayEntry decodedDisk = decoded.diskEntries().get(0);
+		assertEquals(19, decodedDisk.slot());
 		assertEquals(diskId, decodedDisk.diskId());
 		assertEquals(321, decodedDisk.stored());
 		assertEquals(5_000, decodedDisk.capacity());
@@ -173,7 +175,7 @@ class PayloadCodecTest {
 			entries.add(new StorageHubStatePayload.GridEntry(new ItemStack(Items.STONE), 1L));
 		}
 		StorageHubStatePayload tooManyGrid = new StorageHubStatePayload(
-			network, 1, "", StorageSort.NAME_ASC, 0, 0, 0, 46, 1, 0L, 0L, entries, List.of()
+			network, 1, "", StorageSort.NAME_ASC, 0, 0, 1, 46, 0L, 0L, entries, List.of()
 		);
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageHubStatePayload.STREAM_CODEC, tooManyGrid));
 	}
@@ -186,7 +188,6 @@ class PayloadCodecTest {
 			buffer.writeVarInt(1);
 			buffer.writeUtf("");
 			buffer.writeVarInt(StorageSort.NAME_ASC.id());
-			buffer.writeVarInt(0);
 			buffer.writeVarInt(0);
 			buffer.writeVarInt(0);
 			buffer.writeVarInt(0);

@@ -123,6 +123,28 @@ class StorageHubMenuLogicTest {
 	}
 
 	@Test
+	void diskPagesKeepOneTrailingEmptyPageAndBoundInstallSlots() {
+		assertEquals(1, StorageHubLimits.totalDiskPages(-1));
+		assertEquals(2, StorageHubLimits.totalDiskPages(0));
+		assertEquals(2, StorageHubLimits.totalDiskPages(17));
+		assertEquals(3, StorageHubLimits.totalDiskPages(18));
+		assertEquals(3, StorageHubLimits.totalDiskPages(35));
+		assertEquals(18L, StorageHubLimits.allowedDiskSlotCount(-1));
+		assertEquals(36L, StorageHubLimits.allowedDiskSlotCount(0));
+		assertEquals(54L, StorageHubLimits.allowedDiskSlotCount(18));
+
+		assertFalse(StorageHubLimits.isValidDiskSlot(-1, -1));
+		assertTrue(StorageHubLimits.isValidDiskSlot(0, -1));
+		assertTrue(StorageHubLimits.isValidDiskSlot(17, -1));
+		assertFalse(StorageHubLimits.isValidDiskSlot(18, -1));
+		assertTrue(StorageHubLimits.isValidDiskSlot(18, 0));
+		assertTrue(StorageHubLimits.isValidDiskSlot(35, 0));
+		assertFalse(StorageHubLimits.isValidDiskSlot(36, 0));
+		assertTrue(StorageHubLimits.isValidDiskSlot(53, 18));
+		assertFalse(StorageHubLimits.isValidDiskSlot(54, 18));
+	}
+
+	@Test
 	void takeAmountClampingRespectsBoundsStackSizeAndStoredCount() {
 		assertTrue(StorageHubMenu.isValidTakeAmount(1));
 		assertTrue(StorageHubMenu.isValidTakeAmount(99));
@@ -176,6 +198,38 @@ class StorageHubMenuLogicTest {
 		assertEquals(37, client.getCount());
 		assertThrows(IllegalArgumentException.class, () -> StorageHubMenu.normalizeKey(ItemStack.EMPTY));
 		assertThrows(IllegalArgumentException.class, () -> StorageHubMenu.normalizeKey(null));
+	}
+
+	@Test
+	void inventoryCapacityMatchesPlacementRulesForStackableAndDiskItems() {
+		ItemStack stone = new ItemStack(Items.STONE, 64);
+		List<ItemStack> empty = new ArrayList<>();
+		for (int index = 0; index < 36; index++) {
+			empty.add(ItemStack.EMPTY);
+		}
+		assertEquals(36 * 64, StorageHubMenu.inventoryCapacityFor(stone, empty, ItemStack.EMPTY));
+
+		List<ItemStack> full = new ArrayList<>();
+		for (int index = 0; index < 36; index++) {
+			full.add(new ItemStack(Items.DIRT, 64));
+		}
+		assertEquals(0, StorageHubMenu.inventoryCapacityFor(stone, full, ItemStack.EMPTY));
+		assertEquals(0, StorageHubMenu.inventoryCapacityFor(stone, full, new ItemStack(Items.DIRT, 1)));
+		assertEquals(34, StorageHubMenu.inventoryCapacityFor(stone, full, new ItemStack(Items.STONE, 30)));
+		full.set(10, new ItemStack(Items.STONE, 60));
+		assertEquals(4, StorageHubMenu.inventoryCapacityFor(stone, full, ItemStack.EMPTY));
+		full.set(11, ItemStack.EMPTY);
+		assertEquals(68, StorageHubMenu.inventoryCapacityFor(stone, full, ItemStack.EMPTY));
+
+		ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_1").item());
+		List<ItemStack> diskFull = new ArrayList<>();
+		for (int index = 0; index < 36; index++) {
+			diskFull.add(new ItemStack(Items.DIRT, 64));
+		}
+		assertEquals(0, StorageHubMenu.inventoryCapacityFor(disk, diskFull, ItemStack.EMPTY));
+		diskFull.set(0, ItemStack.EMPTY);
+		assertEquals(1, StorageHubMenu.inventoryCapacityFor(disk, diskFull, ItemStack.EMPTY));
+		assertEquals(0, StorageHubMenu.inventoryCapacityFor(ItemStack.EMPTY, empty, ItemStack.EMPTY));
 	}
 
 	@Test

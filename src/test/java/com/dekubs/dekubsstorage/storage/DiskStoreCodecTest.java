@@ -63,7 +63,7 @@ class DiskStoreCodecTest {
 
 	@Test
 	void diskSummaryCodecRoundTrip() {
-		DiskSummary original = new DiskSummary(100_000, 5_432, 17);
+		DiskSummary original = new DiskSummary(100_000, 5_432);
 		DiskSummary decoded = roundTrip(DiskSummary.CODEC, original);
 		assertEquals(original, decoded);
 	}
@@ -103,7 +103,7 @@ class DiskStoreCodecTest {
 		assertEquals(2, aggregate.size());
 		assertEquals(1_250, aggregate.get(0).count());
 		assertEquals(64, aggregate.get(1).count());
-		assertEquals(new NetworkSummary(6_000, 1_314, 2), decoded.summary(firstNetwork, firstDisks));
+		assertEquals(new NetworkSummary(6_000, 1_314), decoded.summary(firstNetwork, firstDisks));
 	}
 
 	@Test

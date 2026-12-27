@@ -14,24 +14,21 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipProvider;
 
-public record DiskSummary(int capacity, int stored, int types) implements TooltipProvider {
+public record DiskSummary(int capacity, int stored) implements TooltipProvider {
 	public static final Codec<DiskSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 		Codec.intRange(0, Integer.MAX_VALUE).fieldOf("capacity").forGetter(DiskSummary::capacity),
-		Codec.intRange(0, Integer.MAX_VALUE).fieldOf("stored").forGetter(DiskSummary::stored),
-		Codec.intRange(0, Integer.MAX_VALUE).fieldOf("types").forGetter(DiskSummary::types)
+		Codec.intRange(0, Integer.MAX_VALUE).fieldOf("stored").forGetter(DiskSummary::stored)
 	).apply(instance, DiskSummary::new));
 
 	public static final StreamCodec<ByteBuf, DiskSummary> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.VAR_INT, DiskSummary::capacity,
 		ByteBufCodecs.VAR_INT, DiskSummary::stored,
-		ByteBufCodecs.VAR_INT, DiskSummary::types,
 		DiskSummary::new
 	);
 
 	public DiskSummary {
 		capacity = Math.max(0, capacity);
 		stored = Math.max(0, stored);
-		types = Math.max(0, types);
 	}
 
 	@Override
@@ -44,8 +41,6 @@ public record DiskSummary(int capacity, int stored, int types) implements Toolti
 		consumer.accept(Component.translatable("tooltip.dekubs_storage.disk.capacity", format(this.capacity))
 			.withStyle(ChatFormatting.GRAY));
 		consumer.accept(Component.translatable("tooltip.dekubs_storage.disk.stored", format(this.stored))
-			.withStyle(ChatFormatting.GRAY));
-		consumer.accept(Component.translatable("tooltip.dekubs_storage.disk.types", format(this.types))
 			.withStyle(ChatFormatting.GRAY));
 	}
 

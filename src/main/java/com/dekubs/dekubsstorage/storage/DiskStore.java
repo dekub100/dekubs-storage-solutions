@@ -214,8 +214,7 @@ public final class DiskStore extends SavedData {
 		DiskRecord record = diskId == null ? null : this.records.get(diskId);
 		int capacity = record == null ? tier.capacity() : record.capacity();
 		int stored = record == null ? 0 : record.storedCount();
-		int types = record == null ? 0 : record.typeCount();
-		diskStack.set(ModComponents.DISK_SUMMARY, new DiskSummary(capacity, stored, types));
+		diskStack.set(ModComponents.DISK_SUMMARY, new DiskSummary(capacity, stored));
 	}
 
 	public int deposit(UUID networkId, List<ItemStack> installedDisks, ItemStack keyStack, int amount) {
@@ -300,11 +299,10 @@ public final class DiskStore extends SavedData {
 
 	public NetworkSummary summary(UUID networkId, List<ItemStack> installedDisks) {
 		if (networkId == null || installedDisks == null) {
-			return new NetworkSummary(0, 0, 0);
+			return new NetworkSummary(0, 0);
 		}
 		long capacity = 0;
 		long stored = 0;
-		LinkedHashSet<ItemKey> types = new LinkedHashSet<>();
 		for (ItemStack diskStack : installedDisks) {
 			DiskRecord record = this.recordForDisk(networkId, diskStack);
 			if (record == null) {
@@ -312,11 +310,8 @@ public final class DiskStore extends SavedData {
 			}
 			capacity += record.capacity();
 			stored += record.storedCount();
-			for (StoredItem item : record.items()) {
-				types.add(ItemKey.of(item.key()));
-			}
 		}
-		return new NetworkSummary(capacity, stored, types.size());
+		return new NetworkSummary(capacity, stored);
 	}
 
 	private @Nullable DiskRecord recordForDisk(UUID networkId, ItemStack diskStack) {

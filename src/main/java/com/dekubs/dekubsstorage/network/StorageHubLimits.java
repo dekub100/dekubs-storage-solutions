@@ -18,4 +18,19 @@ public final class StorageHubLimits {
 
 	private StorageHubLimits() {
 	}
+
+	public static int totalDiskPages(int highestOccupiedSlot) {
+		if (highestOccupiedSlot < 0) {
+			return 1;
+		}
+		return highestOccupiedSlot / DISK_BAY_PAGE_SIZE + 2;
+	}
+
+	public static long allowedDiskSlotCount(int highestOccupiedSlot) {
+		return (long) totalDiskPages(highestOccupiedSlot) * DISK_BAY_PAGE_SIZE;
+	}
+
+	public static boolean isValidDiskSlot(int slot, int highestOccupiedSlot) {
+		return slot >= 0 && (long) slot < allowedDiskSlotCount(highestOccupiedSlot);
+	}
 }

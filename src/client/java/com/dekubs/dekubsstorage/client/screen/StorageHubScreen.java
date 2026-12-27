@@ -4,7 +4,7 @@ import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
-import com.dekubs.dekubsstorage.network.InstallHeldDiskPayload;
+import com.dekubs.dekubsstorage.network.InstallDiskPayload;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
@@ -14,7 +14,6 @@ import com.dekubs.dekubsstorage.network.StorageStateRequestPayload;
 import com.dekubs.dekubsstorage.network.TakeItemPayload;
 import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.registry.ModComponents;
-import com.dekubs.dekubsstorage.storage.DiskTiers;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,10 +62,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private static final int SORT_Y = 44;
 	private static final int SORT_WIDTH = 108;
 	private static final int SORT_HEIGHT = 14;
-	private static final int INSTALL_X = 132;
-	private static final int INSTALL_Y = 44;
-	private static final int INSTALL_WIDTH = 108;
-	private static final int INSTALL_HEIGHT = 14;
 
 	private static final int SECTION_LABEL_Y = 62;
 	private static final int GRID_X = 16;
@@ -106,7 +101,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private Button diskPrevButton;
 	private Button diskNextButton;
 	private Button sortButton;
-	private Button installHeldButton;
 
 	private String searchText = "";
 	private String pendingQuery = "";
@@ -119,9 +113,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 	private StorageSort currentSort = StorageHubLimits.DEFAULT_SORT;
 	private int currentGridPage = StorageHubLimits.DEFAULT_GRID_PAGE;
 	private int currentDiskPage = StorageHubLimits.DEFAULT_DISK_PAGE;
-	private int totalDisks;
+	private int diskPages = 1;
 	private int totalEntries;
-	private int totalTypes;
 	private long usedCapacity;
 	private long totalCapacity;
 	private List<StorageHubStatePayload.GridEntry> entries = List.of();
@@ -182,10 +175,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			this.sortLabel(),
 			button -> this.onSortToggle()
 		).bounds(this.leftPos + SORT_X, this.topPos + SORT_Y, SORT_WIDTH, SORT_HEIGHT).build());
-		this.installHeldButton = this.addWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.install_held"),
-			button -> this.onInstallHeld()
-		).bounds(this.leftPos + INSTALL_X, this.topPos + INSTALL_Y, INSTALL_WIDTH, INSTALL_HEIGHT).build());
 		this.diskPrevButton = this.addWidget(Button.builder(
 			Component.literal("<"),
 			button -> this.onDiskPage(-1)
@@ -298,12 +287,19 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		}
 		if (isInsideDiskBay(localX, localY)) {
 			this.clearFocus();
-			int index = this.diskIndexAt(localX, localY);
-			if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT
-				&& this.menu.getCarried().isEmpty()
-				&& index >= 0
-				&& index < this.diskEntries.size()) {
-				this.sendRemove(this.diskEntries.get(index).diskId());
+			int cellIndex = this.diskIndexAt(localX, localY);
+			if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && cellIndex >= 0) {
+				ItemStack carried = this.menu.getCarried();
+				if (!carried.isEmpty()) {
+					int slot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE + cellIndex;
+					this.sendInstall(slot);
+				} else {
+					StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(cellIndex);
+					if (entry != null) {
+						TakeMode mode = logicalEvent.hasShiftDown() ? TakeMode.QUICK_MOVE : TakeMode.CURSOR;
+						this.sendRemove(entry.diskId(), mode);
+					}
+				}
 			}
 			return true;
 		}
@@ -552,14 +548,6 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		);
 		graphics.text(
 			this.font,
-			Component.translatable("gui.dekubs_storage.types", this.totalTypes),
-			TITLE_X,
-			STATS_Y,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
 			Component.translatable("gui.dekubs_storage.items"),
 			TITLE_X,
 			SECTION_LABEL_Y,
@@ -582,7 +570,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		);
 		renderPlateText(
 			graphics,
-			Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, totalPages(this.totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE)),
+			Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, this.diskPages),
 			DISK_PREV_X + (DISK_NEXT_X + DISK_BUTTON_WIDTH - DISK_PREV_X) / 2,
 			DISK_PAGE_LABEL_Y
 		);
@@ -663,8 +651,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 			if (index == hoveredIndex) {
 				renderSlotHighlightBack(graphics, slotX, slotY);
 			}
-			if (index < this.diskEntries.size()) {
-				StorageHubStatePayload.DiskBayEntry entry = this.diskEntries.get(index);
+			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(index);
+			if (entry != null) {
 				graphics.item(entry.stack(), slotX, slotY, slotX + slotY * IMAGE_WIDTH);
 				graphics.itemDecorations(this.font, entry.stack(), slotX, slotY, null);
 			}
@@ -672,14 +660,19 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 				renderSlotHighlightFront(graphics, slotX, slotY);
 			}
 		}
-		if (this.diskEntries.isEmpty()) {
-			renderEmptyMessage(
-				graphics,
-				Component.translatable("gui.dekubs_storage.empty_disks"),
-				DISK_BAY_X + (StorageHubLimits.DISK_BAY_COLUMNS * CELL_PITCH) / 2,
-				DISK_BAY_Y + (StorageHubLimits.DISK_BAY_ROWS * CELL_PITCH) / 2
-			);
+	}
+
+	private StorageHubStatePayload.@Nullable DiskBayEntry diskEntryAtCell(int cellIndex) {
+		if (cellIndex < 0) {
+			return null;
 		}
+		int globalSlot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE + cellIndex;
+		for (StorageHubStatePayload.DiskBayEntry entry : this.diskEntries) {
+			if (entry.slot() == globalSlot) {
+				return entry;
+			}
+		}
+		return null;
 	}
 
 	private void scheduleTooltips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int hoveredGrid, int hoveredDisk) {
@@ -699,23 +692,25 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 				entry.key().get(DataComponents.TOOLTIP_STYLE),
 				true
 			);
-		} else if (hoveredDisk >= 0 && hoveredDisk < this.diskEntries.size()) {
-			StorageHubStatePayload.DiskBayEntry entry = this.diskEntries.get(hoveredDisk);
-			List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(this.minecraft, entry.stack()));
-			if (!entry.stack().has(ModComponents.DISK_SUMMARY)) {
-				lines.add(Component.translatable("tooltip.dekubs_storage.disk.capacity", formatLong(entry.capacity())).withStyle(ChatFormatting.GRAY));
-				lines.add(Component.translatable("tooltip.dekubs_storage.disk.stored", formatLong(entry.stored())).withStyle(ChatFormatting.GRAY));
+		} else if (hoveredDisk >= 0) {
+			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(hoveredDisk);
+			if (entry != null) {
+				List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(this.minecraft, entry.stack()));
+				if (!entry.stack().has(ModComponents.DISK_SUMMARY)) {
+					lines.add(Component.translatable("tooltip.dekubs_storage.disk.capacity", formatLong(entry.capacity())).withStyle(ChatFormatting.GRAY));
+					lines.add(Component.translatable("tooltip.dekubs_storage.disk.stored", formatLong(entry.stored())).withStyle(ChatFormatting.GRAY));
+				}
+				lines.add(Component.translatable("gui.dekubs_storage.tooltip.remove_disk").withStyle(ChatFormatting.GRAY));
+				graphics.setTooltipForNextFrame(
+					this.font,
+					lines,
+					entry.stack().getTooltipImage(),
+					(int) this.physicalMouseX,
+					(int) this.physicalMouseY,
+					entry.stack().get(DataComponents.TOOLTIP_STYLE),
+					true
+				);
 			}
-			lines.add(Component.translatable("gui.dekubs_storage.tooltip.remove_disk").withStyle(ChatFormatting.GRAY));
-			graphics.setTooltipForNextFrame(
-				this.font,
-				lines,
-				entry.stack().getTooltipImage(),
-				(int) this.physicalMouseX,
-				(int) this.physicalMouseY,
-				entry.stack().get(DataComponents.TOOLTIP_STYLE),
-				true
-			);
 		}
 	}
 
@@ -730,9 +725,8 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.currentSort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
 		this.currentGridPage = Math.max(0, payload.gridPage());
 		this.currentDiskPage = Math.max(0, payload.diskPage());
-		this.totalDisks = Math.max(0, payload.totalDisks());
+		this.diskPages = Math.max(1, payload.diskPages());
 		this.totalEntries = Math.max(0, payload.totalEntries());
-		this.totalTypes = Math.max(0, payload.totalTypes());
 		this.usedCapacity = Math.max(0L, payload.usedCapacity());
 		this.totalCapacity = Math.max(0L, payload.totalCapacity());
 		this.entries = payload.entries() == null ? List.of() : List.copyOf(payload.entries());
@@ -763,7 +757,7 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 
 	private void onDiskPage(int delta) {
 		int target = this.currentDiskPage + delta;
-		if (target < 0 || target >= totalPages(this.totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE)) {
+		if (target < 0 || target >= this.diskPages) {
 			return;
 		}
 		this.sendStateRequest(this.pendingQuery, this.currentGridPage, target);
@@ -777,9 +771,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		this.updateButtons();
 	}
 
-	private void onInstallHeld() {
+	private void sendInstall(int slot) {
 		this.statusError = null;
-		ClientPlayNetworking.send(new InstallHeldDiskPayload(this.menu.networkId()));
+		ClientPlayNetworking.send(new InstallDiskPayload(this.menu.networkId(), slot));
 	}
 
 	private void sendTake(ItemStack key, int amount, TakeMode mode) {
@@ -798,9 +792,9 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		ClientPlayNetworking.send(new DepositCarriedPayload(this.menu.networkId(), clampedAmount));
 	}
 
-	private void sendRemove(UUID diskId) {
+	private void sendRemove(UUID diskId, TakeMode mode) {
 		this.statusError = null;
-		ClientPlayNetworking.send(new RemoveDiskPayload(this.menu.networkId(), diskId));
+		ClientPlayNetworking.send(new RemoveDiskPayload(this.menu.networkId(), diskId, mode));
 	}
 
 	private void sendStateRequest(String query, int gridPage, int diskPage) {
@@ -832,15 +826,11 @@ public class StorageHubScreen extends AbstractContainerScreen<StorageHubMenu> {
 		if (this.gridNextButton != null) {
 			this.gridNextButton.active = this.currentGridPage + 1 < gridPages;
 		}
-		int diskPages = totalPages(this.totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE);
 		if (this.diskPrevButton != null) {
 			this.diskPrevButton.active = this.currentDiskPage > 0;
 		}
 		if (this.diskNextButton != null) {
-			this.diskNextButton.active = this.currentDiskPage + 1 < diskPages;
-		}
-		if (this.installHeldButton != null) {
-			this.installHeldButton.active = DiskTiers.isDiskItem(this.menu.getCarried());
+			this.diskNextButton.active = this.currentDiskPage + 1 < this.diskPages;
 		}
 	}
 

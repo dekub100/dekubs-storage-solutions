@@ -17,9 +17,8 @@ public record StorageHubStatePayload(
 	StorageSort sort,
 	int gridPage,
 	int diskPage,
-	int totalDisks,
+	int diskPages,
 	int totalEntries,
-	int totalTypes,
 	long usedCapacity,
 	long totalCapacity,
 	List<GridEntry> entries,
@@ -50,11 +49,9 @@ public record StorageHubStatePayload(
 		ByteBufCodecs.VAR_INT,
 		StorageHubStatePayload::diskPage,
 		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::totalDisks,
+		StorageHubStatePayload::diskPages,
 		ByteBufCodecs.VAR_INT,
 		StorageHubStatePayload::totalEntries,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::totalTypes,
 		ByteBufCodecs.VAR_LONG,
 		StorageHubStatePayload::usedCapacity,
 		ByteBufCodecs.VAR_LONG,
@@ -81,8 +78,10 @@ public record StorageHubStatePayload(
 		);
 	}
 
-	public record DiskBayEntry(UUID diskId, ItemStack stack, int stored, int capacity) {
+	public record DiskBayEntry(int slot, UUID diskId, ItemStack stack, int stored, int capacity) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, DiskBayEntry> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.VAR_INT,
+			DiskBayEntry::slot,
 			UUIDUtil.STREAM_CODEC,
 			DiskBayEntry::diskId,
 			ItemStack.STREAM_CODEC,

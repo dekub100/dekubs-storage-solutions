@@ -33,8 +33,8 @@ class PayloadSizeTest {
 		for (int i = 0; i < StorageHubLimits.DISK_BAY_PAGE_SIZE; i++) {
 			ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_4").item());
 			disk.set(ModComponents.DISK_ID, new UUID(1L, i + 1L));
-			disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(100_000, 99_999, 500));
-			disks.add(new StorageHubStatePayload.DiskBayEntry(disk.get(ModComponents.DISK_ID), disk, 99_999, 100_000));
+			disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(100_000, 99_999));
+			disks.add(new StorageHubStatePayload.DiskBayEntry(i, disk.get(ModComponents.DISK_ID), disk, 99_999, 100_000));
 		}
 		return new StorageHubStatePayload(
 			UUID.randomUUID(),
@@ -43,9 +43,8 @@ class PayloadSizeTest {
 			StorageSort.COUNT_DESC,
 			1,
 			2,
-			100,
+			6,
 			1_000,
-			500,
 			99_999L,
 			1_000_000L,
 			entries,

@@ -13,7 +13,8 @@ public enum StorageError {
 	ALREADY_INSTALLED,
 	UNKNOWN_ITEM,
 	DISK_NOT_FOUND,
-	NO_SPACE;
+	NO_SPACE,
+	INVENTORY_FULL;
 
 	public static final StreamCodec<ByteBuf, StorageError> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(
 		StorageError::fromId,

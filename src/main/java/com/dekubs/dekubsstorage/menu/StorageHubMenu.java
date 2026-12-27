@@ -3,7 +3,7 @@ package com.dekubs.dekubsstorage.menu;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
-import com.dekubs.dekubsstorage.network.InstallHeldDiskPayload;
+import com.dekubs.dekubsstorage.network.InstallDiskPayload;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.SortedMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -146,7 +148,7 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		this.currentGridPage = payload.gridPage();
 		this.currentDiskPage = payload.diskPage();
 		DiskStore store = DiskStore.get(level);
-		ServerPlayNetworking.send(player, this.buildState(store, this.hub.getInstalledDisks()));
+		ServerPlayNetworking.send(player, this.buildState(store, this.hub));
 	}
 
 	public void handleTakeItem(ServerPlayer player, TakeItemPayload payload) {
@@ -212,10 +214,13 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			this.pushState(player);
 			return;
 		}
-		int effectiveAmount = clampTakeAmount(payload.amount(), serverKey.getMaxStackSize(), match.count());
-		int taken = effectiveAmount <= 0
-			? 0
-			: store.take(this.networkId, this.hub.getInstalledDisks(), serverKey, effectiveAmount);
+		int requested = clampTakeAmount(payload.amount(), serverKey.getMaxStackSize(), match.count());
+		int effectiveAmount = Math.min(requested, inventoryCapacityFor(player.getInventory(), serverKey));
+		if (effectiveAmount <= 0) {
+			this.sendActionResult(player, false, StorageError.INVENTORY_FULL);
+			return;
+		}
+		int taken = store.take(this.networkId, this.hub.getInstalledDisks(), serverKey, effectiveAmount);
 		if (taken <= 0) {
 			this.sendActionResult(player, false, StorageError.UNKNOWN_ITEM);
 			this.pushState(player);
@@ -257,11 +262,17 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		this.pushState(player);
 	}
 
-	public void handleInstallHeldDisk(ServerPlayer player, InstallHeldDiskPayload payload) {
+	public void handleInstallDisk(ServerPlayer player, InstallDiskPayload payload) {
 		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player) || this.hub == null) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		int slot = payload.slot();
+		if (!StorageHubLimits.isValidDiskSlot(slot, this.hub.highestInstalledSlot())) {
+			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+			this.pushState(player);
 			return;
 		}
 		ItemStack carried = this.getCarried();
@@ -269,15 +280,37 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			this.sendActionResult(player, false, StorageError.INVALID_DISK);
 			return;
 		}
-		ItemStack diskCopy = carried.copyWithCount(1);
 		DiskStore store = DiskStore.get(level);
+		ItemStack existing = this.hub.getInstalledDiskAt(slot);
+		ItemStack diskCopy = carried.copyWithCount(1);
 		DiskStore.InstallResult result = store.installDisk(this.networkId, diskCopy);
 		if (result != DiskStore.InstallResult.SUCCESS) {
 			this.sendActionResult(player, false, mapInstallError(result));
 			return;
 		}
-		this.hub.addInstalledDisk(diskCopy);
-		this.setCarried(ItemStack.EMPTY);
+		if (existing != null) {
+			ItemStack removed = this.hub.removeInstalledDiskAt(slot);
+			if (removed == null) {
+				UUID newDiskId = diskCopy.get(ModComponents.DISK_ID);
+				if (newDiskId != null) {
+					store.removeDisk(this.networkId, newDiskId);
+				}
+				this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+				this.pushState(player);
+				return;
+			}
+			UUID removedId = removed.get(ModComponents.DISK_ID);
+			if (removedId != null) {
+				store.removeDisk(this.networkId, removedId);
+			}
+			store.refreshSummary(removed);
+			this.hub.installDiskAt(slot, diskCopy);
+			this.setCarried(removed.copyWithCount(1));
+		} else {
+			this.hub.installDiskAt(slot, diskCopy);
+			this.setCarried(ItemStack.EMPTY);
+		}
+		this.hub.setChanged();
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
 	}
@@ -287,6 +320,15 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		if (!this.getCarried().isEmpty()) {
+			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
+			return;
+		}
+		TakeMode mode = payload.mode() == null ? TakeMode.CURSOR : payload.mode();
+		if (mode == TakeMode.QUICK_MOVE && player.getInventory().getFreeSlot() == -1) {
+			this.sendActionResult(player, false, StorageError.INVENTORY_FULL);
 			return;
 		}
 		UUID diskId = payload.diskId();
@@ -304,7 +346,12 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		DiskStore store = DiskStore.get(level);
 		store.removeDisk(this.networkId, diskId);
 		store.refreshSummary(removed);
-		player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
+		if (mode == TakeMode.QUICK_MOVE) {
+			player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
+		} else {
+			this.setCarried(removed.copyWithCount(1));
+		}
+		this.hub.setChanged();
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
 	}
@@ -335,13 +382,25 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			return ItemStack.EMPTY;
 		}
 		if (DiskTiers.isDiskItem(slotStack)) {
+			int targetSlot = hub.firstFreeSlot();
+			if (!StorageHubLimits.isValidDiskSlot(targetSlot, hub.highestInstalledSlot())) {
+				this.sendActionResult(serverPlayer, false, StorageError.INVALID_REQUEST);
+				return ItemStack.EMPTY;
+			}
 			ItemStack diskCopy = slotStack.copyWithCount(1);
 			DiskStore.InstallResult result = store.installDisk(this.networkId, diskCopy);
 			if (result == DiskStore.InstallResult.SUCCESS) {
-				slot.remove(1);
-				slot.setChanged();
-				hub.addInstalledDisk(diskCopy);
-				this.pushState(serverPlayer);
+				if (hub.installDiskAt(targetSlot, diskCopy)) {
+					slot.remove(1);
+					slot.setChanged();
+					this.pushState(serverPlayer);
+				} else {
+					UUID diskId = diskCopy.get(ModComponents.DISK_ID);
+					if (diskId != null) {
+						store.removeDisk(this.networkId, diskId);
+					}
+					this.sendActionResult(serverPlayer, false, StorageError.INVALID_REQUEST);
+				}
 			} else {
 				this.sendActionResult(serverPlayer, false, mapInstallError(result));
 			}
@@ -367,10 +426,11 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		if (this.hub == null || !(player.level() instanceof ServerLevel level)) {
 			return;
 		}
-		ServerPlayNetworking.send(player, this.buildState(DiskStore.get(level), this.hub.getInstalledDisks()));
+		ServerPlayNetworking.send(player, this.buildState(DiskStore.get(level), this.hub));
 	}
 
-	private StorageHubStatePayload buildState(DiskStore store, List<ItemStack> installedDisks) {
+	private StorageHubStatePayload buildState(DiskStore store, StorageHubBlockEntity hub) {
+		List<ItemStack> installedDisks = hub.getInstalledDisks();
 		List<AggregatedEntry> filtered = filterAndSort(
 			store.aggregate(this.networkId, installedDisks),
 			this.currentQuery,
@@ -378,9 +438,9 @@ public class StorageHubMenu extends AbstractContainerMenu {
 		);
 		NetworkSummary summary = store.summary(this.networkId, installedDisks);
 		int totalEntries = filtered.size();
-		int totalDisks = installedDisks.size();
+		int diskPages = StorageHubLimits.totalDiskPages(hub.highestInstalledSlot());
 		this.currentGridPage = clampPage(this.currentGridPage, totalEntries, StorageHubLimits.GRID_PAGE_SIZE);
-		this.currentDiskPage = clampPage(this.currentDiskPage, totalDisks, StorageHubLimits.DISK_BAY_PAGE_SIZE);
+		this.currentDiskPage = Math.max(0, Math.min(this.currentDiskPage, diskPages - 1));
 
 		int entryFrom = Math.min(this.currentGridPage * StorageHubLimits.GRID_PAGE_SIZE, totalEntries);
 		int entryTo = Math.min(entryFrom + StorageHubLimits.GRID_PAGE_SIZE, totalEntries);
@@ -389,10 +449,16 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			gridEntries.add(new StorageHubStatePayload.GridEntry(entry.key().copyWithCount(1), entry.count()));
 		}
 
-		int diskFrom = Math.min(this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE, totalDisks);
-		int diskTo = Math.min(diskFrom + StorageHubLimits.DISK_BAY_PAGE_SIZE, totalDisks);
-		List<StorageHubStatePayload.DiskBayEntry> diskEntries = new ArrayList<>(diskTo - diskFrom);
-		for (ItemStack disk : installedDisks.subList(diskFrom, diskTo)) {
+		int diskFromSlot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE;
+		int diskToSlot = diskFromSlot + StorageHubLimits.DISK_BAY_PAGE_SIZE;
+		SortedMap<Integer, ItemStack> installedSlots = hub.getInstalledDiskSlots();
+		List<StorageHubStatePayload.DiskBayEntry> diskEntries = new ArrayList<>(StorageHubLimits.DISK_BAY_PAGE_SIZE);
+		for (Map.Entry<Integer, ItemStack> slotEntry : installedSlots.entrySet()) {
+			int slot = slotEntry.getKey();
+			if (slot < diskFromSlot || slot >= diskToSlot) {
+				continue;
+			}
+			ItemStack disk = slotEntry.getValue();
 			UUID diskId = disk.get(ModComponents.DISK_ID);
 			if (diskId == null) {
 				continue;
@@ -401,10 +467,9 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			DiskTier tier = DiskTiers.forItem(disk);
 			int capacity = record != null ? record.capacity() : (tier != null ? tier.capacity() : 0);
 			int stored = record != null ? record.storedCount() : 0;
-			int types = record != null ? record.typeCount() : 0;
 			ItemStack diskCopy = disk.copyWithCount(1);
-			diskCopy.set(ModComponents.DISK_SUMMARY, new DiskSummary(capacity, stored, types));
-			diskEntries.add(new StorageHubStatePayload.DiskBayEntry(diskId, diskCopy, stored, capacity));
+			diskCopy.set(ModComponents.DISK_SUMMARY, new DiskSummary(capacity, stored));
+			diskEntries.add(new StorageHubStatePayload.DiskBayEntry(slot, diskId, diskCopy, stored, capacity));
 		}
 
 		return new StorageHubStatePayload(
@@ -414,9 +479,8 @@ public class StorageHubMenu extends AbstractContainerMenu {
 			this.currentSort,
 			this.currentGridPage,
 			this.currentDiskPage,
-			totalDisks,
+			diskPages,
 			totalEntries,
-			summary.types(),
 			summary.stored(),
 			summary.capacity(),
 			gridEntries,
@@ -469,6 +533,30 @@ public class StorageHubMenu extends AbstractContainerMenu {
 
 	static boolean isValidQuery(String query) {
 		return query != null && query.length() <= StorageHubLimits.MAX_QUERY_LENGTH;
+	}
+
+	static int inventoryCapacityFor(Inventory inventory, ItemStack stack) {
+		return inventoryCapacityFor(stack, inventory.getNonEquipmentItems(), inventory.getItem(Inventory.SLOT_OFFHAND));
+	}
+
+	static int inventoryCapacityFor(ItemStack stack, List<ItemStack> mainItems, @Nullable ItemStack offhand) {
+		if (stack == null || stack.isEmpty() || mainItems == null) {
+			return 0;
+		}
+		int maxStackSize = stack.getMaxStackSize();
+		boolean stackable = stack.isStackable();
+		int capacity = 0;
+		for (ItemStack slotStack : mainItems) {
+			if (slotStack == null || slotStack.isEmpty()) {
+				capacity += maxStackSize;
+			} else if (stackable && ItemStack.isSameItemSameComponents(slotStack, stack)) {
+				capacity += Math.max(0, maxStackSize - slotStack.getCount());
+			}
+		}
+		if (stackable && offhand != null && !offhand.isEmpty() && ItemStack.isSameItemSameComponents(offhand, stack)) {
+			capacity += Math.max(0, maxStackSize - offhand.getCount());
+		}
+		return capacity;
 	}
 
 	static boolean isInvalidDiskCount(ItemStack stack) {
