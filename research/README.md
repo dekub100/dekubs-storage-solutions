@@ -18,6 +18,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-27 | Fixed disk slots, cursor disk actions and sparse bay state | [2026-12-27-fixed-disk-slots-26.3.md](2026-12-27-fixed-disk-slots-26.3.md) |
 | 2026-12-27 | Stage 3 V1 polish: recipes, edge cases, cleanup command and first install | [2026-12-27-stage-3-v1-polish-26.3.md](2026-12-27-stage-3-v1-polish-26.3.md) |
 | 2026-12-27 | Sophisticated Backpacks tier upgrades and safe disk upgrade mechanism on 26.3 | [2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md](2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md) |
+| 2026-12-27 | Stage 4 crafting grid and recipe viewer transfer on 26.3 | [2026-12-27-stage-4-crafting-grid-viewers-26.3.md](2026-12-27-stage-4-crafting-grid-viewers-26.3.md) |
 
 ## Rules
 
