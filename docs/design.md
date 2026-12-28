@@ -119,7 +119,7 @@ Server to client messages include:
 Server checks for every request:
 
 - The player still has a hub or terminal storage menu open for the requested network. Terminal menus also require the player to still carry a terminal bound to that network.
-- The player is the owner, or has a role on the access map once sharing exists.
+- The player is the owner, or has the `FULL` role on the access map.
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
 
@@ -129,12 +129,12 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ## Ownership and sharing
 
-- V1 networks are owner-only. Other players opening a hub, right-clicking one with a disk, or using a bound wireless terminal see a short denial message and no storage data. Sneak-right-click removal and direct disk installation use the same owner check.
+- Networks default to owner-only, and the owner can add shared `FULL` players from the sharing screen. Unshared players opening a hub, right-clicking one with a disk, or using a bound wireless terminal see a short denial message and no storage data. Sneak-right-click removal and direct disk installation use the same access check.
 - Hubs placed by commands such as `/setblock` without an owner stay inert. Placing a hub with the block item is the supported way to create an owned hub.
 - Installing a disk that is already installed in any hub is refused with a message. Creative-mode copies of a disk share its UUID and record; isolating copies is not planned for V1.
 - Deposits on a hub with no installed disks report "No storage disks installed". A full network reports "Not enough free storage space". Quick-move actions refuse with an inventory-full message instead of dropping overflow.
 - Uninstalled disk records can be inspected with `/dekubs_storage orphans list` and deleted with `/dekubs_storage orphans delete <uuid>`, both requiring gamemaster permission. Typing the full UUID is the confirmation. Deleting a record while a matching disk item still exists means that item starts empty on its next install. There is no automatic prune, because a disk in a chest or unloaded chunk is indistinguishable from a destroyed disk. `/dekubs_storage networks list` lists existing network records with UUID, owner, display name and installed disk slots.
-- The network record includes an access map from player UUID to role from the start. Sharing can then grant roles to players without migrating existing saved data.
+- The network record includes an access map from player UUID to role. Owners manage it with the Share button on the hub or terminal screen, which opens a small sharing screen for adding players by name and removing them. Shared players get the `FULL` role, which shares all storage, crafting, disk bay and endpoint use; sharing management and hub placement rules remain owner-only. No data migration is needed because the map was part of the network record from Stage 5.
 
 ## Post-V1 design
 
@@ -156,10 +156,10 @@ The long-term network direction is inspired by Flux Networks: a network is a per
 - One server-wide saved-data entry holds disk records keyed by disk UUID and `NetworkRecord` entries keyed by network UUID, so disk and network changes save and load together. The network record's disk list is the one copy of installed membership; a reverse disk-to-network lookup is rebuilt in memory on load.
 - Each `NetworkRecord` has `id` (network UUID), optional `owner` (absent only for command-placed hubs, which stay inert), optional custom `name` (absent means the translated default, and renaming writes text here later), an `access` map from player UUID to role (empty by default, with full-use sharing added in Stage 8 and more roles possible without changing the save layout), and `disks` as fixed sparse `(slot, disk stack)` entries with holes preserved. The full disk stack lives in the record so endpoints can render the disk bay and drop disks while the hub chunk is unloaded. Fields such as hub position, endpoint lists, colors or timestamps are not stored. Endpoints hold the network UUID themselves.
 - The hub block entity keeps only its network ID. Placement creates the network record, and breaking the hub removes it and drops its installed disks.
-- Endpoints resolve a network by UUID, not by block position, so they work while the hub chunk is unloaded and across dimensions. Planned endpoints are the Storage Hub (anchor and disk bay), the wireless terminal, the wireless access point and later automation targets.
-- Access checks read the network record (owner, later access map roles) at use time.
+- Endpoints resolve a network by UUID, not by block position, so they work while the hub chunk is unloaded and across dimensions. Endpoints are the Storage Hub (anchor and disk bay), the wireless terminal and the wireless access point, which also exposes the insert-only automation interface.
+- Access checks read the network record (owner or shared `FULL` role) at use time.
 - For now one hub anchors one network. Multiple hubs or disk bays sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are deliberately out of scope. If multi-hub networks are ever added, the network would survive while at least one hub anchor remains.
-- Network naming, sharing and a management screen can follow later. Basic binding stays simple until then.
+- Sharing is managed from the Share button on the hub and terminal screens. Network naming and a broader management screen can follow later. Basic binding stays simple until then.
 - `DiskStore` operations resolve a network's installed disks from the network record instead of receiving them from a hub block entity.
 - No save migration is needed while the mod has no permanent worlds, so the saved-data shape can change freely.
 
@@ -178,13 +178,13 @@ A second placeable block that inserts items into a bound network from anywhere i
 - The access point item is a non-stackable block item carrying a `bound_network` UUID and a cached network display name for its tooltip. Shift-right-click a hub you own to bind it, overwriting any previous binding. Tooltips show the cached name or `Not connected` plus a hint.
 - Placing the block copies the binding from the item through implicit block entity components. Breaking it drops the item with the binding intact through the `copy_components` loot function, and any leftover insert-slot stack drops separately. The block entity also persists the binding and insert stack across reloads.
 - Networking is addressed by UUID, with the network name used only for display. Coordinates and names are not lookup keys, so unloaded chunks, hub moves and rebuilds do not cause accidental rebinding.
-- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 placeholder screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The same block entity container slot is the future target for hopper and pipe insertion.
-- Access is checked against the network owner when opening and while the menu is open. If the network record no longer exists, the block stays placed, reports disconnected and refuses use. Unbound access points also refuse use.
+- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 placeholder screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The placed block also exposes the insert-only automation storage described below.
+- Access is checked against the network owner or a shared `FULL` user when opening and while the menu is open. If the network record no longer exists, the block stays placed, reports disconnected and refuses use. Unbound access points also refuse use.
 - The menu uses vanilla container slot sync with no custom payloads. The recipe is shaped `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips and an Eye of Ender.
 
 ### Automation
 
-The network can be exposed as a Fabric Transfer API `ItemStorage` so hoppers and pipes can insert items. Insertion comes first. Extraction is harder with virtual slots and can be added later with a filter slot or an extraction mode.
+The Wireless Access Point is the only automation insert interface. It exposes an insert-only Fabric Transfer API `ItemStorage` on all sides so hoppers and pipes can insert items into its bound network. The storage is transactional and deposits on final commit; leftovers stay in the hopper or pipe. The Storage Hub has no automation storage and remains the main block and disk bay. Extraction is harder with virtual slots and can be added later with a filter slot or an extraction mode.
 
 ## Compatibility
 

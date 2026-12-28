@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer, the network record refactor, the wireless terminal and the wireless access point are implemented. Not yet released.
+**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer, the network record refactor, the wireless terminal, the wireless access point, sharing and access point hopper automation are implemented. Not yet released.
 
 ## Features
 
@@ -15,7 +15,8 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
 - **Crafting grid:** manual 3x3 crafting grid and result slot in the hub screen. Ingredients fill from network storage first, then the player inventory, and crafting leftovers return to storage. Optional recipe viewer transfer fills the grid from EMI (through PF-EMI), JEI or REI.
 - **Wireless terminal:** a bindable item that opens a separate storage-only screen with search, sorting, paging, inventory and crafting from anywhere in any dimension, even while the hub chunk is unloaded.
-- **Wireless access point:** a placeable block bound to a network that opens a small insert-only screen and deposits items into the network from anywhere in any dimension. Its binding survives placement, breaking and restarts.
+- **Wireless access point:** a placeable block bound to a network that opens a small insert-only screen and deposits items into the network from anywhere in any dimension. It also exposes an insert-only hopper and pipe interface for its bound network. Its binding survives placement, breaking and restarts.
+- **Sharing:** the owner can open a sharing screen from the hub or terminal, add friends by player name and remove them. Shared players get full use of the network.
 - **Server admin commands:** `/dekubs_storage orphans list` lists uninstalled disk records, `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID, and `/dekubs_storage networks list` lists existing networks with owner, name and installed disk slots.
 
 Post-V1 plans, including network records and wireless access, are in [ROADMAP.md](ROADMAP.md).

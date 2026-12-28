@@ -43,15 +43,15 @@ An item that binds to a Hub you own by shift-right-clicking it and opens a separ
 
 ### Wireless access point
 
-A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The non-stackable access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name or a connect hint on its tooltip. It opens a small insert-only screen for now, with one insert slot that deposits into the network, keeps leftovers in the slot and can also accept hoppers later. Networks are addressed by UUID, with the name used for display only. Access is checked against the network owner, and unbound or disconnected access points refuse use.
+A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The non-stackable access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name or a connect hint on its tooltip. It opens a small insert-only screen for now, with one insert slot that deposits into the network and keeps leftovers in the slot. Networks are addressed by UUID, with the name used for display only. Access is checked against the network owner and shared users, and unbound or disconnected access points refuse use.
 
 ### Sharing
 
-Allow specific players to access a network. V1 networks are owner-only; the network record already carries a player-to-role access map from Stage 5, so sharing does not need a data migration.
+Allow specific players to access a network. The owner opens a sharing screen from the hub or terminal screen, adds players by name and removes them from the list. Shared players get full use of the network through the hub, terminal and access point, while sharing management stays owner-only. The network record already carries a player-to-role access map from Stage 5, so sharing does not need a data migration. Implemented in Stage 8.
 
 ### Hopper and pipe automation
 
-Expose the network through Fabric's Transfer API so hoppers and modded pipes can insert items. Extraction can follow later with a simple filter or mode, since the grid has no fixed slots.
+The Wireless Access Point exposes an insert-only Fabric Transfer API `ItemStorage` so hoppers and modded pipes can feed its bound network. The Storage Hub remains the main block and disk bay with no automation interface. Extraction can follow later with a simple filter or mode, since the grid has no fixed slots. Implemented in Stage 8.
 
 ### Quality of life
 
