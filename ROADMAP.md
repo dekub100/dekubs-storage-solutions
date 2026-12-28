@@ -57,7 +57,7 @@ The Wireless Access Point exposes an insert-only Fabric Transfer API `ItemStorag
 
 ### Quality of life
 
-Implemented: sorting options, deposit-all buttons, live refresh, network rename, and a config file with an optional Mod Menu screen. Item pinning, sounds, particles and extra advancements remain possible later additions.
+Implemented: sorting options, deposit-all buttons, live refresh, network rename, network names shown in the storage and access point screens, an open-terminal key bind (default V), admin network deletion, block tool requirements, a mod icon, and a config file with an optional Mod Menu screen. Item pinning, sounds, particles and extra advancements remain possible later additions.
 
 ### Multiple blocks
 
