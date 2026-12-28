@@ -34,6 +34,7 @@ DiskStore       one SavedData entry with disk records keyed by disk UUID and net
 HubBlockEntity  networkId: UUID only
 DiskSummary     derived component(capacity, stored) for tooltips
 Terminal item   bound_network: optional UUID component, cached network name for tooltip (Stage 6)
+Access point    block entity persists bound network, cached name and one insert stack (Stage 7)
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
 Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
 ```
@@ -174,11 +175,12 @@ The terminal screen is not the hub screen. It has the storage grid, search, sort
 
 A second placeable block that inserts items into a bound network from anywhere in any dimension:
 
-- The access point item carries a `bound_network` UUID and a cached network display name for its tooltip. Shift-right-click a hub you own to bind it, overwriting any previous binding.
-- Placing the block copies the binding from the item. Breaking it drops the item with the binding intact.
+- The access point item is a non-stackable block item carrying a `bound_network` UUID and a cached network display name for its tooltip. Shift-right-click a hub you own to bind it, overwriting any previous binding. Tooltips show the cached name or `Not connected` plus a hint.
+- Placing the block copies the binding from the item through implicit block entity components. Breaking it drops the item with the binding intact through the `copy_components` loot function, and any leftover insert-slot stack drops separately. The block entity also persists the binding and insert stack across reloads.
 - Networking is addressed by UUID, with the network name used only for display. Coordinates and names are not lookup keys, so unloaded chunks, hub moves and rebuilds do not cause accidental rebinding.
-- The screen is insert-only for now: player inventory plus one insert slot that deposits into the network and keeps any leftovers. The same slot is the future target for hopper and pipe insertion.
-- Access is checked against the network owner. If the network record no longer exists, the block stays placed, reports disconnected and refuses use.
+- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 placeholder screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The same block entity container slot is the future target for hopper and pipe insertion.
+- Access is checked against the network owner when opening and while the menu is open. If the network record no longer exists, the block stays placed, reports disconnected and refuses use. Unbound access points also refuse use.
+- The menu uses vanilla container slot sync with no custom payloads. The recipe is shaped `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips and an Eye of Ender.
 
 ### Automation
 

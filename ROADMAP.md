@@ -43,7 +43,7 @@ An item that binds to a Hub you own by shift-right-clicking it and opens a separ
 
 ### Wireless access point
 
-A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name on its tooltip. It opens a small insert-only screen for now, with one insert slot that can also accept hoppers later. Networks are addressed by UUID, with the name used for display only.
+A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The non-stackable access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name or a connect hint on its tooltip. It opens a small insert-only screen for now, with one insert slot that deposits into the network, keeps leftovers in the slot and can also accept hoppers later. Networks are addressed by UUID, with the name used for display only. Access is checked against the network owner, and unbound or disconnected access points refuse use.
 
 ### Sharing
 
