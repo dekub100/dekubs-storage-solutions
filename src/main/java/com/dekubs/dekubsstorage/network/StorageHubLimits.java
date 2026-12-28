@@ -10,9 +10,14 @@ public final class StorageHubLimits {
 	public static final int DISK_BAY_ROWS = 9;
 	public static final int DISK_BAY_PAGE_SIZE = DISK_BAY_COLUMNS * DISK_BAY_ROWS;
 	public static final int MAX_QUERY_LENGTH = 64;
-	public static final int MAX_SHARE_ENTRIES = 64;
+	public static final int DEFAULT_MAX_SHARE_ENTRIES = 64;
+	public static final int HARD_MAX_SHARE_ENTRIES = 256;
 	public static final int MAX_PLAYER_NAME_LENGTH = 16;
 	public static final int MAX_SHARE_NAME_LENGTH = 64;
+	public static final int MAX_NETWORK_NAME_LENGTH = 32;
+	public static final int MAX_SYNCED_NETWORK_NAMES = 512;
+	public static final int MAIN_INVENTORY_START = 9;
+	public static final int MAIN_INVENTORY_SIZE = 27;
 	public static final int MIN_TAKE_AMOUNT = 1;
 	public static final int MAX_TAKE_AMOUNT = Item.ABSOLUTE_MAX_STACK_SIZE;
 	public static final StorageSort DEFAULT_SORT = StorageSort.NAME_ASC;

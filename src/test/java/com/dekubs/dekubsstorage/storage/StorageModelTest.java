@@ -455,6 +455,20 @@ class StorageModelTest {
 		assertNotNull(store.getNetwork(network));
 		assertEquals(2, store.networkCount());
 		assertEquals(0, store.recordCount());
+		assertTrue(store.renameNetwork(network, " Base Ops "));
+		assertEquals("Base Ops", created.name());
+		assertFalse(created.displayName().getContents() instanceof TranslatableContents);
+		assertEquals("Base Ops", created.displayName().getString());
+		NetworkRecord saved = DiskStore.CODEC.parse(
+			JsonOps.INSTANCE,
+			DiskStore.CODEC.encodeStart(JsonOps.INSTANCE, store).getOrThrow()
+		).getOrThrow().getNetwork(network);
+		assertNotNull(saved);
+		assertEquals("Base Ops", saved.name());
+		assertTrue(store.renameNetwork(network, "   "));
+		assertNull(created.name());
+		assertTrue(created.displayName().getContents() instanceof TranslatableContents);
+		assertFalse(store.renameNetwork(UUID.randomUUID(), "Missing"));
 		assertTrue(store.removeNetwork(network).isEmpty());
 		assertNull(store.getNetwork(network));
 		assertFalse(store.getNetworks().containsKey(network));
@@ -568,5 +582,29 @@ class StorageModelTest {
 		for (int index = 0; index < expected.length; index++) {
 			assertTrue(ItemStack.matches(expected[index], installed.get(index)));
 		}
+	}
+
+	@Test
+	void mutationsMarkNetworksForLiveRefreshAndDrainOnce() {
+		DiskStore store = new DiskStore();
+		UUID network = newNetwork(store, UUID.randomUUID());
+		assertTrue(store.drainChangedNetworks().isEmpty());
+
+		ItemStack disk = disk("disk_tier_1");
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, disk));
+		assertTrue(store.drainChangedNetworks().contains(network));
+		assertTrue(store.drainChangedNetworks().isEmpty());
+
+		assertEquals(20, store.deposit(network, item(Items.STONE, 20), 20));
+		assertTrue(store.drainChangedNetworks().contains(network));
+		assertTrue(store.drainChangedNetworks().isEmpty());
+
+		assertEquals(5, store.take(network, item(Items.STONE, 1), 5));
+		assertTrue(store.drainChangedNetworks().contains(network));
+		assertTrue(store.drainChangedNetworks().isEmpty());
+
+		store.requeueChangedNetwork(network);
+		assertTrue(store.drainChangedNetworks().contains(network));
+		assertTrue(store.drainChangedNetworks().isEmpty());
 	}
 }

@@ -35,6 +35,13 @@ repositories {
 			includeGroup("dev.architectury")
 		}
 	}
+	maven {
+		name = "TerraformersMC"
+		url = uri("https://maven.terraformersmc.com/releases")
+		content {
+			includeGroup("com.terraformersmc")
+		}
+	}
 }
 
 loom {
@@ -80,6 +87,9 @@ dependencies {
 		transitive = false
 	}
 	clientCompileOnly("me.shedaniel.cloth:basic-math:0.6.1") {
+		transitive = false
+	}
+	clientCompileOnly("com.terraformersmc:modmenu:21.0.3") {
 		transitive = false
 	}
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"

@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public record ShareListPayload(
 	UUID networkId,
+	String customName,
 	List<ShareEntry> entries,
 	StorageError error
 ) implements CustomPacketPayload {
@@ -19,12 +20,14 @@ public record ShareListPayload(
 	);
 
 	private static final StreamCodec<RegistryFriendlyByteBuf, List<ShareEntry>> ENTRIES_CODEC = ShareEntry.STREAM_CODEC.apply(
-		ByteBufCodecs.list(StorageHubLimits.MAX_SHARE_ENTRIES)
+		ByteBufCodecs.list(StorageHubLimits.HARD_MAX_SHARE_ENTRIES)
 	);
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, ShareListPayload> STREAM_CODEC = StreamCodec.composite(
 		UUIDUtil.STREAM_CODEC,
 		ShareListPayload::networkId,
+		ByteBufCodecs.stringUtf8(StorageHubLimits.MAX_NETWORK_NAME_LENGTH),
+		ShareListPayload::customName,
 		ENTRIES_CODEC,
 		ShareListPayload::entries,
 		StorageError.STREAM_CODEC,

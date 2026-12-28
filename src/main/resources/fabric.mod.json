@@ -24,6 +24,9 @@
 		],
 		"rei_client": [
 			"com.dekubs.dekubsstorage.client.compat.rei.StorageHubReiPlugin"
+		],
+		"modmenu": [
+			"com.dekubs.dekubsstorage.client.compat.modmenu.ModMenuIntegration"
 		]
 	},
 	"depends": {

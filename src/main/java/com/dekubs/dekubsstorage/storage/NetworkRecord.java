@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class NetworkRecord {
 	public static final String DEFAULT_NAME_TRANSLATION_KEY = "gui.dekubs_storage.default_network_name";
+	public static final int MAX_NAME_LENGTH = 32;
 
 	public static final Codec<NetworkRecord> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 		UUIDUtil.CODEC.fieldOf("id").forGetter(NetworkRecord::id),
@@ -32,7 +33,7 @@ public final class NetworkRecord {
 
 	private final UUID id;
 	private final @Nullable UUID owner;
-	private final @Nullable String name;
+	private @Nullable String name;
 	private final LinkedHashMap<UUID, NetworkRole> access = new LinkedHashMap<>();
 	private final TreeMap<Integer, ItemStack> disks = new TreeMap<>();
 
@@ -118,6 +119,23 @@ public final class NetworkRecord {
 
 	public @Nullable String name() {
 		return this.name;
+	}
+
+	public boolean rename(@Nullable String newName) {
+		String normalized = normalizeName(newName);
+		if (Objects.equals(this.name, normalized)) {
+			return false;
+		}
+		this.name = normalized;
+		return true;
+	}
+
+	public static @Nullable String normalizeName(@Nullable String rawName) {
+		if (rawName == null) {
+			return null;
+		}
+		String trimmed = rawName.trim();
+		return trimmed.isEmpty() ? null : trimmed;
 	}
 
 	public boolean isOwnedBy(@Nullable UUID playerId) {

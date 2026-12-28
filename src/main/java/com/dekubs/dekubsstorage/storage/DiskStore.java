@@ -8,8 +8,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -69,6 +71,7 @@ public final class DiskStore extends SavedData {
 	private final LinkedHashMap<UUID, DiskRecord> records = new LinkedHashMap<>();
 	private final LinkedHashMap<UUID, NetworkRecord> networks = new LinkedHashMap<>();
 	private final HashMap<UUID, UUID> networkByDisk = new HashMap<>();
+	private final transient LinkedHashSet<UUID> pendingChangedNetworks = new LinkedHashSet<>();
 
 	public DiskStore() {
 	}
@@ -178,6 +181,36 @@ public final class DiskStore extends SavedData {
 		return network != null && network.hasFullAccess(playerId);
 	}
 
+	private void markNetworkChanged(@Nullable UUID networkId) {
+		if (networkId != null) {
+			this.pendingChangedNetworks.add(networkId);
+		}
+	}
+
+	public Set<UUID> drainChangedNetworks() {
+		if (this.pendingChangedNetworks.isEmpty()) {
+			return Set.of();
+		}
+		Set<UUID> drained = new LinkedHashSet<>(this.pendingChangedNetworks);
+		this.pendingChangedNetworks.clear();
+		return drained;
+	}
+
+	public void requeueChangedNetwork(@Nullable UUID networkId) {
+		this.markNetworkChanged(networkId);
+	}
+
+	public boolean renameNetwork(UUID networkId, @Nullable String name) {
+		NetworkRecord network = this.getNetwork(networkId);
+		if (network == null) {
+			return false;
+		}
+		if (network.rename(name)) {
+			this.setDirty();
+		}
+		return true;
+	}
+
 	public boolean grantNetworkAccess(UUID networkId, UUID playerId, NetworkRole role) {
 		NetworkRecord network = this.getNetwork(networkId);
 		if (network == null || !network.grantAccess(playerId, role)) {
@@ -265,6 +298,7 @@ public final class DiskStore extends SavedData {
 			return false;
 		}
 		this.records.put(diskId, record.withCapacity(capacity));
+		this.markNetworkChanged(this.networkByDisk.get(diskId));
 		this.setDirty();
 		return true;
 	}
@@ -302,6 +336,7 @@ public final class DiskStore extends SavedData {
 		this.refreshSummary(diskStack);
 		this.networkByDisk.put(diskId, networkId);
 		network.putDisk(slot, diskStack);
+		this.markNetworkChanged(networkId);
 		this.setDirty();
 		return InstallResult.SUCCESS;
 	}
@@ -358,6 +393,7 @@ public final class DiskStore extends SavedData {
 		if (!oldDisk.isEmpty()) {
 			this.refreshSummary(oldDisk);
 		}
+		this.markNetworkChanged(networkId);
 		this.setDirty();
 		return new SwapResult(InstallResult.SUCCESS, oldDisk.isEmpty() ? null : oldDisk);
 	}
@@ -411,6 +447,7 @@ public final class DiskStore extends SavedData {
 		if (network == null) {
 			return List.of();
 		}
+		this.markNetworkChanged(networkId);
 		if (network.mutableDisks().isEmpty()) {
 			this.setDirty();
 			return List.of();
@@ -455,6 +492,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		this.refreshSummary(removed);
+		this.markNetworkChanged(network.id());
 		this.setDirty();
 		return removed;
 	}
@@ -504,6 +542,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		if (accepted > 0) {
+			this.markNetworkChanged(networkId);
 			this.setDirty();
 		}
 		return accepted;
@@ -535,6 +574,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		if (taken > 0) {
+			this.markNetworkChanged(networkId);
 			this.setDirty();
 		}
 		return taken;

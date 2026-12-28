@@ -82,6 +82,9 @@ class PayloadCodecTest {
 		DepositCarriedPayload deposit = new DepositCarriedPayload(network, 37);
 		assertEquals(deposit, TestBuffers.roundTrip(DepositCarriedPayload.STREAM_CODEC, deposit));
 
+		DepositInventoryPayload depositInventory = new DepositInventoryPayload(network, 0x2A);
+		assertEquals(depositInventory, TestBuffers.roundTrip(DepositInventoryPayload.STREAM_CODEC, depositInventory));
+
 		InstallDiskPayload install = new InstallDiskPayload(network, 19);
 		assertEquals(install, TestBuffers.roundTrip(InstallDiskPayload.STREAM_CODEC, install));
 
@@ -108,10 +111,19 @@ class PayloadCodecTest {
 		assertEquals(shareRemove, TestBuffers.roundTrip(ShareRemovePayload.STREAM_CODEC, shareRemove));
 		ShareListPayload shareList = new ShareListPayload(
 			network,
+			"Base Ops",
 			List.of(new ShareListPayload.ShareEntry(sharedPlayer, "FriendOne")),
 			StorageError.NONE
 		);
 		assertEquals(shareList, TestBuffers.roundTrip(ShareListPayload.STREAM_CODEC, shareList));
+
+		RenameNetworkPayload rename = new RenameNetworkPayload(network, "Field Team");
+		assertEquals(rename, TestBuffers.roundTrip(RenameNetworkPayload.STREAM_CODEC, rename));
+		NetworkNamesPayload names = new NetworkNamesPayload(List.of(
+			new NetworkNamesPayload.NetworkNameEntry(network, "Field Team"),
+			new NetworkNamesPayload.NetworkNameEntry(UUID.randomUUID(), "")
+		));
+		assertEquals(names, TestBuffers.roundTrip(NetworkNamesPayload.STREAM_CODEC, names));
 
 		StorageViewerPagePayload viewerPage = new StorageViewerPagePayload(
 			network,
@@ -261,7 +273,7 @@ class PayloadCodecTest {
 
 	@Test
 	void invalidSortAndErrorIdsFallBackSafely() {
-		for (int id : new int[] {-1, 2, 999}) {
+		for (int id : new int[] {-1, 4, 999}) {
 			ByteBuf raw = Unpooled.buffer();
 			try {
 				RegistryFriendlyByteBuf buffer = TestBuffers.wrap(raw);
@@ -287,6 +299,42 @@ class PayloadCodecTest {
 				modeRaw.release();
 			}
 		}
+	}
+
+	@Test
+	void depositInventoryMaskHandlesBoundsAndHotbar() {
+		assertEquals(0, DepositInventoryPayload.normalizeSkippedMask(0));
+		assertEquals((1 << StorageHubLimits.MAIN_INVENTORY_SIZE) - 1, DepositInventoryPayload.normalizeSkippedMask(-1));
+		assertTrue(DepositInventoryPayload.isSkipped(1, 0));
+		assertFalse(DepositInventoryPayload.isSkipped(1, 1));
+		assertTrue(DepositInventoryPayload.isSkipped(0, -1));
+		assertTrue(DepositInventoryPayload.isSkipped(0, StorageHubLimits.MAIN_INVENTORY_SIZE));
+		int mask = DepositInventoryPayload.maskForInventorySlots(List.of(8, 9, 10, 35, 36, 40));
+		assertEquals(1 | (1 << 1) | (1 << 26), mask);
+		assertEquals(0, DepositInventoryPayload.maskForInventorySlots(List.of(0, 8, 36, 40)));
+	}
+
+	@Test
+	void allSortModesRoundTripAndFallBackSafely() {
+		for (StorageSort sort : StorageSort.values()) {
+			StorageStateRequestPayload request = new StorageStateRequestPayload(
+				UUID.randomUUID(), 1, "", 0, 0, sort
+			);
+			assertEquals(request, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, request));
+		}
+		StorageSort current = StorageHubLimits.DEFAULT_SORT;
+		for (StorageSort expected : new StorageSort[] {
+			StorageSort.NAME_ASC,
+			StorageSort.NAME_DESC,
+			StorageSort.COUNT_DESC,
+			StorageSort.COUNT_ASC
+		}) {
+			assertSame(expected, current);
+			current = current.next();
+		}
+		assertSame(StorageSort.NAME_ASC, current);
+		assertSame(StorageSort.NAME_DESC, StorageSort.fromId(StorageSort.NAME_DESC.id()));
+		assertSame(StorageSort.COUNT_ASC, StorageSort.fromId(StorageSort.COUNT_ASC.id()));
 	}
 
 	@Test

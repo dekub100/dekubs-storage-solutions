@@ -101,9 +101,27 @@ class StorageHubMenuLogicTest {
 		assertEquals("Stone", hoverName(byCount.get(3)));
 		assertEquals(5L, byCount.get(3).count());
 
+		List<AggregatedEntry> byNameDesc = StorageHubMenu.filterAndSort(entries, "", StorageSort.NAME_DESC);
+		assertEquals("Stone", hoverName(byNameDesc.get(0)));
+		assertEquals("Same", hoverName(byNameDesc.get(1)));
+		assertEquals("Same", hoverName(byNameDesc.get(2)));
+		assertEquals("Apple", hoverName(byNameDesc.get(3)));
+
+		List<AggregatedEntry> byCountAsc = StorageHubMenu.filterAndSort(entries, "", StorageSort.COUNT_ASC);
+		assertEquals("Stone", hoverName(byCountAsc.get(0)));
+		assertEquals(5L, byCountAsc.get(0).count());
+		assertEquals("Apple", hoverName(byCountAsc.get(1)));
+		assertEquals("Same", hoverName(byCountAsc.get(2)));
+		assertEquals("Same", hoverName(byCountAsc.get(3)));
+
 		List<AggregatedEntry> filtered = StorageHubMenu.filterAndSort(entries, " dirt ", StorageSort.NAME_ASC);
 		assertEquals(2, filtered.size());
 		assertTrue(filtered.stream().allMatch(entry -> entry.key().is(Items.DIRT)));
+
+		assertEquals(StorageSort.NAME_DESC, StorageSort.NAME_ASC.next());
+		assertEquals(StorageSort.COUNT_DESC, StorageSort.NAME_DESC.next());
+		assertEquals(StorageSort.COUNT_ASC, StorageSort.COUNT_DESC.next());
+		assertEquals(StorageSort.NAME_ASC, StorageSort.COUNT_ASC.next());
 	}
 
 	@Test

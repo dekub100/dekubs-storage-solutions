@@ -1,8 +1,11 @@
 package com.dekubs.dekubsstorage.client.screen;
 
+import com.dekubs.dekubsstorage.client.compat.ipn.IpnLockedSlots;
+import com.dekubs.dekubsstorage.config.ModConfig;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
+import com.dekubs.dekubsstorage.network.DepositInventoryPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
@@ -53,6 +56,11 @@ import org.jspecify.annotations.Nullable;
 @IPNIgnore
 public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> extends AbstractContainerScreen<M> implements RecipeUpdateListener {
 	protected static final int CONTENT_MARGIN = 16;
+	private static final int RECIPE_BOOK_WIDTH = 147;
+	private static final int RECIPE_BOOK_HEIGHT = 166;
+	private static final int RECIPE_BOOK_TAB_OVERHANG = 30;
+	private static final int RECIPE_BOOK_CONTENT_OFFSET = 86;
+	private static final int OFFSCREEN_OVERLAY_ORIGIN = -10000;
 	protected static final int SEARCH_X = CONTENT_MARGIN;
 	protected static final int SEARCH_Y = 6;
 	protected static final int SEARCH_HEIGHT = 14;
@@ -65,6 +73,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	protected static final int SHARE_WIDTH = 34;
 	protected static final int SHARE_HEIGHT = 14;
 	protected static final int SHARE_GAP = 4;
+	protected static final int DEPOSIT_ALL_WIDTH = 46;
+	protected static final int DEPOSIT_ALL_HEIGHT = 14;
 
 	protected static final int GRID_X = 16;
 	protected static final int GRID_Y = 46;
@@ -108,6 +118,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	private Button gridNextButton;
 	private Button sortButton;
 	private Button shareButton;
+	private Button depositAllButton;
 	private boolean canManageShares;
 
 	private String searchText = "";
@@ -118,7 +129,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	private int nextRequestId = 1;
 	private int latestRequestId;
 	private int lastAppliedRequestId;
-	private StorageSort currentSort = StorageHubLimits.DEFAULT_SORT;
+	private StorageSort currentSort = initialSortMode();
 	private int currentGridPage = StorageHubLimits.DEFAULT_GRID_PAGE;
 	protected int currentDiskPage = StorageHubLimits.DEFAULT_DISK_PAGE;
 	protected int diskPages = 1;
@@ -138,6 +149,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	private float renderScale = 1.0F;
 	private float renderOffsetX;
 	private float renderOffsetY;
+	private int recipeBookLeft;
+	private int recipeBookTop;
 	protected double physicalMouseX;
 	protected double physicalMouseY;
 	private int lastLogicalMouseX;
@@ -159,13 +172,11 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	protected void init() {
 		super.init();
 		this.updateRenderTransform();
-		this.leftPos = 0;
-		this.topPos = 0;
 		this.searchField = new EditBox(
 			this.font,
-			this.leftPos + SEARCH_X + 4,
-			this.topPos + SEARCH_Y + 3,
-			this.imageWidth - 2 * CONTENT_MARGIN - 8 - SHARE_WIDTH - SHARE_GAP,
+			SEARCH_X + 4,
+			SEARCH_Y + 3,
+			this.imageWidth - 2 * CONTENT_MARGIN - 8 - SHARE_WIDTH - SHARE_GAP - DEPOSIT_ALL_WIDTH - SHARE_GAP,
 			9,
 			Component.translatable("gui.dekubs_storage.search")
 		);
@@ -183,38 +194,82 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.gridPrevButton = this.addWidget(Button.builder(
 			Component.literal("<"),
 			button -> this.onGridPage(-1)
-		).bounds(this.leftPos + GRID_PREV_X, this.topPos + GRID_PREV_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(GRID_PREV_X, GRID_PREV_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.gridNextButton = this.addWidget(Button.builder(
 			Component.literal(">"),
 			button -> this.onGridPage(1)
-		).bounds(this.leftPos + GRID_NEXT_X, this.topPos + GRID_NEXT_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(GRID_NEXT_X, GRID_NEXT_Y, GRID_PAGE_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.sortButton = this.addWidget(Button.builder(
 			this.sortLabel(),
 			button -> this.onSortToggle()
-		).bounds(this.leftPos + SORT_X, this.topPos + SORT_Y, SORT_WIDTH, SORT_HEIGHT).build());
+		).bounds(SORT_X, SORT_Y, SORT_WIDTH, SORT_HEIGHT).build());
 		this.shareButton = this.addWidget(Button.builder(
 			Component.translatable("gui.dekubs_storage.share.button"),
 			button -> this.openShareScreen()
 		).bounds(
-			this.leftPos + this.imageWidth - CONTENT_MARGIN - SHARE_WIDTH,
-			this.topPos + SEARCH_Y,
+			this.imageWidth - CONTENT_MARGIN - SHARE_WIDTH,
+			SEARCH_Y,
 			SHARE_WIDTH,
 			SHARE_HEIGHT
 		).build());
+		this.depositAllButton = this.addWidget(Button.builder(
+			Component.translatable("gui.dekubs_storage.deposit_all"),
+			button -> this.sendDepositInventory()
+		).bounds(
+			this.imageWidth - CONTENT_MARGIN - SHARE_WIDTH - SHARE_GAP - DEPOSIT_ALL_WIDTH,
+			SEARCH_Y,
+			DEPOSIT_ALL_WIDTH,
+			DEPOSIT_ALL_HEIGHT
+		).build());
 		this.addWidget(new ImageButton(
-			this.leftPos + RECIPE_BOOK_BUTTON_X,
-			this.topPos + RECIPE_BOOK_BUTTON_Y,
+			RECIPE_BOOK_BUTTON_X,
+			RECIPE_BOOK_BUTTON_Y,
 			RECIPE_BOOK_BUTTON_WIDTH,
 			RECIPE_BOOK_BUTTON_HEIGHT,
 			RecipeBookComponent.RECIPE_BUTTON_SPRITES,
 			button -> this.recipeBook.toggleVisibility()
 		));
-		int bookLeft = (this.width - 147) / 2;
-		int bookTop = (this.height - 166) / 2;
-		this.recipeBook.init(2 * (bookLeft + 86) + 147, 2 * bookTop + 166, this.minecraft, false);
+		this.updateRecipeBookOrigin();
+		this.initRecipeBook();
+		this.refreshLayout();
 
 		this.updateSortButton();
 		this.updateButtons();
+	}
+
+	private void initRecipeBook() {
+		this.recipeBook.init(
+			2 * (this.recipeBookLeft + RECIPE_BOOK_CONTENT_OFFSET) + RECIPE_BOOK_WIDTH,
+			2 * this.recipeBookTop + RECIPE_BOOK_HEIGHT,
+			this.minecraft,
+			false
+		);
+	}
+
+	private void refreshLayout() {
+		int previousLeft = this.recipeBookLeft;
+		int previousTop = this.recipeBookTop;
+		this.updateRenderTransform();
+		boolean unitScale = this.renderScale >= 0.999F;
+		this.leftPos = unitScale ? this.renderedX() : OFFSCREEN_OVERLAY_ORIGIN;
+		this.topPos = unitScale ? this.renderedY() : OFFSCREEN_OVERLAY_ORIGIN;
+		this.updateRecipeBookOrigin();
+		if (this.recipeBook.isVisible() && (this.recipeBookLeft != previousLeft || this.recipeBookTop != previousTop)) {
+			this.initRecipeBook();
+		}
+	}
+
+	private void updateRecipeBookOrigin() {
+		int centeredLeft = Math.max(0, (this.width - RECIPE_BOOK_WIDTH) / 2);
+		int centeredTop = Math.max(0, (this.height - RECIPE_BOOK_HEIGHT) / 2);
+		int hubLeft = (int) Math.floor(this.renderOffsetX);
+		if (hubLeft >= RECIPE_BOOK_WIDTH + RECIPE_BOOK_TAB_OVERHANG) {
+			this.recipeBookLeft = hubLeft - RECIPE_BOOK_WIDTH;
+			this.recipeBookTop = centeredTop;
+		} else {
+			this.recipeBookLeft = centeredLeft;
+			this.recipeBookTop = centeredTop;
+		}
 	}
 
 	private void updateRenderTransform() {
@@ -224,8 +279,18 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		if (this.renderScale <= 0.0F) {
 			this.renderScale = 0.1F;
 		}
-		this.renderOffsetX = (this.width - this.imageWidth * this.renderScale) / 2.0F;
-		this.renderOffsetY = (this.height - this.imageHeight * this.renderScale) / 2.0F;
+		float renderedWidth = this.imageWidth * this.renderScale;
+		float offsetX = (this.width - renderedWidth) / 2.0F;
+		float offsetY = (this.height - this.imageHeight * this.renderScale) / 2.0F;
+		int minimumHubLeft = RECIPE_BOOK_WIDTH + RECIPE_BOOK_TAB_OVERHANG + SCREEN_MARGIN;
+		if (this.recipeBook != null
+			&& this.recipeBook.isVisible()
+			&& offsetX < minimumHubLeft
+			&& this.width - renderedWidth - SCREEN_MARGIN >= minimumHubLeft) {
+			offsetX = minimumHubLeft;
+		}
+		this.renderOffsetX = offsetX;
+		this.renderOffsetY = offsetY;
 	}
 
 	private double toLogicalX(double screenX) {
@@ -243,6 +308,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	@Override
 	protected void containerTick() {
 		super.containerTick();
+		this.refreshLayout();
 		if (!this.initialStateRequested) {
 			this.initialStateRequested = true;
 			this.sendStateRequest("", 0, 0);
@@ -300,8 +366,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		MouseButtonEvent logicalEvent = this.toLogicalEvent(event);
 		this.quickMoveDragging = false;
 		this.quickMovedSlots.clear();
-		double localX = logicalEvent.x() - this.leftPos;
-		double localY = logicalEvent.y() - this.topPos;
+		double localX = logicalEvent.x();
+		double localY = logicalEvent.y();
 		if (isInsideGrid(localX, localY)) {
 			this.clearFocus();
 			int index = this.gridIndexAt(localX, localY);
@@ -389,7 +455,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 
 	@Override
 	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
-		return super.hasClickedOutside(this.toLogicalX(mouseX), this.toLogicalY(mouseY), guiLeft, guiTop);
+		return super.hasClickedOutside(this.toLogicalX(mouseX), this.toLogicalY(mouseY), 0, 0);
 	}
 
 	@Override
@@ -555,6 +621,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		this.refreshLayout();
 		super.extractBackground(graphics, mouseX, mouseY, a);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
@@ -562,8 +629,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		graphics.blit(
 			RenderPipelines.GUI_TEXTURED,
 			this.texture,
-			this.leftPos,
-			this.topPos,
+			0,
+			0,
 			0.0F,
 			0.0F,
 			this.imageWidth,
@@ -591,7 +658,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	@Override
 	protected void extractSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		graphics.pose().pushMatrix();
-		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
+		graphics.pose().translate(this.renderOffsetX - this.leftPos, this.renderOffsetY - this.topPos);
 		graphics.pose().scale(this.renderScale, this.renderScale);
 		if (this.renderHoveredSlot != null && this.renderHoveredSlot.isHighlightable()) {
 			renderSlotHighlightBack(graphics, this.renderHoveredSlot.x, this.renderHoveredSlot.y);
@@ -619,7 +686,11 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		if (this.suppressSlotHover) {
 			return false;
 		}
-		return super.isHovering(left, top, w, h, this.toLogicalX(mouseX), this.toLogicalY(mouseY));
+		// Do not call super here: it subtracts leftPos/topPos again, which breaks slots once we report a rendered origin.
+		double logicalX = this.toLogicalX(mouseX);
+		double logicalY = this.toLogicalY(mouseY);
+		return logicalX >= left - 1 && logicalX < left + w + 1
+			&& logicalY >= top - 1 && logicalY < top + h + 1;
 	}
 
 	protected @Nullable Slot findHoveredSlot(int mouseX, int mouseY) {
@@ -678,8 +749,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		} finally {
 			this.suppressSlotHover = false;
 		}
-		double localX = logicalMouseX - this.leftPos;
-		double localY = logicalMouseY - this.topPos;
+		double localX = logicalMouseX;
+		double localY = logicalMouseY;
 		int hoveredGrid = this.gridIndexAt(localX, localY);
 		int hoveredExtra = this.hoveredExtraIndexAt(localX, localY);
 		graphics.pose().pushMatrix();
@@ -688,6 +759,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.renderReadouts(graphics);
 		this.renderGrid(graphics, hoveredGrid);
 		this.renderExtra(graphics, hoveredExtra);
+		this.renderScaledIpnLockOverlay(graphics);
 		this.renderWidgets(graphics, logicalMouseX, logicalMouseY, a);
 		graphics.pose().popMatrix();
 		if (this.recipeBook.isVisible()) {
@@ -758,6 +830,32 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		for (int index = 0; index < heights.length; index++) {
 			int top = y + (10 - heights[index]) / 2;
 			graphics.fill(x + 11 + index, top, x + 12 + index, top + heights[index], ARROW_COLOR);
+		}
+	}
+
+	private void renderScaledIpnLockOverlay(GuiGraphicsExtractor graphics) {
+		if (this.renderScale >= 0.999F
+			|| !IpnLockedSlots.isLoaded()
+			|| !IpnLockedSlots.isConfigModifierDown()) {
+			return;
+		}
+		Set<Integer> lockedSlots = IpnLockedSlots.lockedInventorySlots();
+		int end = Math.min(AbstractStorageMenu.PLAYER_SLOT_END, this.menu.slots.size());
+		for (int index = AbstractStorageMenu.PLAYER_SLOT_START; index < end; index++) {
+			Slot slot = this.menu.slots.get(index);
+			if (!slot.isActive()) {
+				continue;
+			}
+			int x = slot.x;
+			int y = slot.y;
+			if (lockedSlots.contains(slot.getContainerSlot())) {
+				graphics.fill(x, y, x + 16, y + 16, 0xC0FF5555);
+			} else {
+				graphics.fill(x, y, x + 16, y + 1, 0xFFFFAA00);
+				graphics.fill(x, y + 15, x + 16, y + 16, 0xFFFFAA00);
+				graphics.fill(x, y, x + 1, y + 16, 0xFFFFAA00);
+				graphics.fill(x + 15, y, x + 16, y + 16, 0xFFFFAA00);
+			}
 		}
 	}
 
@@ -921,10 +1019,10 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	}
 
 	protected boolean isMouseOverRecipeBook(double mouseX, double mouseY) {
-		int bookLeft = (this.width - 147) / 2;
-		int bookTop = (this.height - 166) / 2;
-		return mouseX >= bookLeft - 30 && mouseX < bookLeft + 147
-			&& mouseY >= bookTop && mouseY < bookTop + 166;
+		return mouseX >= this.recipeBookLeft - RECIPE_BOOK_TAB_OVERHANG
+			&& mouseX < this.recipeBookLeft + RECIPE_BOOK_WIDTH
+			&& mouseY >= this.recipeBookTop
+			&& mouseY < this.recipeBookTop + RECIPE_BOOK_HEIGHT;
 	}
 
 	public int renderedX() {
@@ -965,8 +1063,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		if (slot != null && slot.hasItem()) {
 			return slot.getItem();
 		}
-		double localX = logicalX - this.leftPos;
-		double localY = logicalY - this.topPos;
+		double localX = logicalX;
+		double localY = logicalY;
 		int gridIndex = this.gridIndexAt(localX, localY);
 		if (gridIndex >= 0 && gridIndex < this.entries.size()) {
 			return this.entries.get(gridIndex).key();
@@ -998,8 +1096,18 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.updateButtons();
 	}
 
+	private static StorageSort initialSortMode() {
+		ModConfig config = ModConfig.get();
+		return config.rememberSortMode() ? config.lastSortMode() : StorageHubLimits.DEFAULT_SORT;
+	}
+
 	private void onSortToggle() {
-		this.currentSort = this.currentSort == StorageSort.NAME_ASC ? StorageSort.COUNT_DESC : StorageSort.NAME_ASC;
+		this.currentSort = this.currentSort.next();
+		ModConfig config = ModConfig.get();
+		if (config.rememberSortMode()) {
+			config.setLastSortMode(this.currentSort);
+			config.save();
+		}
 		this.updateSortButton();
 		this.sendStateRequest(this.pendingQuery, 0, this.currentDiskPage);
 		this.updateButtons();
@@ -1019,6 +1127,14 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.statusError = null;
 		int clampedAmount = Math.max(StorageHubLimits.MIN_TAKE_AMOUNT, Math.min(amount, StorageHubLimits.MAX_TAKE_AMOUNT));
 		ClientPlayNetworking.send(new DepositCarriedPayload(this.menu.networkId(), clampedAmount));
+	}
+
+	private void sendDepositInventory() {
+		this.statusError = null;
+		ClientPlayNetworking.send(new DepositInventoryPayload(
+			this.menu.networkId(),
+			IpnLockedSlots.skippedMainInventoryMask()
+		));
 	}
 
 	protected void requestDiskPage(int diskPage) {
@@ -1075,11 +1191,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	}
 
 	private Component sortLabel() {
-		return Component.translatable(
-			this.currentSort == StorageSort.COUNT_DESC
-				? "gui.dekubs_storage.sort.count"
-				: "gui.dekubs_storage.sort.name"
-		);
+		return Component.translatable(this.currentSort.translationKey());
 	}
 
 	private boolean isInsideGrid(double localX, double localY) {

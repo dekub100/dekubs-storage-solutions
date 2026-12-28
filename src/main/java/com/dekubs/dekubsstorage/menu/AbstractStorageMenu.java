@@ -1,8 +1,12 @@
 package com.dekubs.dekubsstorage.menu;
 
+import com.dekubs.dekubsstorage.config.ModConfig;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
+import com.dekubs.dekubsstorage.network.DepositInventoryPayload;
 import com.dekubs.dekubsstorage.network.FillRecipePayload;
+import com.dekubs.dekubsstorage.network.NetworkNameSync;
+import com.dekubs.dekubsstorage.network.RenameNetworkPayload;
 import com.dekubs.dekubsstorage.network.ShareAddPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.ShareRemovePayload;
@@ -399,9 +403,29 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		}
 		NetworkRecord network = DiskStore.get(level).getNetwork(this.networkId);
 		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
+			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
 			return;
 		}
+		this.sendShareList(player, level, network, StorageError.NONE);
+	}
+
+	public void handleRenameNetwork(ServerPlayer player, RenameNetworkPayload payload) {
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		DiskStore store = DiskStore.get(level);
+		NetworkRecord network = store.getNetwork(this.networkId);
+		if (network == null || !network.isOwnedBy(player.getUUID())) {
+			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
+			return;
+		}
+		String rawName = payload.name() == null ? "" : payload.name().trim();
+		if (rawName.length() > NetworkRecord.MAX_NAME_LENGTH) {
+			this.sendShareList(player, level, network, StorageError.INVALID_NAME);
+			return;
+		}
+		store.renameNetwork(this.networkId, rawName);
+		NetworkNameSync.broadcast(level.getServer());
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
 
@@ -412,7 +436,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		DiskStore store = DiskStore.get(level);
 		NetworkRecord network = store.getNetwork(this.networkId);
 		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
+			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
 			return;
 		}
 		String playerName = payload.playerName() == null ? "" : payload.playerName().trim();
@@ -420,7 +444,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendShareList(player, level, network, StorageError.SHARE_PLAYER_NOT_FOUND);
 			return;
 		}
-		if (network.access().size() >= StorageHubLimits.MAX_SHARE_ENTRIES) {
+		if (network.access().size() >= ModConfig.get().maxSharedPlayers()) {
 			this.sendShareList(player, level, network, StorageError.SHARE_LIMIT_REACHED);
 			return;
 		}
@@ -452,7 +476,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		DiskStore store = DiskStore.get(level);
 		NetworkRecord network = store.getNetwork(this.networkId);
 		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
+			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
 			return;
 		}
 		UUID playerId = payload.playerId();
@@ -467,8 +491,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
 
-	private void sendShareError(ServerPlayer player, StorageError error) {
-		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, List.of(), error));
+	private void sendShareError(ServerPlayer player, @Nullable NetworkRecord network, StorageError error) {
+		String customName = network == null || network.name() == null ? "" : network.name();
+		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, customName, List.of(), error));
 	}
 
 	private void sendShareList(ServerPlayer player, ServerLevel level, NetworkRecord network, StorageError error) {
@@ -478,9 +503,10 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			.sorted(Comparator
 				.comparing(ShareListPayload.ShareEntry::name, String.CASE_INSENSITIVE_ORDER)
 				.thenComparing(entry -> entry.playerId().toString()))
-			.limit(StorageHubLimits.MAX_SHARE_ENTRIES)
+			.limit(StorageHubLimits.HARD_MAX_SHARE_ENTRIES)
 			.toList();
-		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, entries, error));
+		String customName = network.name() == null ? "" : network.name();
+		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, customName, entries, error));
 	}
 
 	private static @Nullable NameAndId resolveShareTarget(MinecraftServer server, String name) {
@@ -623,6 +649,60 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		player.getInventory().placeItemBackInInventory(serverKey.copyWithCount(taken), true, Prediction.SERVER_ONLY);
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
+	}
+
+	public void handleDepositInventory(ServerPlayer player, DepositInventoryPayload payload) {
+		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+			return;
+		}
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		DiskStore store = DiskStore.get(level);
+		if (store.installedDisks(this.networkId).isEmpty()) {
+			this.sendActionResult(player, false, StorageError.NO_DISKS);
+			return;
+		}
+		int skippedMask = DepositInventoryPayload.normalizeSkippedMask(payload.skippedMainMask());
+		boolean movedAny = false;
+		boolean hadEligibleStack = false;
+		for (int relative = 0; relative < StorageHubLimits.MAIN_INVENTORY_SIZE; relative++) {
+			if (DepositInventoryPayload.isSkipped(skippedMask, relative)) {
+				continue;
+			}
+			int slotIndex = PLAYER_SLOT_START + relative;
+			if (slotIndex < 0 || slotIndex >= this.slots.size()) {
+				continue;
+			}
+			Slot slot = this.slots.get(slotIndex);
+			if (!slot.hasItem()) {
+				continue;
+			}
+			ItemStack stack = slot.getItem();
+			if (this.validateDeposit(player, stack) != StorageError.NONE) {
+				continue;
+			}
+			hadEligibleStack = true;
+			int accepted = store.deposit(this.networkId, stack, stack.getCount());
+			if (accepted <= 0) {
+				continue;
+			}
+			slot.remove(accepted);
+			if (slot.getItem().isEmpty()) {
+				slot.set(ItemStack.EMPTY);
+			} else {
+				slot.setChanged();
+			}
+			movedAny = true;
+		}
+		if (movedAny) {
+			this.sendActionResult(player, true, StorageError.NONE);
+			this.pushState(player);
+		} else if (hadEligibleStack) {
+			this.sendActionResult(player, false, StorageError.NO_SPACE);
+		} else {
+			this.sendActionResult(player, true, StorageError.NONE);
+		}
 	}
 
 	public void handleDepositCarried(ServerPlayer player, DepositCarriedPayload payload) {
@@ -852,6 +932,16 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		ServerPlayNetworking.send(player, this.buildState(DiskStore.get(level), player.getUUID()));
 	}
 
+	public void pushLiveRefresh(ServerPlayer player) {
+		if (!this.stillValid(player)) {
+			return;
+		}
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		ServerPlayNetworking.send(player, this.buildState(DiskStore.get(level), player.getUUID()));
+	}
+
 	private StorageHubStatePayload buildState(DiskStore store, UUID viewerId) {
 		List<AggregatedEntry> filtered = filterAndSort(
 			store.aggregate(this.networkId),
@@ -1019,6 +1109,23 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return Comparator
 				.comparingLong(AggregatedEntry::count)
 				.reversed()
+				.thenComparing(entry -> entry.key().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(entry -> itemId(entry.key()))
+				.thenComparing(entry -> componentTieBreaker(entry.key()));
+		}
+		if (sort == StorageSort.NAME_DESC) {
+			return Comparator
+				.comparing(
+					(AggregatedEntry entry) -> entry.key().getHoverName().getString(),
+					String.CASE_INSENSITIVE_ORDER.reversed()
+				)
+				.thenComparing(entry -> itemId(entry.key()))
+				.thenComparing(entry -> componentTieBreaker(entry.key()))
+				.thenComparing(entry -> entry.count(), Comparator.reverseOrder());
+		}
+		if (sort == StorageSort.COUNT_ASC) {
+			return Comparator
+				.comparingLong(AggregatedEntry::count)
 				.thenComparing(entry -> entry.key().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
 				.thenComparing(entry -> itemId(entry.key()))
 				.thenComparing(entry -> componentTieBreaker(entry.key()));

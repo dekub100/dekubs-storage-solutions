@@ -1,7 +1,9 @@
 package com.dekubs.dekubsstorage;
 
 import com.dekubs.dekubsstorage.command.OrphanCommand;
+import com.dekubs.dekubsstorage.network.LiveRefresh;
 import com.dekubs.dekubsstorage.network.ModPayloads;
+import com.dekubs.dekubsstorage.network.NetworkNameSync;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
@@ -10,7 +12,9 @@ import com.dekubs.dekubsstorage.registry.ModItems;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.registry.ModRecipes;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -26,6 +30,10 @@ public class DekubsStorage implements ModInitializer {
 	public void onInitialize() {
 		initializeContent();
 		OrphanCommand.register();
+		ServerTickEvents.END_SERVER_TICK.register(LiveRefresh::onServerTick);
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+			sender.sendPacket(NetworkNameSync.build(server))
+		);
 		LOGGER.info("dekub's storage solutions loaded");
 	}
 

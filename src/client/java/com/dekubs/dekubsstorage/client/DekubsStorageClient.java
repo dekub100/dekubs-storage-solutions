@@ -8,12 +8,12 @@ import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.item.WirelessAccessPointItem;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.NetworkNamesPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModMenus;
-import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -49,6 +49,9 @@ public class DekubsStorageClient implements ClientModInitializer {
 				screen.acceptShareList(payload);
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(NetworkNamesPayload.TYPE, (payload, context) -> {
+			NetworkNameCache.replace(payload);
+		});
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
 			String keyPrefix;
 			if (stack.getItem() instanceof WirelessTerminalItem) {
@@ -65,9 +68,7 @@ public class DekubsStorageClient implements ClientModInitializer {
 				return;
 			}
 			String cachedName = stack.get(ModComponents.BOUND_NETWORK_NAME);
-			Component networkName = cachedName == null
-				? Component.translatable(NetworkRecord.DEFAULT_NAME_TRANSLATION_KEY)
-				: Component.literal(cachedName);
+			Component networkName = NetworkNameCache.displayName(boundNetwork, cachedName);
 			lines.add(Component.translatable(keyPrefix + ".connected", networkName).withStyle(ChatFormatting.GRAY));
 		});
 	}
