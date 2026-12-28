@@ -87,6 +87,27 @@ public final class NetworkRecord {
 		this.access.put(playerId, role);
 	}
 
+	public boolean grantAccess(@Nullable UUID playerId, @Nullable NetworkRole role) {
+		if (playerId == null || role == null || playerId.equals(this.owner)) {
+			return false;
+		}
+		return this.access.put(playerId, role) != role;
+	}
+
+	public boolean revokeAccess(@Nullable UUID playerId) {
+		return playerId != null && this.access.remove(playerId) != null;
+	}
+
+	public boolean hasFullAccess(@Nullable UUID playerId) {
+		if (playerId == null) {
+			return false;
+		}
+		if (this.isOwnedBy(playerId)) {
+			return true;
+		}
+		return this.access.get(playerId) == NetworkRole.FULL;
+	}
+
 	public UUID id() {
 		return this.id;
 	}

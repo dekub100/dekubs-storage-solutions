@@ -3,35 +3,62 @@ package com.dekubs.dekubsstorage.block;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModComponents;
+import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.mojang.serialization.Codec;
 import java.util.UUID;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.Container;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class WirelessAccessPointBlockEntity extends BlockEntity implements Container, MenuProvider {
+public class WirelessAccessPointBlockEntity extends BlockEntity implements MenuProvider {
 	public static final int INSERT_SLOT = 0;
 	private static final int CONTAINER_SIZE = 1;
 
 	private @Nullable UUID boundNetwork;
 	private @Nullable String boundNetworkName;
-	private ItemStack insertStack = ItemStack.EMPTY;
+	private final SimpleContainer insertSlot = new SimpleContainer(CONTAINER_SIZE) {
+		@Override
+		public void setChanged() {
+			WirelessAccessPointBlockEntity.this.setChanged();
+		}
+	};
+	private final WirelessAccessPointItemStorage itemStorage = new WirelessAccessPointItemStorage(
+		this::resolveStore,
+		this::getBoundNetwork
+	);
 
 	public WirelessAccessPointBlockEntity(BlockPos worldPosition, BlockState blockState) {
 		super(ModBlockEntities.WIRELESS_ACCESS_POINT, worldPosition, blockState);
+	}
+
+	private @Nullable DiskStore resolveStore() {
+		return this.level instanceof ServerLevel serverLevel ? DiskStore.get(serverLevel) : null;
+	}
+
+	public Storage<ItemVariant> getItemStorage(@Nullable Direction side) {
+		return this.itemStorage;
+	}
+
+	public SimpleContainer getInsertContainer() {
+		return this.insertSlot;
 	}
 
 	public @Nullable UUID getBoundNetwork() {
@@ -48,7 +75,8 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Conta
 		this.boundNetwork = input.read("bound_network", UUIDUtil.CODEC).orElse(null);
 		this.boundNetworkName = input.read("bound_network_name", Codec.STRING).orElse(null);
 		ItemStack loaded = input.read("insert_item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-		this.insertStack = loaded.isEmpty() ? ItemStack.EMPTY : loaded.copyWithCount(Math.min(loaded.getCount(), loaded.getMaxStackSize()));
+		ItemStack insert = loaded.isEmpty() ? ItemStack.EMPTY : loaded.copyWithCount(Math.min(loaded.getCount(), loaded.getMaxStackSize()));
+		this.insertSlot.items.set(INSERT_SLOT, insert);
 	}
 
 	@Override
@@ -56,8 +84,9 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Conta
 		super.saveAdditional(output);
 		output.storeNullable("bound_network", UUIDUtil.CODEC, this.boundNetwork);
 		output.storeNullable("bound_network_name", Codec.STRING, this.boundNetworkName);
-		if (!this.insertStack.isEmpty()) {
-			output.storeNullable("insert_item", ItemStack.OPTIONAL_CODEC, this.insertStack);
+		ItemStack insert = this.insertSlot.getItem(INSERT_SLOT);
+		if (!insert.isEmpty()) {
+			output.storeNullable("insert_item", ItemStack.OPTIONAL_CODEC, insert);
 		}
 	}
 
@@ -85,63 +114,42 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Conta
 		return new WirelessAccessPointMenu(containerId, inventory, this);
 	}
 
-	@Override
 	public int getContainerSize() {
-		return CONTAINER_SIZE;
+		return this.insertSlot.getContainerSize();
 	}
 
-	@Override
 	public boolean isEmpty() {
-		return this.insertStack.isEmpty();
+		return this.insertSlot.isEmpty();
 	}
 
-	@Override
 	public ItemStack getItem(int slot) {
-		return slot == INSERT_SLOT ? this.insertStack : ItemStack.EMPTY;
+		return this.insertSlot.getItem(slot);
 	}
 
-	@Override
 	public ItemStack removeItem(int slot, int count) {
-		if (slot != INSERT_SLOT || this.insertStack.isEmpty() || count <= 0) {
-			return ItemStack.EMPTY;
-		}
-		ItemStack removed = this.insertStack.split(count);
-		if (!removed.isEmpty()) {
-			this.setChanged();
-		}
-		return removed;
+		return this.insertSlot.removeItem(slot, count);
 	}
 
-	@Override
 	public ItemStack removeItemNoUpdate(int slot) {
-		if (slot != INSERT_SLOT) {
-			return ItemStack.EMPTY;
-		}
-		ItemStack removed = this.insertStack;
-		this.insertStack = ItemStack.EMPTY;
-		return removed;
+		return this.insertSlot.removeItemNoUpdate(slot);
 	}
 
-	@Override
 	public void setItem(int slot, ItemStack stack) {
-		if (slot != INSERT_SLOT) {
-			return;
-		}
-		this.insertStack = stack;
-		if (!stack.isEmpty()) {
-			stack.limitSize(this.getMaxStackSize(stack));
-		}
-		this.setChanged();
+		this.insertSlot.setItem(slot, stack);
 	}
 
-	@Override
-	public boolean stillValid(Player player) {
-		return Container.stillValidBlockEntity(this, player);
-	}
-
-	@Override
 	public void clearContent() {
-		this.insertStack = ItemStack.EMPTY;
-		this.setChanged();
+		this.insertSlot.clearContent();
+	}
+
+	@Override
+	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+		if (this.level instanceof ServerLevel serverLevel) {
+			ItemStack leftover = this.insertSlot.removeItemNoUpdate(INSERT_SLOT);
+			if (!leftover.isEmpty()) {
+				Block.popResource(serverLevel, pos, leftover);
+			}
+		}
+		super.preRemoveSideEffects(pos, state);
 	}
 }

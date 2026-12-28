@@ -383,6 +383,39 @@ class StorageModelTest {
 	}
 
 	@Test
+	void sharingAccessMapGrantsFullRoleAndSurvivesCodec() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID friend = UUID.randomUUID();
+		UUID other = UUID.randomUUID();
+		UUID network = newNetwork(store, owner);
+		assertFalse(store.canAccess(network, friend));
+		assertTrue(store.grantNetworkAccess(network, friend, NetworkRole.FULL));
+		assertFalse(store.grantNetworkAccess(network, friend, NetworkRole.FULL));
+		assertFalse(store.grantNetworkAccess(network, owner, NetworkRole.FULL));
+		assertTrue(store.canAccess(network, owner));
+		assertTrue(store.canAccess(network, friend));
+		assertFalse(store.canAccess(network, other));
+		assertFalse(store.canAccess(network, null));
+		assertFalse(store.canAccess(UUID.randomUUID(), friend));
+		NetworkRecord record = store.getNetwork(network);
+		assertNotNull(record);
+		assertEquals(NetworkRole.FULL, record.access().get(friend));
+
+		DiskStore decoded = DiskStore.CODEC.parse(
+			JsonOps.INSTANCE,
+			DiskStore.CODEC.encodeStart(JsonOps.INSTANCE, store).getOrThrow()
+		).getOrThrow();
+		NetworkRecord decodedRecord = decoded.getNetwork(network);
+		assertNotNull(decodedRecord);
+		assertEquals(NetworkRole.FULL, decodedRecord.access().get(friend));
+		assertTrue(decoded.canAccess(network, friend));
+		assertTrue(decoded.revokeNetworkAccess(network, friend));
+		assertFalse(decoded.canAccess(network, friend));
+		assertTrue(decoded.getNetwork(network).access().isEmpty());
+	}
+
+	@Test
 	void networkLifecycleKeepsEmptyRecordsAndDropsDisksOnRemoval() {
 		DiskStore store = new DiskStore();
 		UUID owner = UUID.randomUUID();

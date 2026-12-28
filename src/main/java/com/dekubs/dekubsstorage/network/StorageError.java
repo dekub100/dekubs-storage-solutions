@@ -20,7 +20,12 @@ public enum StorageError {
 	MISSING_INGREDIENTS,
 	NOT_BOUND,
 	DISCONNECTED,
-	TERMINAL_IN_USE;
+	TERMINAL_IN_USE,
+	SHARE_PLAYER_NOT_FOUND,
+	SHARE_SELF,
+	SHARE_ALREADY_EXISTS,
+	SHARE_NOT_FOUND,
+	SHARE_LIMIT_REACHED;
 
 	public static final StreamCodec<ByteBuf, StorageError> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(
 		StorageError::fromId,

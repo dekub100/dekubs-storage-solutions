@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
+import com.dekubs.dekubsstorage.item.NetworkBinding;
 import com.dekubs.dekubsstorage.network.InstallDiskPayload;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
@@ -73,7 +74,7 @@ public class StorageHubMenu extends AbstractStorageMenu {
 		if (!(player.level() instanceof ServerLevel serverLevel)) {
 			return false;
 		}
-		if (!DiskStore.get(serverLevel).isOwnedBy(this.networkId, player.getUUID())) {
+		if (NetworkBinding.validateAccess(DiskStore.get(serverLevel), this.networkId, player.getUUID()) != StorageError.NONE) {
 			return false;
 		}
 		return Container.stillValidBlockEntity(this.hub, player);

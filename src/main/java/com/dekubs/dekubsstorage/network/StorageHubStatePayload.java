@@ -21,6 +21,7 @@ public record StorageHubStatePayload(
 	int totalEntries,
 	long usedCapacity,
 	long totalCapacity,
+	boolean canManageShares,
 	List<GridEntry> entries,
 	List<DiskBayEntry> diskEntries
 ) implements CustomPacketPayload {
@@ -56,6 +57,8 @@ public record StorageHubStatePayload(
 		StorageHubStatePayload::usedCapacity,
 		ByteBufCodecs.VAR_LONG,
 		StorageHubStatePayload::totalCapacity,
+		ByteBufCodecs.BOOL,
+		StorageHubStatePayload::canManageShares,
 		GRID_ENTRIES_CODEC,
 		StorageHubStatePayload::entries,
 		DISK_ENTRIES_CODEC,

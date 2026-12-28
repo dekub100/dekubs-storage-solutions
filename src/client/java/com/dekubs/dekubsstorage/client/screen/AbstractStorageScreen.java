@@ -62,6 +62,9 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	protected static final int SORT_Y = HEADER_Y;
 	protected static final int SORT_WIDTH = 70;
 	protected static final int SORT_HEIGHT = 14;
+	protected static final int SHARE_WIDTH = 34;
+	protected static final int SHARE_HEIGHT = 14;
+	protected static final int SHARE_GAP = 4;
 
 	protected static final int GRID_X = 16;
 	protected static final int GRID_Y = 46;
@@ -104,6 +107,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	private Button gridPrevButton;
 	private Button gridNextButton;
 	private Button sortButton;
+	private Button shareButton;
+	private boolean canManageShares;
 
 	private String searchText = "";
 	private String pendingQuery = "";
@@ -160,7 +165,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			this.font,
 			this.leftPos + SEARCH_X + 4,
 			this.topPos + SEARCH_Y + 3,
-			this.imageWidth - 2 * CONTENT_MARGIN - 8,
+			this.imageWidth - 2 * CONTENT_MARGIN - 8 - SHARE_WIDTH - SHARE_GAP,
 			9,
 			Component.translatable("gui.dekubs_storage.search")
 		);
@@ -187,6 +192,15 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			this.sortLabel(),
 			button -> this.onSortToggle()
 		).bounds(this.leftPos + SORT_X, this.topPos + SORT_Y, SORT_WIDTH, SORT_HEIGHT).build());
+		this.shareButton = this.addWidget(Button.builder(
+			Component.translatable("gui.dekubs_storage.share.button"),
+			button -> this.openShareScreen()
+		).bounds(
+			this.leftPos + this.imageWidth - CONTENT_MARGIN - SHARE_WIDTH,
+			this.topPos + SEARCH_Y,
+			SHARE_WIDTH,
+			SHARE_HEIGHT
+		).build());
 		this.addWidget(new ImageButton(
 			this.leftPos + RECIPE_BOOK_BUTTON_X,
 			this.topPos + RECIPE_BOOK_BUTTON_Y,
@@ -834,6 +848,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			return;
 		}
 		this.lastAppliedRequestId = payload.requestId();
+		this.canManageShares = payload.canManageShares();
 		this.currentSort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
 		this.currentGridPage = Math.max(0, payload.gridPage());
 		this.currentDiskPage = Math.max(0, payload.diskPage());
@@ -1039,6 +1054,18 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		if (this.gridNextButton != null) {
 			this.gridNextButton.active = this.currentGridPage + 1 < gridPages;
 		}
+		if (this.shareButton != null) {
+			this.shareButton.visible = this.canManageShares;
+			this.shareButton.active = this.canManageShares;
+		}
+	}
+
+	private void openShareScreen() {
+		if (this.minecraft == null) {
+			return;
+		}
+		this.clearFocus();
+		this.minecraft.gui.setScreen(new ShareManagementScreen(this, this.menu.networkId()));
 	}
 
 	private void updateSortButton() {

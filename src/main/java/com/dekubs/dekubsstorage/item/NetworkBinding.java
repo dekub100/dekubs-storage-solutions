@@ -45,7 +45,7 @@ public final class NetworkBinding {
 		if (network == null) {
 			return StorageError.DISCONNECTED;
 		}
-		if (!network.isOwnedBy(playerId)) {
+		if (!network.hasFullAccess(playerId)) {
 			return StorageError.NOT_OWNER;
 		}
 		return StorageError.NONE;

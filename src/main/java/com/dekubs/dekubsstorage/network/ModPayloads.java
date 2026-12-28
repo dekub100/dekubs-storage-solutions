@@ -26,11 +26,15 @@ public final class ModPayloads {
 		serverbound.register(RemoveDiskPayload.TYPE, RemoveDiskPayload.STREAM_CODEC);
 		serverbound.register(FillRecipePayload.TYPE, FillRecipePayload.STREAM_CODEC);
 		serverbound.register(StorageViewerRequestPayload.TYPE, StorageViewerRequestPayload.STREAM_CODEC);
+		serverbound.register(ShareListRequestPayload.TYPE, ShareListRequestPayload.STREAM_CODEC);
+		serverbound.register(ShareAddPayload.TYPE, ShareAddPayload.STREAM_CODEC);
+		serverbound.register(ShareRemovePayload.TYPE, ShareRemovePayload.STREAM_CODEC);
 
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> clientbound = PayloadTypeRegistry.clientboundPlay();
 		clientbound.register(StorageHubStatePayload.TYPE, StorageHubStatePayload.STREAM_CODEC);
 		clientbound.register(ActionResultPayload.TYPE, ActionResultPayload.STREAM_CODEC);
 		clientbound.register(StorageViewerPagePayload.TYPE, StorageViewerPagePayload.STREAM_CODEC);
+		clientbound.register(ShareListPayload.TYPE, ShareListPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -101,6 +105,36 @@ public final class ModPayloads {
 				return;
 			}
 			menu.handleViewerRequest(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(ShareListRequestPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleShareListRequest(player);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(ShareAddPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleShareAdd(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(ShareRemovePayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
+				|| payload.networkId() == null
+				|| !menu.networkId().equals(payload.networkId())
+				|| !menu.stillValid(player)) {
+				return;
+			}
+			menu.handleShareRemove(player, payload);
 		});
 	}
 }

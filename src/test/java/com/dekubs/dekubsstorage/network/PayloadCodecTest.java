@@ -99,6 +99,20 @@ class PayloadCodecTest {
 		StorageViewerRequestPayload viewerRequest = new StorageViewerRequestPayload(network, 9, 3);
 		assertEquals(viewerRequest, TestBuffers.roundTrip(StorageViewerRequestPayload.STREAM_CODEC, viewerRequest));
 
+		ShareListRequestPayload shareListRequest = new ShareListRequestPayload(network);
+		assertEquals(shareListRequest, TestBuffers.roundTrip(ShareListRequestPayload.STREAM_CODEC, shareListRequest));
+		ShareAddPayload shareAdd = new ShareAddPayload(network, "FriendOne");
+		assertEquals(shareAdd, TestBuffers.roundTrip(ShareAddPayload.STREAM_CODEC, shareAdd));
+		UUID sharedPlayer = UUID.randomUUID();
+		ShareRemovePayload shareRemove = new ShareRemovePayload(network, sharedPlayer);
+		assertEquals(shareRemove, TestBuffers.roundTrip(ShareRemovePayload.STREAM_CODEC, shareRemove));
+		ShareListPayload shareList = new ShareListPayload(
+			network,
+			List.of(new ShareListPayload.ShareEntry(sharedPlayer, "FriendOne")),
+			StorageError.NONE
+		);
+		assertEquals(shareList, TestBuffers.roundTrip(ShareListPayload.STREAM_CODEC, shareList));
+
 		StorageViewerPagePayload viewerPage = new StorageViewerPagePayload(
 			network,
 			9,
@@ -140,6 +154,7 @@ class PayloadCodecTest {
 			46,
 			1_234L,
 			25_000L,
+			true,
 			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L)),
 			List.of(new StorageHubStatePayload.DiskBayEntry(19, diskId, diskStack(), 321, 5_000))
 		);
@@ -154,6 +169,7 @@ class PayloadCodecTest {
 		assertEquals(46, decoded.totalEntries());
 		assertEquals(1_234L, decoded.usedCapacity());
 		assertEquals(25_000L, decoded.totalCapacity());
+		assertTrue(decoded.canManageShares());
 		assertEquals(1, decoded.entries().size());
 		assertEquals(1_234L, decoded.entries().get(0).count());
 		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decoded.entries().get(0).key()));
@@ -213,7 +229,7 @@ class PayloadCodecTest {
 			entries.add(new StorageHubStatePayload.GridEntry(new ItemStack(Items.STONE), 1L));
 		}
 		StorageHubStatePayload tooManyGrid = new StorageHubStatePayload(
-			network, 1, "", StorageSort.NAME_ASC, 0, 0, 1, 46, 0L, 0L, entries, List.of()
+			network, 1, "", StorageSort.NAME_ASC, 0, 0, 1, 46, 0L, 0L, false, entries, List.of()
 		);
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageHubStatePayload.STREAM_CODEC, tooManyGrid));
 	}
@@ -232,6 +248,7 @@ class PayloadCodecTest {
 			buffer.writeVarInt(0);
 			buffer.writeVarLong(0L);
 			buffer.writeVarLong(0L);
+			buffer.writeBoolean(false);
 			buffer.writeVarInt(entryCount);
 			buffer.writeVarInt(diskCount);
 			byte[] bytes = new byte[raw.readableBytes()];

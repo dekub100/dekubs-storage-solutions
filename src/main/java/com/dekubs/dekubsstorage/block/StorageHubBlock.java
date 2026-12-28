@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.block;
 
+import com.dekubs.dekubsstorage.item.NetworkBinding;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -78,8 +79,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 		}
 		DiskStore store = DiskStore.get(serverLevel);
 		UUID networkId = ensureNetwork(store, hub);
-		if (!store.isOwnedBy(networkId, player.getUUID())) {
-			return deny(player, StorageError.NOT_OWNER);
+		StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
+		if (access != StorageError.NONE) {
+			return deny(player, access);
 		}
 		ItemStack disk = itemStack.copyWithCount(1);
 		int targetSlot = store.firstFreeSlot(networkId);
@@ -108,8 +110,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 			}
 			DiskStore store = DiskStore.get(serverLevel);
 			UUID networkId = ensureNetwork(store, hub);
-			if (!store.isOwnedBy(networkId, player.getUUID())) {
-				return deny(player, StorageError.NOT_OWNER);
+			StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
+			if (access != StorageError.NONE) {
+				return deny(player, access);
 			}
 			if (player.getInventory().getFreeSlot() == -1) {
 				return deny(player, StorageError.INVENTORY_FULL);
@@ -136,8 +139,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 		}
 		DiskStore store = DiskStore.get(serverLevel);
 		UUID networkId = ensureNetwork(store, hub);
-		if (!store.isOwnedBy(networkId, player.getUUID())) {
-			return deny(player, StorageError.NOT_OWNER);
+		StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
+		if (access != StorageError.NONE) {
+			return deny(player, access);
 		}
 		player.openMenu(hub);
 		return InteractionResult.SUCCESS;

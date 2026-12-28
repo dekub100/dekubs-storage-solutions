@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.menu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -18,6 +19,7 @@ import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.AggregatedEntry;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.NetworkRole;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -106,9 +108,11 @@ class WirelessAccessPointTest {
 	void blockEntityCopiesBindingFromItemAndCollectsItForDrops() {
 		UUID networkId = UUID.randomUUID();
 		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
+		assertFalse(accessPoint instanceof net.minecraft.world.Container);
 		assertNull(accessPoint.getBoundNetwork());
 		assertNull(accessPoint.getBoundNetworkName());
 		assertEquals(1, accessPoint.getContainerSize());
+		assertEquals(1, accessPoint.getInsertContainer().getContainerSize());
 		assertTrue(accessPoint.isEmpty());
 
 		accessPoint.applyComponentsFromItemStack(boundAccessPoint(networkId, "Base Ops"));
@@ -230,7 +234,7 @@ class WirelessAccessPointTest {
 
 		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
 		WirelessAccessPointMenu serverMenu = new WirelessAccessPointMenu(0, inventory, accessPoint);
-		assertSame(accessPoint, serverMenu.getSlot(0).container);
+		assertSame(accessPoint.getInsertContainer(), serverMenu.getSlot(0).container);
 		assertEquals(1, accessPoint.getContainerSize());
 	}
 
@@ -249,6 +253,13 @@ class WirelessAccessPointTest {
 		assertEquals(StorageError.NONE, NetworkBinding.validateAccess(store, owned, owner));
 		assertEquals(StorageError.NOT_OWNER, NetworkBinding.validateAccess(store, owned, other));
 		assertEquals(StorageError.NOT_OWNER, NetworkBinding.validateAccess(store, owned, null));
+		assertTrue(store.grantNetworkAccess(owned, other, NetworkRole.FULL));
+		assertTrue(store.canAccess(owned, other));
+		assertEquals(StorageError.NONE, NetworkBinding.validateAccess(store, owned, other));
+		assertFalse(store.grantNetworkAccess(owned, owner, NetworkRole.FULL));
+		assertTrue(store.revokeNetworkAccess(owned, other));
+		assertEquals(StorageError.NOT_OWNER, NetworkBinding.validateAccess(store, owned, other));
+		assertFalse(store.revokeNetworkAccess(owned, other));
 		store.removeNetwork(owned);
 		assertEquals(StorageError.DISCONNECTED, NetworkBinding.validateAccess(store, owned, owner));
 	}

@@ -173,6 +173,29 @@ public final class DiskStore extends SavedData {
 		return network != null && network.isOwnedBy(playerId);
 	}
 
+	public boolean canAccess(UUID networkId, @Nullable UUID playerId) {
+		NetworkRecord network = this.getNetwork(networkId);
+		return network != null && network.hasFullAccess(playerId);
+	}
+
+	public boolean grantNetworkAccess(UUID networkId, UUID playerId, NetworkRole role) {
+		NetworkRecord network = this.getNetwork(networkId);
+		if (network == null || !network.grantAccess(playerId, role)) {
+			return false;
+		}
+		this.setDirty();
+		return true;
+	}
+
+	public boolean revokeNetworkAccess(UUID networkId, UUID playerId) {
+		NetworkRecord network = this.getNetwork(networkId);
+		if (network == null || !network.revokeAccess(playerId)) {
+			return false;
+		}
+		this.setDirty();
+		return true;
+	}
+
 	public List<ItemStack> installedDisks(UUID networkId) {
 		NetworkRecord network = this.getNetwork(networkId);
 		return network == null ? List.of() : network.installedDisks();

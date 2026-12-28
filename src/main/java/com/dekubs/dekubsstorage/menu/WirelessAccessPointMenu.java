@@ -40,7 +40,7 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 	}
 
 	public WirelessAccessPointMenu(int containerId, Inventory inventory, WirelessAccessPointBlockEntity accessPoint) {
-		this(containerId, inventory, accessPoint, accessPoint);
+		this(containerId, inventory, accessPoint.getInsertContainer(), accessPoint);
 	}
 
 	private WirelessAccessPointMenu(

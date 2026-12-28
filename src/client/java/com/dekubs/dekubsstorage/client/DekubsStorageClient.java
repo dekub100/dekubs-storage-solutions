@@ -1,12 +1,14 @@
 package com.dekubs.dekubsstorage.client;
 
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
+import com.dekubs.dekubsstorage.client.screen.ShareManagementScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.item.WirelessAccessPointItem;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
 import com.dekubs.dekubsstorage.registry.ModComponents;
@@ -40,6 +42,11 @@ public class DekubsStorageClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(StorageViewerPagePayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptViewerPage(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ShareListPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof ShareManagementScreen screen) {
+				screen.acceptShareList(payload);
 			}
 		});
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {

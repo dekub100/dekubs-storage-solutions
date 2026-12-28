@@ -47,6 +47,7 @@ class PayloadSizeTest {
 			1_000,
 			99_999L,
 			1_000_000L,
+			false,
 			entries,
 			disks
 		);
