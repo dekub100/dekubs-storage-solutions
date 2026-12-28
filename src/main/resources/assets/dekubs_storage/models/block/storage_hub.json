@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "dekubs_storage:block/storage_hub"
+    "particle": "dekubs_storage:block/storage_hub_side",
+    "down": "dekubs_storage:block/storage_hub_side",
+    "up": "dekubs_storage:block/storage_hub_side",
+    "north": "dekubs_storage:block/storage_hub_front",
+    "east": "dekubs_storage:block/storage_hub_side",
+    "south": "dekubs_storage:block/storage_hub_side",
+    "west": "dekubs_storage:block/storage_hub_side"
   }
 }
