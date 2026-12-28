@@ -21,7 +21,7 @@ This is a plan for the mod, not a release schedule. V1 focuses on simple, reliab
 
 ### Crafting grid and recipe viewer support
 
-The Storage Hub screen includes a manual 3x3 crafting grid and result slot. Ingredients are pulled from network storage first, then from the player inventory, and crafting leftovers return to the network. The recipe book uses the same server fill path.
+The Storage Hub screen and the wireless terminal screen include a manual 3x3 crafting grid and result slot. Ingredients are pulled from network storage first, then from the player inventory, and crafting leftovers return to the network. The recipe book uses the same server fill path.
 
 Recipe viewers can fill the grid from a recipe with their "+" transfer button, including ingredients that exist only in network storage. Network items are synced to the client in bounded pages for previews. Supported viewers:
 
@@ -39,7 +39,7 @@ The long-term network direction is inspired by Flux Networks: a network is a per
 
 ### Wireless terminal
 
-An item that binds to a Hub you own and opens the same storage grid from anywhere. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded.
+An item that binds to a Hub you own by shift-right-clicking it and opens a separate storage-only terminal screen from anywhere in any dimension. Normal right-click on a hub still opens the hub screen. The terminal has the storage grid, search, sorting, paging, capacity readout, player inventory and the same crafting grid with recipe book and optional recipe viewer transfer, but no disk bay or disk actions. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded. An unconnected terminal's tooltip notes how to connect, and an unbound terminal or a deleted network refuses to open and reports the problem.
 
 ### Wireless access point
 

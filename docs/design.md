@@ -33,6 +33,7 @@ DiskStore       one SavedData entry with disk records keyed by disk UUID and net
                 keyed by network UUID, plus a derived reverse disk-to-network lookup
 HubBlockEntity  networkId: UUID only
 DiskSummary     derived component(capacity, stored) for tooltips
+Terminal item   bound_network: optional UUID component, cached network name for tooltip (Stage 6)
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
 Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
 ```
@@ -90,6 +91,8 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
 - The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes. Plain queries match item display name or item ID; a query starting with `@` matches the item namespace, so `@dekubs` finds items from `dekubs_storage`.
 - Grid pages use 9 columns by 8 rows, 72 entries. Disk bay pages use 2 columns by 9 rows, a compact 18-slot vertical bay beside the grid, with one trailing empty page available for placement. Page sizes are constants. The screen uses a 248 x 348 logical area and texture canvas: full-width search bar at the top, a header row with the sort button, the storage grid pager and the `Disks` label, the storage grid and disk bay side by side, the capacity readout right-aligned under the storage grid, the 3x3 crafting grid with arrow and result slot below that, the recipe book button beside the crafting area, the player inventory under the grid on the left and a status line at the bottom. There is no title or inventory label. Grid paging uses `<` and `>` buttons flanking a `Page x/y` plate in the header; disk paging uses `<` and `>` buttons with a `Page x/y` plate below the bay. Empty disk bay cells show only the slot background and hover highlight, with no "No disks" message. Grid counts are drawn smaller so they fit inside a cell; empty-state and page labels sit on a small dark plate with white text. If the current GUI viewport is smaller than the logical screen (for example GUI scale 4 on a 1080p display), our screen content is scaled down proportionally and centered so it stays on screen, with mouse input converted into logical coordinates. The scaling is applied only to this mod's own rendering passes, not to the whole container render pipeline, so optional overlays such as EMI that hook container rendering still draw at normal screen coordinates. Slot frames are 18 x 18 with a 16 x 16 interior so item icons and blocks stay inside their cells.
 
+The wireless terminal uses a separate screen with no disk bay. It keeps the same storage grid, search, sorting, paging, capacity readout, player inventory, 3x3 crafting grid, recipe book and viewer support inside a narrower logical texture. Disk bay controls and actions are only present on the hub screen. Both screens share the storage and crafting menu and screen logic through common base classes, and both use the same fit-to-viewport scaling and physical-coordinate overlay rules.
+
 ## Networking and server authority
 
 All custom messages are Fabric custom payloads registered in the common initializer, with client handlers in the client initializer.
@@ -104,15 +107,17 @@ Client to server requests include:
 - Fill recipe requests with network ID, recipe identifier and a max-craft flag. The server validates the menu and recipe, plans ingredient pulls from network storage first and player inventory second, and fills the grid atomically or returns a missing-ingredient error.
 - Viewer item page requests with network ID, request ID and page number. The server returns bounded pages of all unfiltered aggregated items so viewers and the recipe book can preview recipes using network contents.
 
+Shared storage and crafting requests serve both the hub and terminal menus. Disk bay requests are accepted only from the hub menu.
+
 Server to client messages include:
 
-- Bounded state snapshots with request ID echo, query, sort, accepted pages, disk bay page count, grid entries, disk bay entries with slot positions, total entries, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18.
+- Bounded state snapshots with request ID echo, query, sort, accepted pages, disk bay page count, grid entries, disk bay entries with slot positions, total entries, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18. Terminal menus send an empty disk bay list.
 - Bounded viewer item pages with request ID echo, page numbers, total pages, totals and at most 72 grid entries.
 - Action results with success flag and error code.
 
 Server checks for every request:
 
-- The player still has the hub menu open, or later holds a valid wireless terminal for the requested network.
+- The player still has a hub or terminal storage menu open for the requested network. Terminal menus also require the player to still carry a terminal bound to that network.
 - The player is the owner, or has a role on the access map once sharing exists.
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
@@ -123,7 +128,7 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ## Ownership and sharing
 
-- V1 networks are owner-only. Other players opening a hub or right-clicking one with a disk see a short denial message and no storage data. Sneak-right-click removal and direct disk installation use the same owner check.
+- V1 networks are owner-only. Other players opening a hub, right-clicking one with a disk, or using a bound wireless terminal see a short denial message and no storage data. Sneak-right-click removal and direct disk installation use the same owner check.
 - Hubs placed by commands such as `/setblock` without an owner stay inert. Placing a hub with the block item is the supported way to create an owned hub.
 - Installing a disk that is already installed in any hub is refused with a message. Creative-mode copies of a disk share its UUID and record; isolating copies is not planned for V1.
 - Deposits on a hub with no installed disks report "No storage disks installed". A full network reports "Not enough free storage space". Quick-move actions refuse with an inventory-full message instead of dropping overflow.
@@ -134,13 +139,13 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ### Crafting grid and recipe viewers
 
-- The hub screen has a 3x3 grid of real crafting slots and a result slot below the storage grid. The menu extends `AbstractCraftingMenu` with slot order result 0, crafting grid 1 to 9 and player inventory 10 to 45. The panel layout is 248 x 348 with the crafting area below the storage grid and the player inventory in the lower left under the grid.
-- Serving a recipe fill means: validate the open menu, validate the recipe ID, plan ingredient pulls from network storage first and from the player inventory second, clear the previous grid safely, then place the planned items. Normal fill places one item per recipe slot; max fill (recipe book shift-click, EMI shift-click, JEI max transfer, REI stacked crafting) repeats the one-craft plan up to 64 times or each ingredient's stack limit while grid stacks can merge. Missing ingredients are rejected before any grid or storage mutation. After a craft result is taken, the grid is consumed and leftovers return to network storage first, then player inventory, then drop.
+- The hub screen and the wireless terminal screen each have a 3x3 grid of real crafting slots and a result slot below the storage grid. Their shared menu base extends `AbstractCraftingMenu` with slot order result 0, crafting grid 1 to 9 and player inventory 10 to 45. The hub panel layout is 248 x 348 with the crafting area below the storage grid and the player inventory in the lower left under the grid; the terminal screen keeps the same rows inside a narrower panel without the disk bay.
+- Serving a recipe fill means: validate the open storage menu and network access, validate the recipe ID, plan ingredient pulls from network storage first and from the player inventory second, clear the previous grid safely, then place the planned items. Normal fill places one item per recipe slot; max fill (recipe book shift-click, EMI shift-click, JEI max transfer, REI stacked crafting) repeats the one-craft plan up to 64 times or each ingredient's stack limit while grid stacks can merge. Missing ingredients are rejected before any grid or storage mutation. After a craft result is taken, the grid is consumed and leftovers return to network storage first, then player inventory, then drop.
 - Recipe viewers send the recipe ID to the server rather than sending item lists. The server uses its authoritative storage state. The client synced a bounded, paged copy of all aggregated network items for previews, refreshed on screen open and after storage changes.
-- The menu implements the recipe book placement hooks (`handlePlacement`, `fillCraftSlotsStackedContents`, `getRecipeBookType`) and uses the same server fill path. The screen shows the vanilla recipe book as a physical-coordinate overlay with ghost recipe items aligned to the scaled crafting slots.
+- Both storage menus implement the recipe book placement hooks (`handlePlacement`, `fillCraftSlotsStackedContents`, `getRecipeBookType`) and use the same server fill path. Both screens show the vanilla recipe book as a physical-coordinate overlay with ghost recipe items aligned to the scaled crafting slots.
 - EMI uses the PF-EMI community port on 26.3, which keeps mod ID `emi`, the `emi` plugin entrypoint and `dev.emi.emi.api` classes. Its built-in `StandardRecipeHandler` only sees real menu slots, so the mod provides a custom `EmiRecipeHandler` that builds its inventory from network contents plus the player inventory and sends the server fill request on craft.
 - JEI and REI use their own client transfer handlers, with network-aware preview showing missing ingredients and a server fill request on transfer.
-- Viewer plugins register the hub as a crafting station or catalyst and mark the crafting area as a recipe area. EMI also registers a screen bounds provider, exclusion area and stack provider; JEI registers a clickable recipe area and extra GUI area; REI registers a focused stack provider, dynamic click area and exclusion zones.
+- Viewer plugins register the hub and the wireless terminal as crafting stations or catalysts and mark the crafting area as a recipe area on both screens. EMI also registers screen bounds providers, exclusion areas and stack providers; JEI registers clickable recipe areas and extra GUI areas; REI registers focused stack providers, dynamic click areas and exclusion zones.
 - EMI (PF-EMI), JEI and REI are compile-only dependencies (`clientCompileOnly`, not bundled). They are isolated by viewer, never required at runtime, and not listed as hard dependencies in `fabric.mod.json`.
 
 ### Network records
@@ -159,7 +164,11 @@ The long-term network direction is inspired by Flux Networks: a network is a per
 
 ### Wireless terminal
 
-An item that stores a bound network UUID and owner UUID as data components. Using it on a hub you own binds it. Using the bound terminal opens the same menu backed by the network UUID in saved data instead of a block position, so it works while the hub's chunk is unloaded. Access requires owner or share-list permission. Default range is unlimited within the same dimension.
+An item that stores a bound network UUID as a `dekubs_storage:bound_network` data component plus a cached network display name for its tooltip. Owner and access stay on the network record, not on the item. Shift-right-clicking the terminal on a Storage Hub you own binds it, overwriting any previous binding; normal right-clicking on a hub still opens the hub screen, even while holding a terminal. Using a bound terminal opens a separate storage-only screen backed by that network UUID in saved data instead of a block position, so it works anywhere, in any dimension and while the hub's chunk is unloaded.
+
+An unconnected terminal's tooltip shows that it is not connected and hints to shift-right-click a Storage Hub to connect. A connected terminal's tooltip shows the cached network name, which is a snapshot from bind time and can become stale after a rename until rebound.
+
+The terminal screen is not the hub screen. It has the storage grid, search, sorting, paging, capacity readout, player inventory and the same 3x3 crafting grid with recipe book and recipe viewer transfer, but no disk bay, disk paging, disk tooltips or disk actions. Disks are ordinary storable items to the terminal, so shift-clicking a disk deposits it into storage instead of installing it. The hub and terminal share storage and crafting logic through common menu and screen base classes and reuse the existing storage and crafting payloads; disk bay payloads remain hub-only. An unbound terminal, a missing network record and a non-owner are refused with overlay messages. Server menu validity also requires the player to still carry a terminal bound to that network, so dropping the terminal or losing the network closes the screen.
 
 ### Wireless access point
 
