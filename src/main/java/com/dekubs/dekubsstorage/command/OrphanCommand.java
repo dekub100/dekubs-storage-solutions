@@ -1,8 +1,13 @@
 package com.dekubs.dekubsstorage.command;
 
+import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskRecord;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.InstalledDisk;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.mojang.brigadier.Command;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.UUID;
@@ -32,6 +37,8 @@ public final class OrphanCommand {
 					.then(Commands.literal("delete")
 						.then(Commands.argument("uuid", UuidArgument.uuid())
 							.executes(context -> deleteOrphan(context.getSource(), UuidArgument.getUuid(context, "uuid"))))))
+				.then(Commands.literal("networks")
+					.then(Commands.literal("list").executes(context -> listNetworks(context.getSource()))))
 		));
 	}
 
@@ -69,6 +76,41 @@ public final class OrphanCommand {
 			true
 		);
 		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int listNetworks(CommandSourceStack source) {
+		DiskStore store = DiskStore.get(source.getServer());
+		SortedMap<UUID, NetworkRecord> networks = store.getNetworks();
+		if (networks.isEmpty()) {
+			source.sendSuccess(() -> Component.translatable("commands.dekubs_storage.networks.empty"), false);
+			return Command.SINGLE_SUCCESS;
+		}
+		for (Map.Entry<UUID, NetworkRecord> entry : networks.entrySet()) {
+			NetworkRecord network = entry.getValue();
+			Component owner = network.owner() == null
+				? Component.translatable("commands.dekubs_storage.networks.no_owner")
+				: uuidComponent(network.owner());
+			Component line = Component.translatable(
+				"commands.dekubs_storage.networks.entry",
+				uuidComponent(entry.getKey()),
+				owner,
+				network.displayName(),
+				diskList(network)
+			);
+			source.sendSuccess(() -> line, false);
+		}
+		return networks.size();
+	}
+
+	private static Component diskList(NetworkRecord network) {
+		List<String> parts = new ArrayList<>();
+		for (InstalledDisk entry : network.diskEntries()) {
+			UUID diskId = entry.disk().get(ModComponents.DISK_ID);
+			parts.add(entry.slot() + ":" + diskId);
+		}
+		return parts.isEmpty()
+			? Component.translatable("commands.dekubs_storage.networks.no_disks")
+			: Component.literal(String.join(", ", parts));
 	}
 
 	private static Component uuidComponent(UUID diskId) {

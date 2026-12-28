@@ -16,6 +16,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
@@ -39,6 +40,32 @@ class DiskStoreCodecTest {
 	private static <T> T roundTrip(Codec<T> codec, T value) {
 		var encoded = codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow();
 		return codec.parse(NbtOps.INSTANCE, encoded).getOrThrow();
+	}
+
+	private static JsonObject diskEntry(int slot, ItemStack stack) {
+		JsonObject entry = new JsonObject();
+		entry.addProperty("slot", slot);
+		entry.add("disk", ItemStack.CODEC.encodeStart(JsonOps.INSTANCE, stack).getOrThrow());
+		return entry;
+	}
+
+	private static JsonObject findNetwork(JsonArray networks, JsonElement id) {
+		for (JsonElement element : networks) {
+			JsonObject network = element.getAsJsonObject();
+			if (id.equals(network.get("id"))) {
+				return network;
+			}
+		}
+		throw new AssertionError("Missing network " + id);
+	}
+
+	private static JsonArray getOrCreateArray(JsonObject object, String name) {
+		if (object.has(name)) {
+			return object.getAsJsonArray(name);
+		}
+		JsonArray array = new JsonArray();
+		object.add(name, array);
+		return array;
 	}
 
 	@Test
@@ -69,29 +96,108 @@ class DiskStoreCodecTest {
 	}
 
 	@Test
+	void networkRecordCodecRoundTripsOptionalFieldsAccessAndDiskSlots() {
+		UUID id = UUID.randomUUID();
+		UUID owner = UUID.randomUUID();
+		UUID friend = UUID.randomUUID();
+		ItemStack disk = disk("disk_tier_2");
+		UUID diskId = UUID.randomUUID();
+		disk.set(ModComponents.DISK_ID, diskId);
+
+		JsonObject encodedInput = new JsonObject();
+		encodedInput.add("id", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, id).getOrThrow());
+		encodedInput.add("owner", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, owner).getOrThrow());
+		encodedInput.addProperty("name", "Base Ops");
+		JsonObject access = new JsonObject();
+		access.addProperty(friend.toString(), "full");
+		access.addProperty(owner.toString(), "full");
+		encodedInput.add("access", access);
+		JsonArray disks = new JsonArray();
+		disks.add(diskEntry(3, disk));
+		encodedInput.add("disks", disks);
+
+		NetworkRecord decoded = NetworkRecord.CODEC.parse(JsonOps.INSTANCE, encodedInput).getOrThrow();
+		assertEquals(id, decoded.id());
+		assertEquals(owner, decoded.owner());
+		assertEquals("Base Ops", decoded.name());
+		assertEquals(Map.of(friend, NetworkRole.FULL), decoded.access());
+		assertTrue(decoded.isOwnedBy(owner));
+		assertFalse(decoded.isOwnedBy(friend));
+		assertEquals(List.of(3), List.copyOf(decoded.installedDiskSlots().keySet()));
+		assertEquals(diskId, decoded.installedDiskSlots().get(3).get(ModComponents.DISK_ID));
+
+		NetworkRecord nbtDecoded = roundTrip(NetworkRecord.CODEC, decoded);
+		assertEquals(decoded.id(), nbtDecoded.id());
+		assertEquals(decoded.owner(), nbtDecoded.owner());
+		assertEquals(decoded.name(), nbtDecoded.name());
+		assertEquals(decoded.access(), nbtDecoded.access());
+		assertEquals(1, nbtDecoded.diskEntries().size());
+		assertEquals(3, nbtDecoded.diskEntries().get(0).slot());
+
+		JsonObject encodedAgain = NetworkRecord.CODEC.encodeStart(JsonOps.INSTANCE, decoded).getOrThrow().getAsJsonObject();
+		assertTrue(encodedAgain.getAsJsonObject("access").has(friend.toString()));
+		assertFalse(encodedAgain.getAsJsonObject("access").has(owner.toString()));
+	}
+
+	@Test
+	void networkRecordCodecOmitsAbsentOptionalFieldsAndRejectsUnknownRoles() {
+		UUID id = UUID.randomUUID();
+		NetworkRecord minimal = new NetworkRecord(id, null);
+		JsonObject encoded = NetworkRecord.CODEC.encodeStart(JsonOps.INSTANCE, minimal).getOrThrow().getAsJsonObject();
+		assertTrue(encoded.has("id"));
+		assertFalse(encoded.has("owner"));
+		assertFalse(encoded.has("name"));
+		assertFalse(encoded.has("access"));
+		assertFalse(encoded.has("disks"));
+
+		NetworkRecord decoded = NetworkRecord.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+		assertEquals(id, decoded.id());
+		assertNull(decoded.owner());
+		assertNull(decoded.name());
+		assertTrue(decoded.access().isEmpty());
+		assertTrue(decoded.diskEntries().isEmpty());
+
+		JsonObject invalid = new JsonObject();
+		invalid.add("id", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, id).getOrThrow());
+		JsonObject access = new JsonObject();
+		access.addProperty(UUID.randomUUID().toString(), "admin");
+		invalid.add("access", access);
+		DataResult<NetworkRecord> result = NetworkRecord.CODEC.parse(JsonOps.INSTANCE, invalid);
+		assertTrue(result.error().isPresent());
+	}
+
+	@Test
 	void diskStoreCodecRoundTripKeepsNetworksAndContents() {
 		DiskStore store = new DiskStore();
 		UUID firstNetwork = UUID.randomUUID();
 		UUID secondNetwork = UUID.randomUUID();
+		UUID owner = UUID.randomUUID();
+		store.getOrCreateNetwork(firstNetwork, owner);
+		store.getOrCreateNetwork(secondNetwork, null);
 		List<ItemStack> firstDisks = List.of(disk("disk_tier_1"), disk("disk_tier_2"));
-		for (ItemStack disk : firstDisks) {
-			assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(firstNetwork, disk));
-		}
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(firstNetwork, 0, firstDisks.get(0)));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(firstNetwork, 2, firstDisks.get(1)));
 		ItemStack secondDisk = disk("disk_tier_3");
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(secondNetwork, secondDisk));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(secondNetwork, 4, secondDisk));
 
-		store.deposit(firstNetwork, firstDisks, new ItemStack(Items.STONE), 1_250);
-		store.deposit(firstNetwork, firstDisks, new ItemStack(Items.DIRT), 64);
-		store.deposit(secondNetwork, List.of(secondDisk), new ItemStack(Items.IRON_INGOT), 30_000);
+		store.deposit(firstNetwork, new ItemStack(Items.STONE), 1_250);
+		store.deposit(firstNetwork, new ItemStack(Items.DIRT), 64);
+		store.deposit(secondNetwork, new ItemStack(Items.IRON_INGOT), 30_000);
 
 		DiskStore decoded = roundTrip(DiskStore.CODEC, store);
 		assertEquals(3, decoded.recordCount());
 		assertEquals(2, decoded.networkCount());
-		assertEquals(2, decoded.getInstalledDisks(firstNetwork).size());
-		assertEquals(1, decoded.getInstalledDisks(secondNetwork).size());
+		assertEquals(2, decoded.installedDisks(firstNetwork).size());
+		assertEquals(1, decoded.installedDisks(secondNetwork).size());
+		assertEquals(List.of(0, 2), List.copyOf(decoded.installedDiskSlots(firstNetwork).keySet()));
+		assertEquals(List.of(4), List.copyOf(decoded.installedDiskSlots(secondNetwork).keySet()));
+		assertEquals(owner, decoded.getNetwork(firstNetwork).owner());
+		assertNull(decoded.getNetwork(secondNetwork).owner());
+		assertTrue(decoded.isOwnedBy(firstNetwork, owner));
+		assertFalse(decoded.isOwnedBy(secondNetwork, owner));
 		assertTrue(decoded.isInstalled(firstDisks.get(0).get(ModComponents.DISK_ID)));
 		assertTrue(decoded.isInstalled(secondDisk.get(ModComponents.DISK_ID)));
-		assertTrue(decoded.getInstalledNetwork(secondDisk.get(ModComponents.DISK_ID)).equals(secondNetwork));
+		assertEquals(secondNetwork, decoded.getInstalledNetwork(secondDisk.get(ModComponents.DISK_ID)));
 
 		assertEquals(1_000, decoded.getRecord(firstDisks.get(0).get(ModComponents.DISK_ID)).storedCount());
 		assertEquals(250, decoded.getRecord(firstDisks.get(1).get(ModComponents.DISK_ID)).countOf(new ItemStack(Items.STONE)));
@@ -99,11 +205,11 @@ class DiskStoreCodecTest {
 		assertEquals(25_000, decoded.getRecord(secondDisk.get(ModComponents.DISK_ID)).capacity());
 		assertEquals(25_000, decoded.getRecord(secondDisk.get(ModComponents.DISK_ID)).storedCount());
 
-		List<AggregatedEntry> aggregate = decoded.aggregate(firstNetwork, firstDisks);
+		List<AggregatedEntry> aggregate = decoded.aggregate(firstNetwork);
 		assertEquals(2, aggregate.size());
 		assertEquals(1_250, aggregate.get(0).count());
 		assertEquals(64, aggregate.get(1).count());
-		assertEquals(new NetworkSummary(6_000, 1_314), decoded.summary(firstNetwork, firstDisks));
+		assertEquals(new NetworkSummary(6_000, 1_314), decoded.summary(firstNetwork));
 	}
 
 	@Test
@@ -118,17 +224,27 @@ class DiskStoreCodecTest {
 		DiskStore store = new DiskStore();
 		UUID network = UUID.randomUUID();
 		UUID otherNetwork = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
+		UUID orphanNetwork = UUID.randomUUID();
+		UUID owner = UUID.randomUUID();
+		store.getOrCreateNetwork(network, owner);
+		store.getOrCreateNetwork(otherNetwork, null);
+		store.getOrCreateNetwork(orphanNetwork, null);
+
 		ItemStack firstDisk = disk("disk_tier_1");
 		ItemStack secondDisk = disk("disk_tier_1");
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, firstDisk));
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, secondDisk));
-		disks.add(firstDisk);
-		disks.add(secondDisk);
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, firstDisk));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 1, secondDisk));
 		UUID firstId = firstDisk.get(ModComponents.DISK_ID);
 		UUID secondId = secondDisk.get(ModComponents.DISK_ID);
-		store.deposit(network, disks, new ItemStack(Items.STONE), 800);
-		store.deposit(network, disks, new ItemStack(Items.DIRT), 300);
+		store.deposit(network, new ItemStack(Items.STONE), 800);
+		store.deposit(network, new ItemStack(Items.DIRT), 300);
+
+		ItemStack orphanDisk = disk("disk_tier_2");
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(orphanNetwork, 0, orphanDisk));
+		UUID orphanId = orphanDisk.get(ModComponents.DISK_ID);
+		store.deposit(orphanNetwork, new ItemStack(Items.IRON_INGOT), 60);
+		ItemStack orphanStack = store.removeDisk(orphanNetwork, 0);
+		assertNotNull(orphanStack);
 
 		JsonElement encoded = DiskStore.CODEC.encodeStart(JsonOps.INSTANCE, store).getOrThrow();
 		JsonObject root = encoded.getAsJsonObject();
@@ -149,26 +265,41 @@ class DiskStoreCodecTest {
 		malformedDisk.add("record", malformedRecord);
 		diskEntries.add(malformedDisk);
 
-		// A stale installed marker for a missing disk record and a duplicate marker under a second network.
-		JsonObject staleNetwork = new JsonObject();
-		staleNetwork.add("id", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, UUID.randomUUID()).getOrThrow());
-		JsonArray staleDisks = new JsonArray();
-		staleDisks.add(UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, UUID.randomUUID()).getOrThrow());
-		staleNetwork.add("disks", staleDisks);
-		networkEntries.add(staleNetwork);
-
-		JsonObject duplicateNetwork = new JsonObject();
-		duplicateNetwork.add("id", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, otherNetwork).getOrThrow());
-		JsonArray duplicateDisks = new JsonArray();
-		duplicateDisks.add(UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, firstId).getOrThrow());
-		duplicateDisks.add(UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, secondId).getOrThrow());
-		duplicateNetwork.add("disks", duplicateDisks);
+		// A duplicate network id with different metadata is ignored and the first entry wins.
+		JsonElement networkIdJson = UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, network).getOrThrow();
+		JsonObject originalNetwork = findNetwork(networkEntries, networkIdJson);
+		JsonObject duplicateNetwork = originalNetwork.deepCopy().getAsJsonObject();
+		duplicateNetwork.add("owner", UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, UUID.randomUUID()).getOrThrow());
+		duplicateNetwork.addProperty("name", "Should Not Win");
 		networkEntries.add(duplicateNetwork);
 
-		// Duplicate entries inside the original network list are harmless.
-		JsonObject originalNetwork = networkEntries.get(0).deepCopy().getAsJsonObject();
-		originalNetwork.getAsJsonArray("disks").add(UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, firstId).getOrThrow());
-		networkEntries.add(originalNetwork);
+		// A disk UUID already installed in the first network is skipped in the second network.
+		JsonObject secondNetworkObject = findNetwork(
+			networkEntries,
+			UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, otherNetwork).getOrThrow()
+		);
+		JsonArray secondNetworkDisks = getOrCreateArray(secondNetworkObject, "disks");
+		secondNetworkDisks.add(diskEntry(0, firstDisk));
+
+		// Existing orphan record is reused, slot duplicates first win, invalid stacks drop,
+		// a missing record is created empty, and a missing disk id is assigned.
+		JsonObject orphanNetworkObject = findNetwork(
+			networkEntries,
+			UUIDUtil.CODEC.encodeStart(JsonOps.INSTANCE, orphanNetwork).getOrThrow()
+		);
+		JsonArray orphanDisks = getOrCreateArray(orphanNetworkObject, "disks");
+		orphanDisks.add(diskEntry(2, orphanStack));
+
+		UUID missingRecordId = UUID.randomUUID();
+		ItemStack missingRecordDisk = disk("disk_tier_2");
+		missingRecordDisk.set(ModComponents.DISK_ID, missingRecordId);
+		orphanDisks.add(diskEntry(3, missingRecordDisk));
+
+		JsonObject duplicateSlot = diskEntry(3, disk("disk_tier_5"));
+		orphanDisks.add(duplicateSlot);
+
+		orphanDisks.add(diskEntry(4, disk("disk_tier_3")));
+		orphanDisks.add(diskEntry(5, new ItemStack(Items.STONE)));
 
 		DataResult<DiskStore> result = DiskStore.CODEC.parse(JsonOps.INSTANCE, root);
 		List<String> errors = new ArrayList<>();
@@ -176,15 +307,35 @@ class DiskStoreCodecTest {
 			.orElseThrow(() -> new AssertionError("Store should decode partially: " + errors));
 		assertFalse(errors.isEmpty(), "Malformed disk entry should be reported");
 
-		assertEquals(2, decoded.recordCount());
+		assertEquals(5, decoded.recordCount());
 		assertEquals(1_000, decoded.getRecord(firstId).capacity());
 		assertEquals(1_000, decoded.getRecord(firstId).storedCount());
 		assertEquals(100, decoded.getRecord(secondId).storedCount());
-		assertEquals(1, decoded.networkCount());
+		assertEquals(60, decoded.getRecord(orphanId).storedCount());
+		assertEquals(5_000, decoded.getRecord(missingRecordId).capacity());
+		assertEquals(0, decoded.getRecord(missingRecordId).storedCount());
+
+		assertEquals(3, decoded.networkCount());
+		assertEquals(owner, decoded.getNetwork(network).owner());
+		assertNull(decoded.getNetwork(network).name());
+		assertEquals(List.of(0, 1), List.copyOf(decoded.installedDiskSlots(network).keySet()));
 		assertEquals(network, decoded.getInstalledNetwork(firstId));
 		assertEquals(network, decoded.getInstalledNetwork(secondId));
-		assertEquals(2, decoded.getInstalledDisks(network).size());
-		assertTrue(decoded.getInstalledDisks(otherNetwork).isEmpty());
+		assertTrue(decoded.installedDisks(otherNetwork).isEmpty());
+		assertTrue(decoded.installedDiskSlots(orphanNetwork).containsKey(2));
+		assertEquals(orphanId, decoded.installedDiskAt(orphanNetwork, 2).get(ModComponents.DISK_ID));
+		assertEquals(missingRecordId, decoded.installedDiskAt(orphanNetwork, 3).get(ModComponents.DISK_ID));
+		assertFalse(decoded.installedDiskSlots(orphanNetwork).containsKey(5));
+		assertEquals(3, decoded.installedDiskSlots(orphanNetwork).size());
+
+		ItemStack assignedDisk = decoded.installedDiskAt(orphanNetwork, 4);
+		assertNotNull(assignedDisk);
+		UUID assignedId = assignedDisk.get(ModComponents.DISK_ID);
+		assertNotNull(assignedId);
+		assertEquals(orphanNetwork, decoded.getInstalledNetwork(assignedId));
+		assertNotNull(decoded.getRecord(assignedId));
+		assertEquals(25_000, decoded.getRecord(assignedId).capacity());
+		assertEquals(0, decoded.getRecord(assignedId).storedCount());
 		assertNull(decoded.getRecord(UUID.randomUUID()));
 	}
 

@@ -246,6 +246,10 @@ class StorageHubMenuLogicTest {
 		assertSame(StorageError.NONE, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SUCCESS));
 		assertSame(StorageError.INVALID_DISK, StorageHubMenu.mapInstallError(DiskStore.InstallResult.INVALID_DISK));
 		assertSame(StorageError.ALREADY_INSTALLED, StorageHubMenu.mapInstallError(DiskStore.InstallResult.ALREADY_INSTALLED));
+		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SLOT_OCCUPIED));
+		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SLOT_EMPTY));
+		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.INVALID_SLOT));
+		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.NETWORK_MISSING));
 		assertEquals("gui.dekubs_storage.error.no_disks", StorageError.NO_DISKS.translationKey());
 		assertEquals("gui.dekubs_storage.error.recipe_not_found", StorageError.RECIPE_NOT_FOUND.translationKey());
 		assertEquals("gui.dekubs_storage.error.missing_ingredients", StorageError.MISSING_INGREDIENTS.translationKey());

@@ -9,15 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dekubs.dekubsstorage.TestSetup;
-import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
-import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SortedMap;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -43,11 +40,22 @@ class StorageModelTest {
 		return new ItemStack(tier.item());
 	}
 
-	private static UUID install(DiskStore store, UUID networkId, List<ItemStack> disks, String tierId) {
+	private static UUID newNetwork(DiskStore store, UUID owner) {
+		UUID networkId = UUID.randomUUID();
+		store.getOrCreateNetwork(networkId, owner);
+		return networkId;
+	}
+
+	private static UUID install(DiskStore store, UUID networkId, int slot, String tierId) {
 		ItemStack disk = disk(tierId);
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(networkId, disk));
-		disks.add(disk);
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(networkId, slot, disk));
 		return disk.get(ModComponents.DISK_ID);
+	}
+
+	private static DiskSummary installedSummary(DiskStore store, UUID networkId, int slot) {
+		ItemStack disk = store.installedDiskAt(networkId, slot);
+		assertNotNull(disk, "Missing installed disk at slot " + slot);
+		return disk.get(ModComponents.DISK_SUMMARY);
 	}
 
 	@Test
@@ -78,103 +86,109 @@ class StorageModelTest {
 	@Test
 	void installAssignsIdAndValidatesDuplicates() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		UUID otherNetwork = UUID.randomUUID();
+		UUID owner = UUID.randomUUID();
+		UUID network = newNetwork(store, owner);
+		UUID otherNetwork = newNetwork(store, UUID.randomUUID());
 		ItemStack disk = disk("disk_tier_1");
 
 		assertFalse(disk.has(ModComponents.DISK_ID));
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, disk));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, disk));
 		assertTrue(disk.has(ModComponents.DISK_ID));
 		UUID diskId = disk.get(ModComponents.DISK_ID);
 		assertNotNull(diskId);
 		assertTrue(store.isInstalled(diskId));
 		assertEquals(network, store.getInstalledNetwork(diskId));
-		assertEquals(1, store.getInstalledDisks(network).size());
+		assertEquals(1, store.installedDisks(network).size());
 		DiskRecord record = store.getRecord(diskId);
 		assertNotNull(record);
 		assertEquals(1_000, record.capacity());
 		assertEquals(new DiskSummary(1_000, 0), disk.get(ModComponents.DISK_SUMMARY));
 
-		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(network, disk.copy()));
-		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(otherNetwork, disk.copy()));
-		assertTrue(store.getInstalledDisks(otherNetwork).isEmpty());
-		assertEquals(1, store.getInstalledDisks(network).size());
+		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(network, 1, disk.copy()));
+		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.installDisk(otherNetwork, 0, disk.copy()));
+		assertEquals(DiskStore.InstallResult.SLOT_OCCUPIED, store.installDisk(network, 0, disk("disk_tier_2")));
+		assertTrue(store.installedDisks(otherNetwork).isEmpty());
+		assertEquals(1, store.installedDisks(network).size());
 
-		assertEquals(DiskStore.InstallResult.INVALID_DISK, store.installDisk(network, item(Items.STONE, 1)));
-		assertEquals(DiskStore.InstallResult.INVALID_DISK, store.installDisk(network, disk.copyWithCount(2)));
+		assertEquals(DiskStore.InstallResult.INVALID_DISK, store.installDisk(network, 1, item(Items.STONE, 1)));
+		assertEquals(DiskStore.InstallResult.INVALID_DISK, store.installDisk(network, 1, disk.copyWithCount(2)));
+		assertEquals(DiskStore.InstallResult.INVALID_SLOT, store.installDisk(network, -1, disk("disk_tier_1")));
+		assertEquals(
+			DiskStore.InstallResult.NETWORK_MISSING,
+			store.installDisk(UUID.randomUUID(), 0, disk("disk_tier_1"))
+		);
 
 		ItemStack second = disk("disk_tier_2");
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, second));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 1, second));
 		UUID secondId = second.get(ModComponents.DISK_ID);
 		assertNotNull(secondId);
 		assertFalse(secondId.equals(diskId));
 		assertEquals(5_000, store.getRecord(secondId).capacity());
 
-		store.removeDisk(network, diskId);
+		store.removeDisk(network, 0);
 		assertFalse(store.isInstalled(diskId));
 		assertNull(store.getRecord(diskId));
-		assertEquals(1, store.getInstalledDisks(network).size());
+		assertEquals(1, store.installedDisks(network).size());
 		store.removeDisk(network, secondId);
 		assertNull(store.getRecord(secondId));
-		assertTrue(store.getInstalledDisks(network).isEmpty());
-		assertEquals(0, store.networkCount());
+		assertTrue(store.installedDisks(network).isEmpty());
+		assertEquals(2, store.networkCount());
 		assertEquals(0, store.recordCount());
 	}
 
 	@Test
 	void networkDepositTakeOrderAndAggregation() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
-		UUID first = install(store, network, disks, "disk_tier_1");
-		UUID second = install(store, network, disks, "disk_tier_1");
+		UUID owner = UUID.randomUUID();
+		UUID network = newNetwork(store, owner);
+		UUID first = install(store, network, 0, "disk_tier_1");
+		UUID second = install(store, network, 1, "disk_tier_1");
 
-		assertEquals(600, store.deposit(network, disks, item(Items.STONE, 64), 600));
-		assertEquals(100, store.deposit(network, disks, item(Items.DIRT, 64), 100));
+		assertEquals(600, store.deposit(network, item(Items.STONE, 64), 600));
+		assertEquals(100, store.deposit(network, item(Items.DIRT, 64), 100));
 		assertEquals(700, store.getRecord(first).storedCount());
 		assertEquals(0, store.getRecord(second).storedCount());
-		assertEquals(new DiskSummary(1_000, 700), disks.get(0).get(ModComponents.DISK_SUMMARY));
-		assertEquals(new DiskSummary(1_000, 0), disks.get(1).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 700), installedSummary(store, network, 0));
+		assertEquals(new DiskSummary(1_000, 0), installedSummary(store, network, 1));
 
-		assertEquals(600, store.deposit(network, disks, item(Items.STONE, 64), 600));
+		assertEquals(600, store.deposit(network, item(Items.STONE, 64), 600));
 		assertEquals(900, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(300, store.getRecord(second).countOf(item(Items.STONE, 1)));
-		assertEquals(new NetworkSummary(2_000, 1_300), store.summary(network, disks));
+		assertEquals(new NetworkSummary(2_000, 1_300), store.summary(network));
 
-		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
+		List<AggregatedEntry> aggregate = store.aggregate(network);
 		assertEquals(2, aggregate.size());
 		assertTrue(ItemStack.isSameItemSameComponents(item(Items.STONE, 1), aggregate.get(0).key()));
 		assertEquals(1_200, aggregate.get(0).count());
 		assertTrue(ItemStack.isSameItemSameComponents(item(Items.DIRT, 1), aggregate.get(1).key()));
 		assertEquals(100, aggregate.get(1).count());
 
-		assertEquals(350, store.take(network, disks, item(Items.STONE, 1), 350));
+		assertEquals(350, store.take(network, item(Items.STONE, 1), 350));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(300, store.getRecord(second).countOf(item(Items.STONE, 1)));
-		assertEquals(new DiskSummary(1_000, 650), disks.get(0).get(ModComponents.DISK_SUMMARY));
-		assertEquals(new DiskSummary(1_000, 300), disks.get(1).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 650), installedSummary(store, network, 0));
+		assertEquals(new DiskSummary(1_000, 300), installedSummary(store, network, 1));
 
-		store.removeDisk(network, first);
-		List<ItemStack> remaining = List.of(disks.get(1));
-		List<AggregatedEntry> afterRemoval = store.aggregate(network, remaining);
+		store.removeDisk(network, 0);
+		List<AggregatedEntry> afterRemoval = store.aggregate(network);
 		assertEquals(1, afterRemoval.size());
 		assertEquals(300, afterRemoval.get(0).count());
-		assertEquals(new NetworkSummary(1_000, 300), store.summary(network, remaining));
+		assertEquals(new NetworkSummary(1_000, 300), store.summary(network));
 
 		assertNotNull(store.getRecord(first));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(100, store.getRecord(first).countOf(item(Items.DIRT, 1)));
 
-		UUID otherNetwork = UUID.randomUUID();
+		UUID otherNetwork = newNetwork(store, UUID.randomUUID());
 		ItemStack moved = disk("disk_tier_1");
 		moved.set(ModComponents.DISK_ID, first);
-		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(otherNetwork, moved));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(otherNetwork, 0, moved));
 		assertEquals(550, store.getRecord(first).countOf(item(Items.STONE, 1)));
 		assertEquals(new DiskSummary(1_000, 650), moved.get(ModComponents.DISK_SUMMARY));
 
-		assertEquals(300, store.take(network, remaining, item(Items.STONE, 1), 1_000));
+		assertEquals(300, store.take(network, item(Items.STONE, 1), 1_000));
 		assertEquals(0, store.getRecord(second).storedCount());
-		store.removeDisk(network, second);
+		store.removeDisk(network, 1);
 		assertNull(store.getRecord(second));
 		assertFalse(store.isInstalled(second));
 	}
@@ -182,30 +196,29 @@ class StorageModelTest {
 	@Test
 	void itemIdentityUsesComponents() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
-		UUID diskId = install(store, network, disks, "disk_tier_2");
+		UUID network = newNetwork(store, UUID.randomUUID());
+		UUID diskId = install(store, network, 0, "disk_tier_2");
 
 		ItemStack plain = item(Items.STONE, 64);
 		ItemStack named = item(Items.STONE, 64);
 		named.set(DataComponents.CUSTOM_NAME, Component.literal("Special"));
 
-		assertEquals(10, store.deposit(network, disks, plain, 10));
-		assertEquals(5, store.deposit(network, disks, named, 5));
-		assertEquals(7, store.deposit(network, disks, plain, 7));
+		assertEquals(10, store.deposit(network, plain, 10));
+		assertEquals(5, store.deposit(network, named, 5));
+		assertEquals(7, store.deposit(network, plain, 7));
 		DiskRecord record = store.getRecord(diskId);
 		assertEquals(17, record.countOf(plain));
 		assertEquals(5, record.countOf(named));
 		assertEquals(2, record.typeCount());
-		assertEquals(new DiskSummary(5_000, 22), disks.get(0).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(5_000, 22), installedSummary(store, network, 0));
 
-		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
+		List<AggregatedEntry> aggregate = store.aggregate(network);
 		assertEquals(2, aggregate.size());
 		assertEquals(17, aggregate.get(0).count());
 		assertEquals(5, aggregate.get(1).count());
 		assertTrue(aggregate.get(1).key().has(DataComponents.CUSTOM_NAME));
 
-		assertEquals(5, store.take(network, disks, named, 10));
+		assertEquals(5, store.take(network, named, 10));
 		assertEquals(0, record.countOf(named));
 		assertEquals(17, record.countOf(plain));
 		assertEquals(1, record.typeCount());
@@ -229,10 +242,11 @@ class StorageModelTest {
 	@Test
 	void craftCapacityRaiseUpdatesRecordAndSummaryIdempotently() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
-		UUID diskId = install(store, network, disks, "disk_tier_1");
-		assertEquals(700, store.deposit(network, disks, item(Items.STONE, 64), 700));
+		UUID network = newNetwork(store, UUID.randomUUID());
+		ItemStack diskStack = disk("disk_tier_1");
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, diskStack));
+		UUID diskId = diskStack.get(ModComponents.DISK_ID);
+		assertEquals(700, store.deposit(network, item(Items.STONE, 64), 700));
 
 		assertTrue(store.raiseCapacityForCraft(diskId, 5_000));
 		assertEquals(5_000, store.getRecord(diskId).capacity());
@@ -242,8 +256,8 @@ class StorageModelTest {
 		assertFalse(store.raiseCapacityForCraft(UUID.randomUUID(), 5_000));
 		assertFalse(store.raiseCapacityForCraft(null, 5_000));
 		assertTrue(store.raiseCapacityForCraft(diskId, 25_000));
-		store.refreshSummary(disks.get(0));
-		assertEquals(new DiskSummary(25_000, 700), disks.get(0).get(ModComponents.DISK_SUMMARY));
+		store.refreshSummary(diskStack);
+		assertEquals(new DiskSummary(25_000, 700), diskStack.get(ModComponents.DISK_SUMMARY));
 
 		DiskStore decoded = DiskStore.CODEC.parse(
 			JsonOps.INSTANCE,
@@ -256,18 +270,15 @@ class StorageModelTest {
 	@Test
 	void uninstalledRecordsCanBeListedSortedAndDeleted() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
-		UUID orphanOne = install(store, network, disks, "disk_tier_1");
-		assertEquals(120, store.deposit(network, disks, item(Items.STONE, 64), 120));
-		store.removeDisk(network, orphanOne);
-		disks.clear();
-		UUID orphanTwo = install(store, network, disks, "disk_tier_2");
-		assertEquals(60, store.deposit(network, disks, item(Items.DIRT, 64), 60));
-		store.removeDisk(network, orphanTwo);
-		disks.clear();
-		UUID installed = install(store, network, disks, "disk_tier_3");
-		assertEquals(30, store.deposit(network, disks, item(Items.IRON_INGOT, 64), 30));
+		UUID network = newNetwork(store, UUID.randomUUID());
+		UUID orphanOne = install(store, network, 0, "disk_tier_1");
+		assertEquals(120, store.deposit(network, item(Items.STONE, 64), 120));
+		store.removeDisk(network, 0);
+		UUID orphanTwo = install(store, network, 1, "disk_tier_2");
+		assertEquals(60, store.deposit(network, item(Items.DIRT, 64), 60));
+		store.removeDisk(network, 1);
+		UUID installed = install(store, network, 2, "disk_tier_3");
+		assertEquals(30, store.deposit(network, item(Items.IRON_INGOT, 64), 30));
 
 		SortedMap<UUID, DiskRecord> uninstalled = store.getUninstalledRecords();
 		assertEquals(2, uninstalled.size());
@@ -304,20 +315,18 @@ class StorageModelTest {
 
 		for (DiskTier tier : DiskTiers.all()) {
 			DiskStore store = new DiskStore();
-			UUID network = UUID.randomUUID();
-			List<ItemStack> disks = new ArrayList<>();
+			UUID network = newNetwork(store, null);
 			ItemStack disk = disk(tier.id());
-			assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, disk));
-			disks.add(disk);
+			assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, disk));
 			UUID diskId = disk.get(ModComponents.DISK_ID);
 
 			int capacity = tier.capacity();
-			assertEquals(capacity, store.deposit(network, disks, item(Items.COBBLESTONE, 64), capacity + 500));
+			assertEquals(capacity, store.deposit(network, item(Items.COBBLESTONE, 64), capacity + 500));
 			assertEquals(capacity, store.getRecord(diskId).storedCount());
-			assertEquals(0, store.deposit(network, disks, item(Items.COBBLESTONE, 1), 1));
-			assertEquals(new DiskSummary(capacity, capacity), disk.get(ModComponents.DISK_SUMMARY));
+			assertEquals(0, store.deposit(network, item(Items.COBBLESTONE, 1), 1));
+			assertEquals(new DiskSummary(capacity, capacity), installedSummary(store, network, 0));
 
-			assertEquals(capacity, store.take(network, disks, item(Items.COBBLESTONE, 1), capacity));
+			assertEquals(capacity, store.take(network, item(Items.COBBLESTONE, 1), capacity));
 			assertEquals(0, store.getRecord(diskId).storedCount());
 			assertTrue(store.getRecord(diskId).isEmpty());
 			assertNotNull(store.getRecord(diskId), "Record stays while disk is installed");
@@ -327,38 +336,35 @@ class StorageModelTest {
 	@Test
 	void manyDisksAggregateAndDrainInOrder() {
 		DiskStore store = new DiskStore();
-		UUID network = UUID.randomUUID();
-		List<ItemStack> disks = new ArrayList<>();
+		UUID network = newNetwork(store, UUID.randomUUID());
 		List<UUID> diskIds = new ArrayList<>();
 		for (int i = 0; i < 200; i++) {
-			diskIds.add(install(store, network, disks, "disk_tier_1"));
+			diskIds.add(install(store, network, i, "disk_tier_1"));
 		}
 
 		int amount = 123_456;
-		assertEquals(amount, store.deposit(network, disks, item(Items.IRON_INGOT, 64), amount));
-		assertEquals(new NetworkSummary(200_000, amount), store.summary(network, disks));
-		List<AggregatedEntry> aggregate = store.aggregate(network, disks);
-		assertEquals(1, aggregate.size());
-		assertEquals(amount, aggregate.get(0).count());
+		assertEquals(amount, store.deposit(network, item(Items.IRON_INGOT, 64), amount));
+		assertEquals(new NetworkSummary(200_000, amount), store.summary(network));
+		assertEquals(amount, store.aggregate(network).get(0).count());
 
 		for (int i = 0; i < 123; i++) {
 			assertEquals(1_000, store.getRecord(diskIds.get(i)).storedCount());
-			assertEquals(new DiskSummary(1_000, 1_000), disks.get(i).get(ModComponents.DISK_SUMMARY));
+			assertEquals(new DiskSummary(1_000, 1_000), installedSummary(store, network, i));
 		}
 		assertEquals(456, store.getRecord(diskIds.get(123)).storedCount());
-		assertEquals(new DiskSummary(1_000, 456), disks.get(123).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 456), installedSummary(store, network, 123));
 		assertEquals(0, store.getRecord(diskIds.get(124)).storedCount());
-		assertEquals(new DiskSummary(1_000, 0), disks.get(124).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(1_000, 0), installedSummary(store, network, 124));
 
-		assertEquals(amount, store.take(network, disks, item(Items.IRON_INGOT, 1), amount + 10));
+		assertEquals(amount, store.take(network, item(Items.IRON_INGOT, 1), amount + 10));
 		assertEquals(0, store.getRecord(diskIds.get(0)).storedCount());
-		assertTrue(store.aggregate(network, disks).isEmpty());
-		assertEquals(new NetworkSummary(200_000, 0), store.summary(network, disks));
+		assertTrue(store.aggregate(network).isEmpty());
+		assertEquals(new NetworkSummary(200_000, 0), store.summary(network));
 
-		store.removeDisk(network, diskIds.get(0));
+		store.removeDisk(network, 0);
 		assertNull(store.getRecord(diskIds.get(0)));
 		assertEquals(199, store.recordCount());
-		assertEquals(199, store.getInstalledDisks(network).size());
+		assertEquals(199, store.installedDisks(network).size());
 	}
 
 	@Test
@@ -377,42 +383,154 @@ class StorageModelTest {
 	}
 
 	@Test
-	void hubDiskSlotsKeepFixedPositionsAndOrder() {
-		StorageHubBlockEntity hub = new StorageHubBlockEntity(BlockPos.ZERO, ModBlocks.STORAGE_HUB.defaultBlockState());
+	void networkLifecycleKeepsEmptyRecordsAndDropsDisksOnRemoval() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID network = UUID.randomUUID();
+		NetworkRecord created = store.getOrCreateNetwork(network, owner);
+		assertEquals(network, created.id());
+		assertTrue(created.isOwnedBy(owner));
+		assertFalse(created.isOwnedBy(UUID.randomUUID()));
+		assertFalse(created.isOwnedBy(null));
+		assertEquals(owner, created.owner());
+		assertNull(created.name());
+		assertTrue(created.access().isEmpty());
+		assertTrue(created.displayName().getContents() instanceof TranslatableContents);
+		TranslatableContents defaultName = (TranslatableContents) created.displayName().getContents();
+		assertEquals(NetworkRecord.DEFAULT_NAME_TRANSLATION_KEY, defaultName.getKey());
+
+		assertSame(created, store.getOrCreateNetwork(network, UUID.randomUUID()));
+		assertEquals(owner, store.getNetwork(network).owner());
+		assertTrue(store.isOwnedBy(network, owner));
+		assertFalse(store.isOwnedBy(network, UUID.randomUUID()));
+		assertFalse(store.isOwnedBy(UUID.randomUUID(), owner));
+		assertFalse(store.isOwnedBy(network, null));
+
+		NetworkRecord commandNetwork = store.getOrCreateNetwork(UUID.randomUUID(), null);
+		assertNotNull(commandNetwork);
+		assertFalse(store.isOwnedBy(commandNetwork.id(), owner));
+		assertEquals(2, store.getNetworks().size());
+		List<UUID> listedNetworks = new ArrayList<>(store.getNetworks().keySet());
+		List<UUID> sortedNetworks = new ArrayList<>(List.of(network, commandNetwork.id()));
+		sortedNetworks.sort(UUID::compareTo);
+		assertEquals(sortedNetworks, listedNetworks);
+		assertThrows(UnsupportedOperationException.class, () -> store.getNetworks().remove(network));
+
+		UUID diskId = install(store, network, 3, "disk_tier_1");
+		assertNotNull(store.removeDisk(network, diskId));
+		assertTrue(store.installedDisks(network).isEmpty());
+		assertNotNull(store.getNetwork(network));
+		assertEquals(2, store.networkCount());
+		assertEquals(0, store.recordCount());
+		assertTrue(store.removeNetwork(network).isEmpty());
+		assertNull(store.getNetwork(network));
+		assertFalse(store.getNetworks().containsKey(network));
+
+		UUID second = UUID.randomUUID();
+		store.getOrCreateNetwork(second, owner);
+		UUID filledId = install(store, second, 1, "disk_tier_1");
+		UUID emptyId = install(store, second, 4, "disk_tier_2");
+		assertEquals(120, store.deposit(second, item(Items.STONE, 64), 120));
+		List<ItemStack> dropped = store.removeNetwork(second);
+		assertEquals(2, dropped.size());
+		assertEquals(filledId, dropped.get(0).get(ModComponents.DISK_ID));
+		assertEquals(emptyId, dropped.get(1).get(ModComponents.DISK_ID));
+		assertEquals(new DiskSummary(1_000, 120), dropped.get(0).get(ModComponents.DISK_SUMMARY));
+		assertEquals(new DiskSummary(5_000, 0), dropped.get(1).get(ModComponents.DISK_SUMMARY));
+		assertEquals(120, store.getRecord(filledId).storedCount());
+		assertNull(store.getRecord(emptyId));
+		assertFalse(store.isInstalled(filledId));
+		assertFalse(store.isInstalled(emptyId));
+		assertNull(store.getNetwork(second));
+	}
+
+	@Test
+	void swapDiskKeepsRecordsAndFailureIsAtomic() {
+		DiskStore store = new DiskStore();
+		UUID network = newNetwork(store, UUID.randomUUID());
+		UUID oldId = install(store, network, 2, "disk_tier_1");
+		assertEquals(300, store.deposit(network, item(Items.STONE, 64), 300));
+		ItemStack incoming = disk("disk_tier_2");
+
+		DiskStore.SwapResult swapped = store.swapDisk(network, 2, incoming);
+		assertTrue(swapped.isSuccess());
+		assertEquals(DiskStore.InstallResult.SUCCESS, swapped.result());
+		assertNotNull(swapped.removedDisk());
+		assertEquals(oldId, swapped.removedDisk().get(ModComponents.DISK_ID));
+		assertEquals(new DiskSummary(1_000, 300), swapped.removedDisk().get(ModComponents.DISK_SUMMARY));
+		UUID newId = incoming.get(ModComponents.DISK_ID);
+		assertNotNull(newId);
+		assertFalse(newId.equals(oldId));
+		assertTrue(store.isInstalled(newId));
+		assertEquals(network, store.getInstalledNetwork(newId));
+		assertFalse(store.isInstalled(oldId));
+		assertEquals(300, store.getRecord(oldId).storedCount());
+		assertEquals(5_000, store.getRecord(newId).capacity());
+		assertEquals(newId, store.installedDiskAt(network, 2).get(ModComponents.DISK_ID));
+		assertEquals(new DiskSummary(5_000, 0), installedSummary(store, network, 2));
+
+		ItemStack emptyReplacement = disk("disk_tier_3");
+		assertEquals(DiskStore.InstallResult.SLOT_EMPTY, store.swapDisk(network, 7, emptyReplacement).result());
+		assertEquals(DiskStore.InstallResult.INVALID_DISK, store.swapDisk(network, 2, item(Items.STONE, 1)).result());
+		assertEquals(DiskStore.InstallResult.INVALID_SLOT, store.swapDisk(network, -1, emptyReplacement).result());
+		assertEquals(
+			DiskStore.InstallResult.NETWORK_MISSING,
+			store.swapDisk(UUID.randomUUID(), 2, emptyReplacement).result()
+		);
+		ItemStack installedCopy = store.installedDiskAt(network, 2);
+		assertEquals(DiskStore.InstallResult.ALREADY_INSTALLED, store.swapDisk(network, 2, installedCopy).result());
+		assertFalse(emptyReplacement.has(ModComponents.DISK_ID));
+		assertEquals(newId, store.installedDiskAt(network, 2).get(ModComponents.DISK_ID));
+
+		UUID emptyOldId = install(store, network, 5, "disk_tier_1");
+		ItemStack replacement = disk("disk_tier_1");
+		DiskStore.SwapResult secondSwap = store.swapDisk(network, 5, replacement);
+		assertTrue(secondSwap.isSuccess());
+		assertNotNull(secondSwap.removedDisk());
+		assertEquals(emptyOldId, secondSwap.removedDisk().get(ModComponents.DISK_ID));
+		assertEquals(new DiskSummary(1_000, 0), secondSwap.removedDisk().get(ModComponents.DISK_SUMMARY));
+		assertNull(store.getRecord(emptyOldId));
+		assertNotNull(store.getRecord(replacement.get(ModComponents.DISK_ID)));
+	}
+
+	@Test
+	void networkFixedSlotsKeepPositionsAndOrder() {
+		DiskStore store = new DiskStore();
+		UUID network = newNetwork(store, UUID.randomUUID());
 		ItemStack first = disk("disk_tier_1");
 		ItemStack second = disk("disk_tier_2");
 		ItemStack third = disk("disk_tier_3");
 
-		assertTrue(hub.installDiskAt(2, first));
-		assertFalse(hub.installDiskAt(2, third));
-		assertTrue(hub.installDiskAt(5, second));
-		assertEquals(5, hub.highestInstalledSlot());
-		assertEquals(0, hub.firstFreeSlot());
-		assertDiskOrder(hub, first, second);
-		assertEquals(List.of(2, 5), List.copyOf(hub.getInstalledDiskSlots().keySet()));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 2, first));
+		assertEquals(DiskStore.InstallResult.SLOT_OCCUPIED, store.installDisk(network, 2, third));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 5, second));
+		assertEquals(5, store.highestInstalledSlot(network));
+		assertEquals(0, store.firstFreeSlot(network));
+		assertDiskOrder(store, network, first, second);
+		assertEquals(List.of(2, 5), List.copyOf(store.installedDiskSlots(network).keySet()));
 
-		assertTrue(hub.installDiskAt(0, third));
-		assertEquals(1, hub.firstFreeSlot());
-		assertDiskOrder(hub, third, first, second);
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 0, third));
+		assertEquals(1, store.firstFreeSlot(network));
+		assertDiskOrder(store, network, third, first, second);
 
-		ItemStack removed = hub.removeInstalledDiskAt(2);
+		ItemStack removed = store.removeDisk(network, 2);
 		assertTrue(ItemStack.matches(first, removed));
-		assertNull(hub.getInstalledDiskAt(2));
-		assertDiskOrder(hub, third, second);
-		assertEquals(5, hub.highestInstalledSlot());
-		assertEquals(1, hub.firstFreeSlot());
+		assertNull(store.installedDiskAt(network, 2));
+		assertDiskOrder(store, network, third, second);
+		assertEquals(5, store.highestInstalledSlot(network));
+		assertEquals(1, store.firstFreeSlot(network));
 
-		assertTrue(hub.installDiskAt(2, first));
-		assertDiskOrder(hub, third, first, second);
-		ItemStack highest = hub.removeHighestInstalledDisk();
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(network, 2, first));
+		assertDiskOrder(store, network, third, first, second);
+		ItemStack highest = store.removeHighestDisk(network);
 		assertTrue(ItemStack.matches(second, highest));
-		assertNull(hub.getInstalledDiskAt(5));
-		assertEquals(2, hub.highestInstalledSlot());
-		assertDiskOrder(hub, third, first);
+		assertNull(store.installedDiskAt(network, 5));
+		assertEquals(2, store.highestInstalledSlot(network));
+		assertDiskOrder(store, network, third, first);
 	}
 
-	private static void assertDiskOrder(StorageHubBlockEntity hub, ItemStack... expected) {
-		List<ItemStack> installed = hub.getInstalledDisks();
+	private static void assertDiskOrder(DiskStore store, UUID networkId, ItemStack... expected) {
+		List<ItemStack> installed = store.installedDisks(networkId);
 		assertEquals(expected.length, installed.size());
 		for (int index = 0; index < expected.length; index++) {
 			assertTrue(ItemStack.matches(expected[index], installed.get(index)));

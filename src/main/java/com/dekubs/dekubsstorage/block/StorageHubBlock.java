@@ -1,7 +1,6 @@
 package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.network.StorageError;
-import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import java.util.UUID;
@@ -35,7 +34,13 @@ public class StorageHubBlock extends BaseEntityBlock {
 	@Override
 	public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity by, ItemStack itemStack) {
 		if (level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub) {
-			hub.initializeForPlacement(by instanceof Player player ? player.getUUID() : null);
+			UUID networkId = hub.initializeForPlacement();
+			if (level instanceof ServerLevel serverLevel) {
+				DiskStore.get(serverLevel).getOrCreateNetwork(
+					networkId,
+					by instanceof Player player ? player.getUUID() : null
+				);
+			}
 		}
 	}
 
@@ -70,23 +75,16 @@ public class StorageHubBlock extends BaseEntityBlock {
 		if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
 			return InteractionResult.PASS;
 		}
-		if (!hub.isOwnedBy(player.getUUID())) {
+		DiskStore store = DiskStore.get(serverLevel);
+		UUID networkId = ensureNetwork(store, hub);
+		if (!store.isOwnedBy(networkId, player.getUUID())) {
 			return deny(player, StorageError.NOT_OWNER);
 		}
-		UUID networkId = hub.ensureNetworkId();
-		DiskStore store = DiskStore.get(serverLevel);
 		ItemStack disk = itemStack.copyWithCount(1);
-		DiskStore.InstallResult result = store.installDisk(networkId, disk);
+		int targetSlot = store.firstFreeSlot(networkId);
+		DiskStore.InstallResult result = store.installDisk(networkId, targetSlot, disk);
 		if (result != DiskStore.InstallResult.SUCCESS) {
 			return deny(player, mapInstallError(result));
-		}
-		int targetSlot = hub.firstFreeSlot();
-		if (!hub.installDiskAt(targetSlot, disk)) {
-			UUID diskId = disk.get(ModComponents.DISK_ID);
-			if (diskId != null) {
-				store.removeDisk(networkId, diskId);
-			}
-			return deny(player, StorageError.INVALID_REQUEST);
 		}
 		itemStack.shrink(1);
 		return InteractionResult.SUCCESS;
@@ -107,23 +105,18 @@ public class StorageHubBlock extends BaseEntityBlock {
 			if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
 				return InteractionResult.PASS;
 			}
-			if (!hub.isOwnedBy(player.getUUID())) {
+			DiskStore store = DiskStore.get(serverLevel);
+			UUID networkId = ensureNetwork(store, hub);
+			if (!store.isOwnedBy(networkId, player.getUUID())) {
 				return deny(player, StorageError.NOT_OWNER);
 			}
 			if (player.getInventory().getFreeSlot() == -1) {
 				return deny(player, StorageError.INVENTORY_FULL);
 			}
-			UUID networkId = hub.ensureNetworkId();
-			ItemStack removed = hub.removeHighestInstalledDisk();
+			ItemStack removed = store.removeHighestDisk(networkId);
 			if (removed == null) {
 				return deny(player, StorageError.NO_DISKS);
 			}
-			DiskStore store = DiskStore.get(serverLevel);
-			UUID diskId = removed.get(ModComponents.DISK_ID);
-			if (diskId != null) {
-				store.removeDisk(networkId, diskId);
-			}
-			store.refreshSummary(removed);
 			player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
 			return InteractionResult.SUCCESS;
 		}
@@ -134,18 +127,25 @@ public class StorageHubBlock extends BaseEntityBlock {
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
 		}
-		if (!(level instanceof ServerLevel)) {
+		if (!(level instanceof ServerLevel serverLevel)) {
 			return InteractionResult.PASS;
 		}
 		if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
 			return InteractionResult.PASS;
 		}
-		if (!hub.isOwnedBy(player.getUUID())) {
+		DiskStore store = DiskStore.get(serverLevel);
+		UUID networkId = ensureNetwork(store, hub);
+		if (!store.isOwnedBy(networkId, player.getUUID())) {
 			return deny(player, StorageError.NOT_OWNER);
 		}
-		hub.ensureNetworkId();
 		player.openMenu(hub);
 		return InteractionResult.SUCCESS;
+	}
+
+	private static UUID ensureNetwork(DiskStore store, StorageHubBlockEntity hub) {
+		UUID networkId = hub.ensureNetworkId();
+		store.getOrCreateNetwork(networkId, null);
+		return networkId;
 	}
 
 	private static InteractionResult deny(Player player, StorageError error) {
@@ -158,6 +158,7 @@ public class StorageHubBlock extends BaseEntityBlock {
 			case SUCCESS -> StorageError.NONE;
 			case INVALID_DISK -> StorageError.INVALID_DISK;
 			case ALREADY_INSTALLED -> StorageError.ALREADY_INSTALLED;
+			case SLOT_OCCUPIED, SLOT_EMPTY, INVALID_SLOT, NETWORK_MISSING -> StorageError.INVALID_REQUEST;
 		};
 	}
 }
