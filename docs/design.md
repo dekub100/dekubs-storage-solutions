@@ -4,16 +4,16 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 
 ## Overview
 
-- One block, the **Storage Hub**, is the whole network. Each placed hub has its own network UUID and an owner UUID.
-- Installed disks live in fixed slots on the hub block entity, stored as a sorted slot map. There is no fixed disk slot count.
-- Disk contents live in server-wide `SavedData` keyed by disk UUID. A disk item carries its UUID and a derived tooltip summary as data components.
+- One block, the **Storage Hub**, is the whole network. Each placed hub has its own network UUID; its owner, optional name, access map and installed disks live in a `NetworkRecord` in saved data.
+- Installed disks live in fixed slots inside the network record, stored as a sorted slot map. There is no fixed disk slot count.
+- Disk contents and network records live in one server-wide saved-data entry: disk records keyed by disk UUID and network records keyed by network UUID. A disk item carries its UUID and a derived tooltip summary as data components.
 - The network view is the aggregate of every installed disk. Each disk keeps its own item map and capacity.
 - The client screen renders a searchable, paged grid and a paged disk bay from server-sent pages. They are not made of fixed container slots. Player inventory slots are normal menu slots.
 
 ## Invariants
 
 1. **The server is the source of truth.** The client sends requests containing a network ID, a normalized item key with count 1, and an amount. The server checks menu state, ownership, bounds and capacity, then performs the action.
-2. **One copy of the truth.** Storage consists of the `SavedData` records plus the disk items installed in hub block entities. Grid pages, totals, tooltips and caches are derived. The planned network record stage moves the installed disk list into saved data too, leaving hub block entities with only a network reference.
+2. **One copy of the truth.** `SavedData` is the one copy of the truth: disk records and network records in one server-wide saved-data entry, including each network's installed disk stacks. Hub block entities only hold a network reference. Grid pages, totals, tooltips and caches are derived.
 3. **A disk UUID can be installed in at most one hub at a time.** Installing a disk that is already installed elsewhere is refused.
 4. **Deposits fill disks in slot order; withdrawals drain in slot order.** Each disk respects its own capacity.
 5. **Removing a disk needs no overflow handling and never shifts other disks.** Its slot becomes empty and its items leave the network with it.
@@ -27,8 +27,11 @@ This document describes how the mod is intended to work. It covers V1 and the ma
 
 ```text
 DiskRecord      capacity: int, items: list of (ItemStack count 1, count int)
-SavedData       Map<UUID, DiskRecord> records plus a network-to-installed-disks map
-HubBlockEntity  networkId: UUID, owner: UUID, disks: sorted map<slot index, ItemStack>
+NetworkRecord   id: UUID, optional owner, optional name, access map<player UUID, role>,
+                disks: sorted map<slot index, ItemStack>
+DiskStore       one SavedData entry with disk records keyed by disk UUID and network records
+                keyed by network UUID, plus a derived reverse disk-to-network lookup
+HubBlockEntity  networkId: UUID only
 DiskSummary     derived component(capacity, stored) for tooltips
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
 Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
@@ -62,11 +65,11 @@ Storing disk contents in world-level `SavedData` instead of inside the hub block
 
 ### Storage Hub block entity
 
-- Stores its network UUID, owner UUID and a sorted map from fixed slot index to installed disk stack. Totals and aggregates are derived at runtime, not persisted. This changes in the planned network record stage: owner and installed disks move into a `NetworkRecord` in saved data, and the block entity keeps only the network UUID.
-- Disks are saved as sparse `(slot, disk)` entries, so removing one disk leaves a hole instead of shifting the others. Totals and aggregates still read disks in ascending slot order.
+- Stores only its network UUID. Owner, optional name, access map and the sorted map from fixed slot index to installed disk stack live in the `NetworkRecord` in saved data. Totals and aggregates are derived at runtime, not persisted.
+- Installed disks are saved in the network record as sparse `(slot, disk)` entries, so removing one disk leaves a hole instead of shifting the others. Totals and aggregates still read disks in ascending slot order, and operations work from the network UUID without loading the hub chunk.
 - The bay has 18 fixed slots per page and always keeps one empty trailing page after the last occupied page, so a disk can be placed on the next page even when earlier pages have holes. Removing the last disk on a higher page removes the old trailing page.
-- On placement, the hub receives a new network UUID and the placing player as owner.
-- Breaking the hub drops the block item and every installed disk. The disks keep their contents. The network record is removed.
+- On placement, the hub receives a new network UUID and a network record is created with the placing player as owner. Command-placed hubs without an owner lazily create an ownerless record when first used and stay inert.
+- Breaking the hub drops the block item and every installed disk. The disks keep their contents. The network record is removed, and non-empty disk records remain as orphans until cleaned up.
 - Only valid storage disks can be installed. A disk already installed in another hub is refused, checked by disk UUID. A missing disk UUID is assigned server-side on first install. Right-clicking a hub with a disk installs it into the first free slot; sneak-right-clicking with an empty hand removes the highest occupied slot.
 - Creative-mode copies of a disk item share a disk UUID and therefore share one record. Regenerating the UUID on creative clone is a possible later safeguard.
 
@@ -110,7 +113,7 @@ Server to client messages include:
 Server checks for every request:
 
 - The player still has the hub menu open, or later holds a valid wireless terminal for the requested network.
-- The player is the owner, or is on the access list once sharing exists.
+- The player is the owner, or has a role on the access map once sharing exists.
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
 
@@ -124,8 +127,8 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 - Hubs placed by commands such as `/setblock` without an owner stay inert. Placing a hub with the block item is the supported way to create an owned hub.
 - Installing a disk that is already installed in any hub is refused with a message. Creative-mode copies of a disk share its UUID and record; isolating copies is not planned for V1.
 - Deposits on a hub with no installed disks report "No storage disks installed". A full network reports "Not enough free storage space". Quick-move actions refuse with an inventory-full message instead of dropping overflow.
-- Uninstalled disk records can be inspected with `/dekubs_storage orphans list` and deleted with `/dekubs_storage orphans delete <uuid>`, both requiring gamemaster permission. Typing the full UUID is the confirmation. Deleting a record while a matching disk item still exists means that item starts empty on its next install. There is no automatic prune, because a disk in a chest or unloaded chunk is indistinguishable from a destroyed disk.
-- The network record includes an optional access list field from the start. Sharing can then add players to that list without migrating existing saved data.
+- Uninstalled disk records can be inspected with `/dekubs_storage orphans list` and deleted with `/dekubs_storage orphans delete <uuid>`, both requiring gamemaster permission. Typing the full UUID is the confirmation. Deleting a record while a matching disk item still exists means that item starts empty on its next install. There is no automatic prune, because a disk in a chest or unloaded chunk is indistinguishable from a destroyed disk. `/dekubs_storage networks list` lists existing network records with UUID, owner, display name and installed disk slots.
+- The network record includes an access map from player UUID to role from the start. Sharing can then grant roles to players without migrating existing saved data.
 
 ## Post-V1 design
 
@@ -142,14 +145,15 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ### Network records
 
-The long-term network direction is inspired by Flux Networks: a network is a persistent logical object, and blocks and items are endpoints that refer to it by UUID.
+The long-term network direction is inspired by Flux Networks: a network is a persistent logical object, and blocks and items are endpoints that refer to it by UUID. The network record refactor is implemented.
 
-- A `NetworkStore` saved data holds `NetworkRecord` entries with network ID, owner, display name, ordered installed disk list and an optional access list.
+- One server-wide saved-data entry holds disk records keyed by disk UUID and `NetworkRecord` entries keyed by network UUID, so disk and network changes save and load together. The network record's disk list is the one copy of installed membership; a reverse disk-to-network lookup is rebuilt in memory on load.
+- Each `NetworkRecord` has `id` (network UUID), optional `owner` (absent only for command-placed hubs, which stay inert), optional custom `name` (absent means the translated default, and renaming writes text here later), an `access` map from player UUID to role (empty by default, with full-use sharing added in Stage 8 and more roles possible without changing the save layout), and `disks` as fixed sparse `(slot, disk stack)` entries with holes preserved. The full disk stack lives in the record so endpoints can render the disk bay and drop disks while the hub chunk is unloaded. Fields such as hub position, endpoint lists, colors or timestamps are not stored. Endpoints hold the network UUID themselves.
 - The hub block entity keeps only its network ID. Placement creates the network record, and breaking the hub removes it and drops its installed disks.
 - Endpoints resolve a network by UUID, not by block position, so they work while the hub chunk is unloaded and across dimensions. Planned endpoints are the Storage Hub (anchor and disk bay), the wireless terminal, the wireless access point and later automation targets.
-- Access checks read the network record (owner, later access list) at use time.
+- Access checks read the network record (owner, later access map roles) at use time.
 - For now one hub anchors one network. Multiple hubs or disk bays sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are deliberately out of scope. If multi-hub networks are ever added, the network would survive while at least one hub anchor remains.
-- Network naming, sharing and a management screen can follow after the network record stage. Basic binding stays simple until then.
+- Network naming, sharing and a management screen can follow later. Basic binding stays simple until then.
 - `DiskStore` operations resolve a network's installed disks from the network record instead of receiving them from a hub block entity.
 - No save migration is needed while the mod has no permanent worlds, so the saved-data shape can change freely.
 

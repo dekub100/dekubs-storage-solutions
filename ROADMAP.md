@@ -33,9 +33,9 @@ All viewers stay optional at runtime. No viewer is required to install or play t
 
 ### Network records
 
-Move network identity, owner, name and the ordered installed disk list into server-wide saved data, leaving the hub block entity as a reference to its network. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded.
+Network identity, owner, name, access and the fixed-slot installed disk list live in one server-wide saved-data entry shared with disk records, leaving the hub block entity as a reference to its network. Each network record has an optional owner, an optional custom name (absent means a translated default), a player-to-role access map and fixed-slot disk stacks. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded. Implemented in Stage 5.
 
-The long-term network direction is inspired by Flux Networks: a network is a persistent named object with an owner, access list and storage, and blocks and items are endpoints bound to it by UUID. For now one hub anchors one network. Multiple hubs sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are not planned. A network management screen can come later. No save migration is planned; the mod has no permanent worlds yet.
+The long-term network direction is inspired by Flux Networks: a network is a persistent named object with an owner, access map and storage, and blocks and items are endpoints bound to it by UUID. For now one hub anchors one network. Multiple hubs sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are not planned. A network management screen can come later. No save migration is planned; the mod has no permanent worlds yet.
 
 ### Wireless terminal
 
@@ -47,7 +47,7 @@ A placeable second block that lets you insert items into a bound network from an
 
 ### Sharing
 
-Allow specific players to access a network. V1 networks are owner-only; the network record will carry an optional access list from the start so sharing does not need a data migration.
+Allow specific players to access a network. V1 networks are owner-only; the network record already carries a player-to-role access map from Stage 5, so sharing does not need a data migration.
 
 ### Hopper and pipe automation
 

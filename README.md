@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete and tested in a development server and client. Crafting grid and recipe viewer transfer are implemented. Not yet released.
+**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer and the network record refactor are implemented. Not yet released.
 
 ## Features
 
@@ -14,7 +14,7 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 - **Searchable item grid:** search by item name, item ID or `@namespace` such as `@dekubs`, browse a paged grid with counts, and withdraw stacks or single items.
 - **Independent networks:** every placed hub is its own network, owned by the player who placed it. Disks themselves are not owner-locked.
 - **Crafting grid:** manual 3x3 crafting grid and result slot in the hub screen. Ingredients fill from network storage first, then the player inventory, and crafting leftovers return to storage. Optional recipe viewer transfer fills the grid from EMI (through PF-EMI), JEI or REI.
-- **Server admin cleanup:** `/dekubs_storage orphans list` lists uninstalled disk records, and `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID.
+- **Server admin commands:** `/dekubs_storage orphans list` lists uninstalled disk records, `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID, and `/dekubs_storage networks list` lists existing networks with owner, name and installed disk slots.
 
 Post-V1 plans, including network records and wireless access, are in [ROADMAP.md](ROADMAP.md).
 
