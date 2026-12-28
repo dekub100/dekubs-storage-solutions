@@ -23,6 +23,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-28 | Stage 6 wireless terminal UI, remote menu and binding APIs on 26.3 | [2026-12-28-stage-6-wireless-terminal-26.3.md](2026-12-28-stage-6-wireless-terminal-26.3.md) |
 | 2026-12-28 | Stage 7 wireless access point block, binding persistence, insert menu and assets on 26.3 | [2026-12-28-stage-7-wireless-access-point-26.3.md](2026-12-28-stage-7-wireless-access-point-26.3.md) |
 | 2026-12-28 | Stage 8 sharing UI, access enforcement and insert-only WAP automation on 26.3 | [2026-12-28-stage-8-sharing-automation-26.3.md](2026-12-28-stage-8-sharing-automation-26.3.md) |
+| 2026-12-28 | Stage 9 QOL: live refresh, recipe book anchoring, sort, IPN locks, rename sync, config and Mod Menu | [2026-12-28-stage-9-qol-26.3.md](2026-12-28-stage-9-qol-26.3.md) |
 
 ## Rules
 
