@@ -262,8 +262,8 @@ Question: which verified 26.3 game APIs, client screen hooks and optional viewer
 - Viewer item sync uses bounded pages of up to 72 entries with request IDs. The screen refreshes the cache on open and when stored totals or capacity change, accumulates pages and updates the menu cache; EMI, JEI, REI and the recipe book read from that cache.
 - Viewer plugins implemented:
   - EMI: `StorageHubEmiPlugin` registers a crafting workstation, a custom `EmiRecipeHandler<StorageHubMenu>` with network-aware inventory, missing-ingredient drawing, server fill payload on craft, a screen bounds provider, exclusion area and generic stack provider.
-  - JEI: `StorageHubJeiPlugin` registers `RecipeTypes.CRAFTING` transfer handler, crafting catalyst, GUI extra area and recipe click area. `StorageHubJeiTransferHandler` sends the fill payload and reports missing input slots.
-  - REI: `StorageHubReiPlugin` registers `BuiltinPlugin.CRAFTING` workstation, transfer handler, focused stack provider, dynamic click area and exclusion zones. `StorageHubReiTransferHandler` highlights missing inputs and sends the fill payload on actual crafting.
+  - JEI: `StorageHubJeiPlugin` registers `RecipeTypes.CRAFTING` transfer handler, crafting catalyst, GUI extra area and recipe click area. `StorageJeiTransferHandler` sends the fill payload and reports missing input slots.
+  - REI: `StorageHubReiPlugin` registers `BuiltinPlugin.CRAFTING` workstation, transfer handler, focused stack provider, dynamic click area and exclusion zones. `StorageReiTransferHandler` highlights missing inputs and sends the fill payload on actual crafting.
 - Loom dependency resolution verified with `clientCompileOnly` and `transitive = false`:
   - PF-EMI `maven.modrinth:TfSvU3a3:3.0.0+26.3+fabric`.
   - JEI `mezz.jei:jei-26.3-common-api:31.25.0.136` and `mezz.jei:jei-26.3-fabric-api:31.25.0.136`.
@@ -271,21 +271,21 @@ Question: which verified 26.3 game APIs, client screen hooks and optional viewer
   - REI API also needed `me.shedaniel.cloth:basic-math:0.6.1` for `me.shedaniel.math.Rectangle` and `dev.architectury:architectury-fabric:22.0.3` for `CompoundEventResult`; adding `dev.architectury:architectury:22.0.3` (pom only) alone was not enough.
   - The built jar contains only mod classes and resources; viewer classes are not bundled. JEI API reports its old boolean `transferRecipe` overload as deprecated for removal in `31.25.0.136`; it is still present and used for now.
 - Added 9 `CraftingFillPlannerTest` tests (including max-craft filling) and payload codec/error translation checks. `./gradlew build` and `./gradlew test` pass with 50 tests. Headless `./gradlew runServer` boots to `Done` with the new payloads registered.
-- First client test feedback on 2026-12-27: manual crafting and EMI recipe fill worked, but the owner wanted crafting below the storage grid rather than to the right, wanted EMI shift-click fill to fill the maximum craftable count instead of one recipe, and saw the recipe book disappear after clicking an uncraftable recipe. The layout, max-craft flag and recipe book mode fixes above address those items.
+- First client test feedback on 2026-12-27: manual crafting and EMI recipe fill worked, but the maintainer wanted crafting below the storage grid rather than to the right, wanted EMI shift-click fill to fill the maximum craftable count instead of one recipe, and saw the recipe book disappear after clicking an uncraftable recipe. The layout, max-craft flag and recipe book mode fixes above address those items.
 
 ## Compact layout follow-up (2026-12-27)
 
-- The owner reviewed the 376 x 360 layout and supplied a compact rough redesign. The final texture and logical canvas are 248 x 348, still built from the existing 18 x 18 slot frame tiles and flat grey panel style.
+- The maintainer reviewed the 376 x 360 layout and supplied a compact rough redesign. The final texture and logical canvas are 248 x 348, still built from the existing 18 x 18 slot frame tiles and flat grey panel style.
 - New layout positions: search bar at `(16, 6)` size 216 x 14; header row at y 26 with sort button `(16, 26)` size 70 x 14, grid previous button `(88, 26)` size 14 x 14, page plate centered at x 133, grid next button `(164, 26)` size 14 x 14, and `Disks` label at `(196, 29)`. Storage grid 9 x 8 starts at `(16, 46)`; disk bay 2 x 9 starts at `(196, 46)`; disk pager arrows are at `(196, 212)` and `(215, 212)` size 17 x 14 with the page plate at y 232. Crafting grid starts at `(16, 202)`, result slot at `(96, 220)`, recipe book button at `(136, 219)` size 20 x 18, and the crafting arrow is drawn by code at `(75, 223)`. Player inventory is at `(16, 260)` with hotbar at y 318. Capacity readout is right-aligned under the storage grid at x 178, y 191 in a dedicated row between the grid and the crafting row, so it is aligned with the grid edge, sits next to the storage area and is clear of the crafting grid, disk bay and inventory. The status line stays at the bottom center.
 - The title and inventory label are omitted from the screen by overriding `extractLabels`; `Disks` is the only section label. Page labels use the compact `Page x/y` wording so the grid plate fits between its 14-pixel arrow buttons. The header `Previous` and `Next` text buttons were replaced with `<` and `>` arrow glyphs. The dark button frames in the preview were mockup styling only; the screen keeps vanilla button widgets for now.
 - With a 348-pixel height the panel fits 1:1 at GUI scale 3 on a 1080p display with the 4-pixel screen margin. Fit scaling still applies at larger effective GUI scales.
 - `./gradlew build` and `./gradlew test` pass after the layout change. Headless server boot is unchanged because no menu payload, block entity or saved data shapes changed.
-- Owner client re-check still needed: new layout at GUI scales 1 to 4, capacity text placement, recipe book button placement beside the crafting area, recipe book overlay alignment, and viewer click areas/stations.
+- Follow-up: the new layout, capacity placement, recipe book button and overlay alignment, and viewer areas were checked in later client passes.
 
-## Open items
+## Verification status
 
-- Re-verify in the owner's client: compact 248 x 348 layout and texture at GUI scales 1 to 4, capacity text placement, recipe book button placement and overlay alignment, EMI shift-click max fill, recipe book staying open after clicking an uncraftable or craftable recipe, EMI/JEI/REI missing-ingredient highlight, station display, focused stack and click area, and startup with no viewer installed.
-- Recipe book craftable highlighting may need a manual refresh trigger when viewer pages arrive, because `RecipeBookComponent` only refreshes stacked contents when inventory change counters advance; verify in the owner's client.
+- Client checks passed for the compact 248 x 348 layout, recipe book anchoring and EMI max-craft fill on 2026-12-27 and 2026-12-28. This note does not record separate JEI or REI client checks.
+- Recipe book craftable highlighting worked in later client passes without a manual refresh trigger.
 - Revisit the deprecated JEI transfer method if a later JEI API version removes it.
 
 Last verified: 2026-12-27

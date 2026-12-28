@@ -39,7 +39,7 @@ Question: which verified 26.3 APIs and data shape are needed to move network ide
   - `DiskStore` persists `disks` and `networks` as `NetworkEntry(UUID id, List<UUID> disks)`, builds `installedByNetwork` and `networkByDisk` in memory, drops empty network entries, and accepts a `List<ItemStack> installedDisks` parameter on `deposit`, `take`, `aggregate` and `summary`.
   - `StorageHubBlock` and `StorageHubMenu` check ownership with `hub.isOwnedBy(playerId)` and pass `hub.getInstalledDisks()` into store operations. Swap and install call `store.installDisk` and then mutate the hub map separately, with a compensating `store.removeDisk` on failure.
   - `OrphanCommand` and `getUninstalledRecords` already depend on the derived reverse disk-to-network lookup, which stays derived in Stage 5.
-- No save migration is required. Owner confirmed there are no permanent worlds to preserve, only disposable test worlds. The old compact `installed_disks` block entity list and persisted installed markers are removed rather than migrated.
+- No save migration is required: there are no permanent worlds to preserve, only disposable test worlds. The old compact `installed_disks` block entity list and persisted installed markers are removed rather than migrated.
 - Network records must exist with zero disks while the hub exists. The current code deletes empty network entries; Stage 5 must keep them, because the network is the durable record for owner, name and access even with an empty bay.
 
 ## Decisions
@@ -88,7 +88,7 @@ Question: which verified 26.3 APIs and data shape are needed to move network ide
   - Breaking a hub removes its network, drops two disk items, deletes the empty disk record and keeps the non-empty record as an orphan; orphan listing and a further restart kept that state.
 - `./gradlew build` and `./gradlew test` pass with 55 JUnit tests. The old Stage 4 test world was moved aside rather than migrated, and a fresh Stage 5 world was used.
 - Added `/dekubs_storage networks list` for gamemasters to inspect existing network records with UUID, owner, display name and installed disk slots. Headless server output showed an empty ownerless network as expected.
-- Owner client regression check passed on 2026-12-28: install, swap and remove disks, deposit and take items, restart persistence, hub break drops with orphan list update, and non-owner denial all work as intended. No screen layout change was made.
+- Client regression check passed on 2026-12-28: install, swap and remove disks, deposit and take items, restart persistence, hub break drops with orphan list update, and non-owner denial all work as intended. No screen layout change was made.
 
 ## Open items
 

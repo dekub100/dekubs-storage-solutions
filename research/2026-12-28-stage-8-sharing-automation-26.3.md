@@ -66,8 +66,8 @@ Question: which verified 26.3 APIs are needed to add owner-managed network shari
 
 ## Decisions
 
-- Owner confirmed 2026-12-28: sharing uses an in-game UI, not a command. Commands stay for gamemasters (orphan and network listing).
-- Owner confirmed 2026-12-28: the Wireless Access Point is the only automation insert interface. The Storage Hub is the main block and disk bay only; do not expose a hub `ItemStorage` or automation slot.
+- Confirmed 2026-12-28: sharing uses an in-game UI, not a command. Commands stay for gamemasters (orphan and network listing).
+- Confirmed 2026-12-28: the Wireless Access Point is the only automation insert interface. The Storage Hub is the main block and disk bay only; do not expose a hub `ItemStorage` or automation slot.
 - Sharing UI:
   - Add a small `Share` button in the screen header area (right of the search bar) on both the hub and terminal screens, visible only when the server state marks the viewer as the network owner. Shared friends do not see it.
   - Clicking `Share` opens a dedicated client `ShareManagementScreen` over the open storage screen. It lists shared players with pagination, provides a player-name field with an `Add` button, and a `Remove` button per shared player. Closing it returns to the storage screen.
@@ -85,7 +85,7 @@ Question: which verified 26.3 APIs are needed to add owner-managed network shari
   - Extend model tests for access map grant/revoke, `FULL` access, owner exclusion and codec round-trip; update access validation tests.
   - Add payload codec tests for share payloads and `canManageShares`; update existing state payload constructors/oversize prefix bytes.
   - Add JUnit tests for the insert-only WAP storage using `Transaction.openOuter`, including successful commit deposit, partial insertion when capacity is limited, abort rollback, unbound/disconnected networks and extraction returning zero.
-- Docs and status: update `PLAN.md`, `ROADMAP.md`, `docs/design.md`, `.local/notes/docs/agents/architecture.md` and `work.md` after implementation and client verification, following the existing stage pattern.
+- Docs: update `ROADMAP.md`, `docs/design.md` and research notes after implementation and client verification.
 
 ## Resolved during implementation (2026-12-28)
 
@@ -96,16 +96,18 @@ Question: which verified 26.3 APIs are needed to add owner-managed network shari
 - `WirelessAccessPointItemStorage` is registered with `ItemStorage.SIDED.registerForBlockEntity` only for the WAP block entity. It extends `SnapshotParticipant`, accepts up to current free capacity minus pending transaction amounts, and applies pending deposits through `DiskStore.deposit` on `onFinalCommit`; aborted transactions restore pending state without touching saved data.
 - Added 6 JUnit tests (73 total) covering access map grant/revoke and codec persistence, shared validation, share payload codecs, `canManageShares` codec, and automation commit, partial capacity, abort, missing network and item component preservation.
 - `./gradlew build`, `./gradlew test` (73 tests) and headless `./gradlew runServer` pass with no errors. No temporary debug command was needed.
-- Owner confirmed 2026-12-28 that sharing uses an in-game UI and that the access point is the only automation insert interface; the hub has no automation storage.
+- Confirmed 2026-12-28 that sharing uses an in-game UI and that the access point is the only automation insert interface; the hub has no automation storage.
 
 ## Follow-up after client report (2026-12-28)
 
-- Owner confirmed sharing works perfectly with no problems.
+- Client verification confirmed sharing works with no problems.
 - Hopper insertion was landing in the WAP insert slot and not reaching the network. Root cause verified in Fabric API `HopperBlockEntityMixin`: hopper insert/extract hooks return early when vanilla `getAttachedContainer` or `getSourceContainer` finds a `Container`. Because `WirelessAccessPointBlockEntity` implemented `Container`, vanilla hopper interaction took over the slot and bypassed `ItemStorage.SIDED` entirely.
-- Fix: `WirelessAccessPointBlockEntity` no longer implements `Container`. It holds an internal `SimpleContainer` field for the one-slot menu, delegates its helper methods to that container, and overrides `preRemoveSideEffects` to drop leftovers when broken. The explicit `ItemStorage.SIDED` provider now handles hopper and pipe insertion into the bound network, and extraction remains disabled. Added a regression assertion that the block entity is not a `Container`. Recorded in `.local/notes/docs/agents/gotchas.md` entry 4.
-- The hub still has no automation interface, as confirmed by the owner (it should refuse hopper input). `./gradlew test` passes with 73 tests; rebuild and retest hopper feeding after this fix.
+- Fix: `WirelessAccessPointBlockEntity` no longer implements `Container`. It holds an internal `SimpleContainer` field for the one-slot menu, delegates its helper methods to that container, and overrides `preRemoveSideEffects` to drop leftovers when broken. The explicit `ItemStorage.SIDED` provider now handles hopper and pipe insertion into the bound network, and extraction remains disabled. Added a regression assertion that the block entity is not a `Container`. Recorded as a follow-up fix in this note.
+- The hub still has no automation interface, as confirmed during client testing: hopper input to the hub is refused and hopper feeding into a bound access point works after the fix. `./gradlew test` passes with 73 tests.
 
-## Open items
+## Verification status
 
-- Client verification of sharing UI layout, name lookup feedback, sharing/unsharing with a second player, shared deposit/withdraw/craft/terminal/WAP flows, and hopper feeding a bound WAP in a real world.
-- Retest hopper feeding a bound WAP after removing `Container` from the WAP block entity.
+- Resolved 2026-12-28: client verification passed for sharing UI layout, name lookup feedback, sharing and unsharing with a second player, shared deposit, withdraw, craft, terminal and access point flows, and hopper feeding a bound access point in a real world.
+- Resolved 2026-12-28: hopper feeding a bound access point was retested after removing `Container` from the access point block entity, including blocked extraction and no hopper input to the hub.
+
+Last verified: 2026-12-28

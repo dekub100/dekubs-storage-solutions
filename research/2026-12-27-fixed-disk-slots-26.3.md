@@ -34,6 +34,8 @@ Question: how should fixed-position disk slots persist, move disks through the c
 - Quick-move storage grid takes compute inventory capacity first and take at most that amount, leaving the rest stored, and refuse with `INVENTORY_FULL` when capacity is zero. Sneak-right-click hub disk removal refuses with the same message when the main inventory has no free slot. No quick-move path relies on `placeItemBackInInventory` to drop overflow.
 - Remove the install button and its payload. Remove the type count from the disk bay header, disk tooltips, `DiskSummary`, summary state and the "No disks" empty-bay message.
 
-## Open items
+## Verification
 
-- Owner client check after implementation: click pickup and placement, swap, fixed positions across removal, paging with holes, closing with a disk on the cursor, tooltips without the type line and the header without "Types:".
+- Covered by later client passes: disk pickup and placement, swap, fixed positions across removal, paging with holes, closing with a disk on the cursor, tooltips without the type line and the header without "Types:".
+
+Last verified: 2026-12-27

@@ -1,6 +1,6 @@
 # Design
 
-This document describes how the mod is intended to work. It covers V1 and the main design choices for features planned after V1. Implementation details are checked against Minecraft 26.3 sources first and recorded in [research/](../research/).
+This document describes how the mod works. It covers the V1 storage core and the implemented post-V1 features, plus design notes for possible later work. Implementation details are checked against Minecraft 26.3 sources first and recorded in [research/](../research/).
 
 ## Overview
 
@@ -45,8 +45,8 @@ Aggregate view  computed on demand across installed disks (Stage 2; server cache
 - A tier definition is an entry with an ID, capacity, item and display name. V1 registers five tiers: 1,000, 5,000, 25,000, 100,000 and 250,000 items. Adding more tiers is additive and does not touch storage logic.
 - Capacity counts total individual items. There is no per-disk item type limit.
 - A `DiskRecord` stores capacity and item entries. It has no owner field.
-- Empty records can be created lazily on first use and removed when a disk is destroyed while empty.
-- A `DiskRecord` for a destroyed disk item stays in saved data until an admin removes it. This is a known trade-off of the single-store design and acceptable for a small server.
+- Empty records can be created lazily on first use and are removed when their disk leaves a hub while empty.
+- A non-empty `DiskRecord` for a disk item that is later destroyed stays in saved data until an admin removes it. This is a known trade-off of the single-store design and acceptable for a small server.
 
 ### Recipes and upgrades
 
@@ -55,14 +55,14 @@ Aggregate view  computed on demand across installed disks (Stage 2; server cache
 - The upgrade result copies the source disk item's component patch, so `disk_id`, custom name and other components carry over to the new tier. The recipe preview updates `disk_summary` only; it never touches saved data.
 - When the crafted result is actually taken, `DiskItem.onCraftedPostProcess` raises the existing `DiskRecord` capacity to the new tier without moving or rewriting its items. Fresh disks without a `disk_id` get their record and tier capacity on first install as usual.
 - Recipe unlock advancements exist for all seven recipes. The custom recipe serializer is registered in common init and synchronized with Fabric's recipe sync API so clients and recipe viewers can decode it.
-- Storage Chip and Storage Disk (Tier 5) use placeholder item textures for now.
+- All current item, block and GUI textures are placeholders and may change before release.
 
 ### Why world-level saved data
 
 Storing disk contents in world-level `SavedData` instead of inside the hub block entity has three benefits:
 
 - Disks keep their contents when removed and moved to another hub.
-- A later wireless terminal can access the data even when the hub's chunk is unloaded.
+- The wireless terminal and wireless access point can access the data even when the hub's chunk is unloaded.
 - One place owns the item counts, which makes duplication bugs much less likely.
 
 ### Storage Hub block entity
@@ -107,18 +107,20 @@ Client to server requests include:
 - Deposit carried requests with network ID and amount; the server reads the carried stack and clamps to its count and available network space.
 - Deposit inventory requests with network ID and a bounded 27-bit main-inventory skip mask from IPN locks; the server loops only main inventory slots, skips masked slots and the open terminal guard, and leaves leftovers in place.
 - Rename network requests with network ID and a bounded name string; the server accepts only from the owner. Empty name resets to the default.
+- Share list requests with network ID; share add requests with network ID and a bounded player name; share remove requests with network ID and player UUID. All require an open matching storage menu and network ownership, and return a refreshed share list.
 - Install disk requests with network ID and target slot index; the server reads the carried stack and installs or swaps at that slot.
 - Remove disk requests with network ID, disk UUID and named mode (`CURSOR` or `QUICK_MOVE`). The server picks the disk up onto the cursor or, when there is a free inventory slot, quick-moves it to the player inventory. A full inventory refuses the quick-move without removing the disk.
 - Fill recipe requests with network ID, recipe identifier and a max-craft flag. The server validates the menu and recipe, plans ingredient pulls from network storage first and player inventory second, and fills the grid atomically or returns a missing-ingredient error.
 - Viewer item page requests with network ID, request ID and page number. The server returns bounded pages of all unfiltered aggregated items so viewers and the recipe book can preview recipes using network contents.
 
-Shared storage and crafting requests serve both the hub and terminal menus. Disk bay requests are accepted only from the hub menu.
+Shared storage, crafting and share requests serve both the hub and terminal menus. Disk bay requests are accepted only from the hub menu.
 
 Server to client messages include:
 
-- Bounded state snapshots with request ID echo, query, sort, accepted pages, disk bay page count, grid entries, disk bay entries with slot positions, total entries, stored capacity and total capacity. Grid entries are capped at 72 and disk bay entries at 18. Terminal menus send an empty disk bay list.
+- Bounded state snapshots with request ID echo, query, sort, accepted pages, disk bay page count, grid entries, disk bay entries with slot positions, total entries, stored capacity, total capacity and whether the viewer can manage shares. Grid entries are capped at 72 and disk bay entries at 18. Terminal menus send an empty disk bay list.
 - Live refresh: storage mutations mark their network changed, and the server sends a fresh state snapshot to players with a matching open storage menu at a bounded tick interval. Changes are coalesced while waiting for the interval; idle menus receive no packets.
 - Network names for the client tooltip cache, sent on join and after any rename.
+- Share list responses with network ID, custom network name, bounded shared-player entries and an error or status code.
 - Bounded viewer item pages with request ID echo, page numbers, total pages, totals and at most 72 grid entries.
 - Action results with success flag and error code.
 
@@ -140,10 +142,12 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 - Installing a disk that is already installed in any hub is refused with a message. Creative-mode copies of a disk share its UUID and record; isolating copies is not planned for V1.
 - Deposits on a hub with no installed disks report "No storage disks installed". A full network reports "Not enough free storage space". Quick-move actions refuse with an inventory-full message instead of dropping overflow.
 - Uninstalled disk records can be inspected with `/dekubs_storage orphans list` and deleted with `/dekubs_storage orphans delete <uuid>`, both requiring gamemaster permission. Typing the full UUID is the confirmation. Deleting a record while a matching disk item still exists means that item starts empty on its next install. There is no automatic prune, because a disk in a chest or unloaded chunk is indistinguishable from a destroyed disk. `/dekubs_storage networks list` lists existing network records with UUID, owner, display name and installed disk slots.
-- The network record includes an access map from player UUID to role. Owners manage it with the Share button on the hub or terminal screen, which opens a small sharing screen for adding players by name and removing them, plus a network name field and Rename button. Renaming is owner-only, bounded in length, and an empty name resets to the translated default. Shared players get the `FULL` role, which shares all storage, crafting, disk bay and endpoint use; sharing management, rename and hub placement rules remain owner-only. No data migration is needed because the map was part of the network record from Stage 5.
+- The network record includes an access map from player UUID to role. Owners manage it with the Share button on the hub or terminal screen, which opens a small sharing screen for adding players by name and removing them, plus a network name field and Rename button. Renaming is owner-only, bounded in length, and an empty name resets to the translated default. Shared players get the `FULL` role, which shares all storage, crafting, disk bay and endpoint use; sharing management, rename and hub placement rules remain owner-only. The network record already carries the access map, so sharing needs no separate save data.
 - The server sends a full map of existing network UUIDs and custom names to clients on join and after each rename. The client keeps this cache to resolve bound terminal and access point tooltips by network UUID, falling back to the cached component on the item if the network is not present. Renamed networks therefore show their new name in every bound item tooltip, including items in chests, without rebinding. A deleted network keeps its last known name in the cache until the client relogs.
 
-## Post-V1 design
+## Post-V1 features
+
+The features in this section are implemented in the current pre-release.
 
 ### Crafting grid and recipe viewers
 
@@ -158,15 +162,15 @@ Stage 2 recomputes aggregation and network summary from the installed disks on e
 
 ### Network records
 
-The long-term network direction is inspired by Flux Networks: a network is a persistent logical object, and blocks and items are endpoints that refer to it by UUID. The network record refactor is implemented.
+The long-term network direction is inspired by Flux Networks: a network is a persistent logical object, and blocks and items are endpoints that refer to it by UUID. The network record refactor is implemented in the current pre-release.
 
 - One server-wide saved-data entry holds disk records keyed by disk UUID and `NetworkRecord` entries keyed by network UUID, so disk and network changes save and load together. The network record's disk list is the one copy of installed membership; a reverse disk-to-network lookup is rebuilt in memory on load.
-- Each `NetworkRecord` has `id` (network UUID), optional `owner` (absent only for command-placed hubs, which stay inert), optional custom `name` (absent means the translated default, and renaming writes text here later), an `access` map from player UUID to role (empty by default, with full-use sharing added in Stage 8 and more roles possible without changing the save layout), and `disks` as fixed sparse `(slot, disk stack)` entries with holes preserved. The full disk stack lives in the record so endpoints can render the disk bay and drop disks while the hub chunk is unloaded. Fields such as hub position, endpoint lists, colors or timestamps are not stored. Endpoints hold the network UUID themselves.
+- Each `NetworkRecord` has `id` (network UUID), optional `owner` (absent only for command-placed hubs, which stay inert), optional custom `name` (absent means the translated default; renaming stores custom text here), an `access` map from player UUID to role (empty by default, with full-use sharing stored as `FULL` entries and more roles possible without changing the save layout), and `disks` as fixed sparse `(slot, disk stack)` entries with holes preserved. The full disk stack lives in the record so endpoints can render the disk bay and drop disks while the hub chunk is unloaded. Fields such as hub position, endpoint lists, colors or timestamps are not stored. Endpoints hold the network UUID themselves.
 - The hub block entity keeps only its network ID. Placement creates the network record, and breaking the hub removes it and drops its installed disks.
 - Endpoints resolve a network by UUID, not by block position, so they work while the hub chunk is unloaded and across dimensions. Endpoints are the Storage Hub (anchor and disk bay), the wireless terminal and the wireless access point, which also exposes the insert-only automation interface.
 - Access checks read the network record (owner or shared `FULL` role) at use time.
 - For now one hub anchors one network. Multiple hubs or disk bays sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are deliberately out of scope. If multi-hub networks are ever added, the network would survive while at least one hub anchor remains.
-- Sharing is managed from the Share button on the hub and terminal screens. Network naming and a broader management screen can follow later. Basic binding stays simple until then.
+- Sharing and network naming are managed from the Share button on the hub and terminal screens. A broader management screen can follow later.
 - `DiskStore` operations resolve a network's installed disks from the network record instead of receiving them from a hub block entity.
 - No save migration is needed while the mod has no permanent worlds, so the saved-data shape can change freely.
 

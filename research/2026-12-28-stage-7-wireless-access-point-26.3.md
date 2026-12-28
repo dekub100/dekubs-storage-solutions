@@ -53,7 +53,7 @@ Question: which verified 26.3 APIs and resource formats are needed for a placeab
   - `StorageHubBlock.useItemOn` treats `BlockItem` as the open-hub path, so normal right-clicking a hub while holding the WAP block item still opens the hub. Sneak-right-clicking skips block hooks and calls the held item's `useOn`; the WAP block item can override `useOn` to bind on a sneak-right-click against a Storage Hub and otherwise delegate to `BlockItem.useOn` for normal placement.
   - `WirelessAccessPointBlockEntity` can store the binding as `boundNetwork`/`boundNetworkName` fields saved in `loadAdditional`/`saveAdditional`, mirror `WirelessTerminalItem.bind` semantics, and expose `applyImplicitComponents`/`collectImplicitComponents` for item component transfer.
 - Recipe, loot table and placeholder assets:
-  - Recipe format is the same shaped recipe JSON with `result.id` and `key` mapping verified in Stage 3. Owner confirmed on 2026-12-28: pattern `IRI / CEC / IRI` with `I` = `minecraft:iron_ingot`, `R` = `minecraft:redstone`, `C` = `dekubs_storage:storage_chip`, `E` = `minecraft:ender_eye`. Add the matching recipe unlock advancement under `data/dekubs_storage/advancement/recipes/wireless_access_point.json` with `has_storage_chip` or a representative ingredient.
+  - Recipe format is the same shaped recipe JSON with `result.id` and `key` mapping verified in Stage 3. Confirmed on 2026-12-28: pattern `IRI / CEC / IRI` with `I` = `minecraft:iron_ingot`, `R` = `minecraft:redstone`, `C` = `dekubs_storage:storage_chip`, `E` = `minecraft:ender_eye`. Add the matching recipe unlock advancement under `data/dekubs_storage/advancement/recipes/wireless_access_point.json` with `has_storage_chip` or a representative ingredient.
   - Block assets follow the hub: `assets/dekubs_storage/blockstates/wireless_access_point.json`, `models/block/wireless_access_point.json` (`minecraft:block/cube_all`), `assets/dekubs_storage/items/wireless_access_point.json` pointing at the block model, and `textures/block/wireless_access_point.png`. The WAP item uses the block item model instead of a generated item model.
   - A simple 176 x 166 container GUI texture with one slot frame plus a title label and standard 36-slot player inventory is enough for the placeholder screen. `AbstractContainerScreen` renders background via `extractBackground(GuiGraphicsExtractor, ...)`; labels render via `extractLabels`. `MenuScreens.register(ModMenus.WIRELESS_ACCESS_POINT, WirelessAccessPointScreen::new)` registers the screen.
 - Access and error handling:
@@ -68,7 +68,7 @@ Question: which verified 26.3 APIs and resource formats are needed for a placeab
 - `WirelessAccessPointMenu` adds insert slot 0 at a sensible top position and the standard 36 player slots. Server-side insert-slot changes call `DiskStore.deposit` with partial acceptance; leftovers stay in the slot. Shift-click from player inventory moves a stack into the insert slot then deposits; shift-click from the insert slot moves leftovers back to the player inventory. Deposit uses the block entity network ID, validates `stillValid`, and leaves the stack untouched when full. No custom payloads are needed.
 - `WirelessAccessPointScreen` is a plain container screen with a placeholder 176 x 166 texture, title label, one insert slot and player inventory. Register it with `MenuScreens`.
 - Shared binding/access helpers are extracted so terminal and WAP both use them; tests cover binding component persistence for the WAP item and block entity, access validation via the shared helper, insert-slot deposit/leftover behavior including partial fill and full network, and implicit component round-trip used by the loot table.
-- Recipe: owner confirmed `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips at left and right center, and an Eye of Ender in the center.
+- Recipe: confirmed `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips at left and right center, and an Eye of Ender in the center.
 
 ## Resolved during implementation (2026-12-28)
 
@@ -77,8 +77,10 @@ Question: which verified 26.3 APIs and resource formats are needed for a placeab
 - The WAP menu uses a plain `MenuType` with the vanilla server `Container` / client `SimpleContainer(1)` constructor split and no custom payloads. `InsertSlot` overrides `setByPlayer` to trigger `depositFromInsertSlot`, and `quickMoveStack` calls it after shift-click merges into the insert slot. Unit tests call the package-private `depositInsertStack` helper for partial fill, full network, missing network and no-disk cases.
 - The client screen registers with `MenuScreens`, uses a generated 176 x 166 placeholder texture, and draws a `Deposit` label next to the slot. The block and item use generated placeholder textures and the standard `cube_all` block model.
 - Headless verification: `./gradlew build` and `./gradlew test` pass with 67 tests. Headless `runServer` boots to `Done` with 1875 advancements loaded and no resource errors. A temporary debug command (removed before the final build) confirmed that the loot table drops a bound access point with both binding components and that the block entity binding and insert-slot stack survive a server restart.
-- Owner client checklist passed on 2026-12-28: recipe availability, placement, binding and overwriting, cross-dimension use, screen behavior, insert-slot deposits and leftovers, persistence across restarts, breaking drops keeping the binding, and all refusal cases worked.
+- Client checklist passed on 2026-12-28: recipe availability, placement, binding and overwriting, cross-dimension use, screen behavior, insert-slot deposits and leftovers, persistence across restarts, breaking drops keeping the binding, and all refusal cases worked.
 
 ## Open items
 
 - None.
+
+Last verified: 2026-12-28

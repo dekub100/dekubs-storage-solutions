@@ -62,7 +62,9 @@ Re-check a newer commit when a reference is needed again, and update this table.
 - Read Tom's Simple Storage crafting grid and 26.3 recipe APIs before implementing the crafting grid.
 - When reading, record exact file paths, branch and commit SHA in a research note.
 
-## Open items
+## Open items at the time
+
+The reference inspections below were completed during later stage research; see [2026-12-27-stage-2-screen-and-payloads-26.3.md](2026-12-27-stage-2-screen-and-payloads-26.3.md).
 
 - Inspect the Tom's Simple Storage `26.3` source tree and record file paths for the terminal screen, menu, item list sync and crafting grid.
 - Inspect Refined Storage 2 `develop` paths for disk item data, disk drive, grid sync and query parser; record the commit checked.

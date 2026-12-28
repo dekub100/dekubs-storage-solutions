@@ -20,6 +20,8 @@ Question: how does vanilla 26.3 highlight hovered empty slots, and which sprites
 - Change `StorageHubScreen` custom grid and disk bay hover rendering to use the vanilla back/front slot highlight sprites for every cell under the pointer, including empty cells.
 - Iterate all cells in the page grid (9 x 8) and disk bay (2 x 9) so empty cells use the same back/item/front order as filled cells.
 
-## Open items
+## Verification
 
-- Owner client check: hover empty and filled cells in the storage grid and disk bay and confirm the highlight looks like vanilla inventory slot hover.
+- Covered by later client passes: hover highlights on empty and filled cells in the storage grid and disk bay match vanilla slot hover.
+
+Last verified: 2026-12-27

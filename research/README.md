@@ -28,6 +28,6 @@ Dated notes recording the API, version and behavior checks made before implement
 ## Rules
 
 - One file per topic, named `YYYY-MM-DD-topic.md`.
-- Every note lists source URLs and the branch, commit or page date checked.
+- Every note lists source URLs for external docs, repositories and metadata, or the Minecraft version and source class names checked through Loom. Include the branch, commit or page date checked, and a `Last verified` date.
 - Mark anything not yet verified under Open items. Do not implement from an open item.
 - Re-verify notes when the toolchain or Minecraft version changes, and update the `Last verified` date.

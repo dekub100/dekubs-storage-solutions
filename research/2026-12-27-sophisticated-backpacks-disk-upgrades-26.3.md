@@ -103,7 +103,7 @@ Question: how does Sophisticated Backpacks upgrade an item to the next tier whil
 - Do not mutate `DiskStore` inside `assemble`. A result preview can be assembled repeatedly while the player changes the grid or closes the screen without taking the result. Mutating saved data there would change a disk record even when no disk was crafted.
 - `Ingredient.test(ItemStack)` checks only the item holder set (`input.is(values)`), so a shaped `Ingredient` for `dekubs_storage:disk_tier_1` matches both blank and filled tier 1 disks and cannot validate components. A plain `minecraft:crafting_shaped` recipe therefore cannot preserve disk UUID/items through a JSON result template.
 - Minecraft 26.3 provides vanilla `TransmuteRecipe` (`type: minecraft:crafting_transmute`, for example `lime_shulker_box.json`) and `TransmuteRecipe.createWithOriginalComponents(ItemStackTemplate target, ItemStack input)`, which calls `target.apply(target.count(), input.getComponentsPatch())`. `SmithingTransformRecipe.assemble` uses the same helper. This confirms copying the input component patch into a new item type is a supported 26.3 pattern.
-- Vanilla `crafting_transmute` is not the chosen fit for disk tiers: it is shapeless, allows `material_count` only as a range and displays as a shapeless recipe, so it cannot present the owner's 3x3 ring layout with the previous disk in the center. A custom shaped wrapper gives the required pattern and shaped display.
+- Vanilla `crafting_transmute` is not the chosen fit for disk tiers: it is shapeless, allows `material_count` only as a range and displays as a shapeless recipe, so it cannot present the required 3x3 ring layout with the previous disk in the center. A custom shaped wrapper gives the required pattern and shaped display.
 - `ItemStack.getComponentsPatch()` returns the non-default component patch. `ItemStack.applyComponents(DataComponentPatch)` applies it to the target stack. `ItemStackTemplate.apply(count, patch)` constructs the target item with the patch and validates the result.
 - `CraftingRecipe` is the correct interface for a crafting table recipe; its default `getType()` is `RecipeType.CRAFTING`, so no custom `RecipeType` registration is needed.
 - Fabric 26.3 custom recipe docs verify registration with `Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id, new RecipeSerializer<>(MapCodec, StreamCodec))`. `RecipeSerializer` has a `MapCodec` and a `StreamCodec`. Fabric API also provides `RecipeSynchronization.synchronizeRecipeSerializer(RecipeSerializer<?>)` in `fabric-recipe-api-v1` for syncing custom recipes to clients and recipe viewers.
@@ -139,21 +139,18 @@ Question: how does Sophisticated Backpacks upgrade an item to the next tier whil
 - Preserve the architecture rule that `DiskRecord.capacity` is the stored truth. Do not auto-bump record capacity on install, and do not select capacity only from the tier table. The craft completion helper is the explicit upgrade path.
 - In Stage 4, the in-hub crafting grid must also call the craft completion path (`stack.onCraftedBy(player, count)`, `onCraftedBySystem(level)`, or an explicit `DiskStore` raise) after a successful craft, because calling `assemble` alone will not update the record capacity.
 - No new custom data component is needed for disk upgrades. The existing `disk_id` and derived `disk_summary` are sufficient. Sophisticated Backpacks needed transient components only because it rearranges variable slot layouts; disk capacity changes need no deferred layout pass.
-- Implementation was completed on 2026-12-27 using these decisions. `PLAN.md`, public docs and the tier count were updated at the same time to five tiers.
+- Implementation was completed on 2026-12-27 using these decisions. Public docs and the tier count were updated at the same time to five tiers.
 
 ## Implementation results (2026-12-27)
 
 - Added `DiskUpgradeRecipe` with `ShapedRecipe.MAP_CODEC.xmap` and `ShapedRecipe.STREAM_CODEC.map`, registered as `dekubs_storage:disk_upgrade` in `ModRecipes`, and synchronized with `RecipeSynchronization.synchronizeRecipeSerializer`.
 - `DiskItem.onCraftedPostProcess` raises the existing record capacity through `DiskStore.raiseCapacityForCraft` and refreshes the item summary. `DiskRecord.withCapacity` copies items and rejects capacities below stored count.
 - `DiskUpgradeRecipeTest` verifies blank and filled disk upgrades (preserving `disk_id`, custom name and summary update), wrong disk/material rejection and stream codec round-trip. `StorageModelTest` verifies capacity raise idempotence, summary refresh, codec persistence and shrink rejection.
-- Headless `runServer` loaded all four `disk_upgrade` recipes and all recipe unlock advancements without errors. The first run had a typo in the hub recipe pattern (unused key `C`) which was fixed; the second run was clean. Owner client checks remain listed below.
+- Headless `runServer` loaded all four `disk_upgrade` recipes and all recipe unlock advancements without errors. The first run had a typo in the hub recipe pattern (unused key `C`) which was fixed; the second run was clean. Client checks are summarized below.
 
-## Open items
+## Verification status
 
-- Owner client checklist: all four custom upgrade recipes display as shaped 3x3 rings in the recipe book and EMI, auto-place correctly from the recipe book, and recipe unlock advancements unlock on the expected items.
-- Verify in a real client that a filled disk crafted into the next tier keeps the same `disk_id`, stored items and custom name and shows the new capacity, and that a blank disk without `disk_id` upgrades and installs at the new tier capacity.
-- Verify shift-click crafting table take and crafter block output raise record capacity through `onCraftedPostProcess` in a real server/client session.
-- Verify custom recipe synchronization with the recipe viewer Stage 4 integration (EMI via PF-EMI first, then JEI and REI).
+- Recipe display in the recipe book and EMI, recipe unlock behavior, crafting and disk upgrades were exercised during later client passes. This note does not record a separate crafter-block output check.
 - Re-check the Sophisticated Backpacks `26.3` branch and commit if implementation is revisited after a branch update.
 
 Last verified: 2026-12-27

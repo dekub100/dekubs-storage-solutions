@@ -33,6 +33,8 @@ Question: why did shift-drag quick move stop when IPN was excluded, and how shou
 - Stop tracking on mouse release, button mismatch, shift release, carried stack changes, or a new click.
 - Keep `@IPNIgnore` on the screen and menu so IPN's buttons, hotkeys, overlays and container assumptions stay excluded.
 
-## Open items
+## Verification
 
-- Owner client check: hold shift and left mouse button, drag across multiple player inventory stacks, and confirm each stack deposits into storage or installs a disk without needing individual clicks.
+- Covered by later client passes: shift-drag across multiple player inventory stacks deposits or installs each stack without individual clicks.
+
+Last verified: 2026-12-27

@@ -108,7 +108,9 @@ Decision from this check: support EMI via PF-EMI first, then JEI and REI. All th
 - The "+" button must work with items stored in the network, not just the player inventory, including when the grid is not fully synced to the client. Preview must count network items and highlight missing ingredients when the network lacks one.
 - Add recipe viewer catalyst and station registration so the hub shows up as a crafting station in EMI, JEI and REI.
 
-## Open items
+## Open items at the time
+
+Resolved during Stage 4 implementation; see [2026-12-27-stage-4-crafting-grid-viewers-26.3.md](2026-12-27-stage-4-crafting-grid-viewers-26.3.md).
 
 - Verify exact PF-EMI, JEI and REI dependency coordinates and Gradle configurations when implementing the crafting grid. PF-EMI has no separate API classifier on Modrinth Maven; the full jar contains the API classes. Check whether `compileOnly` directly on the Modrinth Maven artifact works with Loom, and how to add it as a local runtime mod in the dev client only.
 - Verify PF-EMI `3.0.0+26.3+fabric` API signatures against generated 26.3 game sources: `EmiPlugin`, `EmiRegistry`, `EmiRecipeHandler`, `EmiPlayerInventory`, `EmiStack.setAmount` (for counts above 64), `EmiCraftContext`.

@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer, the network record refactor, the wireless terminal, the wireless access point, sharing, access point hopper automation and Stage 9 quality of life features are implemented. Stage 9 is headless-verified and client-verified. Not yet released.
+**Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, network records, the wireless terminal, the wireless access point, sharing, access point hopper automation and quality of life features are implemented. Not yet released.
 
 ## Features
 
@@ -21,7 +21,7 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 - **Server admin commands:** `/dekubs_storage orphans list` lists uninstalled disk records, `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID, and `/dekubs_storage networks list` lists existing networks with owner, name and installed disk slots.
 - **Config:** `config/dekubs_storage.json` tunes max shared players, live refresh toggle and interval, and remembered sort. An optional Mod Menu screen edits the same file.
 
-Post-V1 plans, including network records and wireless access, are in [ROADMAP.md](ROADMAP.md).
+See [ROADMAP.md](ROADMAP.md) for feature status, remaining ideas and out-of-scope items.
 
 ## 🤖 AI-Generated
 
@@ -35,7 +35,7 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 
 - Minecraft 26.3
 - Fabric Loader 0.20.1 or newer
-- Fabric API 0.170.0+26.3
+- Fabric API for 26.3 (tested with 0.170.0+26.3)
 - Java 25
 - Optional: Inventory Profiles Next. The Storage Hub and terminal screens opt out of its buttons, overlays and hotkeys, and the Deposit button skips slots locked in IPN. It is not required.
 - Optional recipe viewers: EMI (through the PF-EMI community port), JEI or REI for recipe grid transfer. None is required at runtime.
@@ -49,8 +49,8 @@ The mod targets Minecraft 26.3 only. Backports to older Minecraft versions are n
 
 | File | Contents |
 | --- | --- |
-| [ROADMAP.md](ROADMAP.md) | Planned features for V1 and later, plus what is out of scope |
-| [docs/design.md](docs/design.md) | Architecture, data model, networking and post-V1 design |
+| [ROADMAP.md](ROADMAP.md) | Feature status, remaining ideas and what is out of scope |
+| [docs/design.md](docs/design.md) | Architecture, data model, networking and implemented post-V1 features |
 | [docs/development.md](docs/development.md) | Build and test commands, project layout and research workflow |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report issues, prepare changes and test them |
 | [research/](research/) | Dated notes with sources for API and version checks made before coding |

@@ -35,6 +35,8 @@ Question: how does Inventory Profiles Next let another mod exclude its screen?
 - Annotate both `StorageHubScreen` and `StorageHubMenu` with `@IPNIgnore`.
 - Add `https://maven.ipn-mod.org/releases` as a content-filtered repository and depend on `org.anti_ad.mc:InventoryProfilesNext-fabric-26.3:2.3.9` with `compileOnly` and `clientCompileOnly` and transitive dependencies disabled. No IPN classes are packaged in our jar and `fabric.mod.json` does not require IPN.
 
-## Open items
+## Verification
 
-- Owner client check: with Inventory Profiles Next installed, open the Storage Hub and confirm IPN's inventory buttons, profiles UI, lock overlays and hotkeys do not act on this screen.
+- Covered by the Stage 9 client pass: Inventory Profiles Next screen exclusion and lock overlay alignment were checked with IPN installed.
+
+Last verified: 2026-12-27
