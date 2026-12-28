@@ -1,16 +1,11 @@
 package com.dekubs.dekubsstorage.item;
 
-import com.dekubs.dekubsstorage.block.StorageHubBlock;
-import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.menu.WirelessTerminalMenuProvider;
 import com.dekubs.dekubsstorage.network.StorageError;
-import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -39,16 +34,16 @@ public class WirelessTerminalItem extends Item {
 		ItemStack stack = player.getItemInHand(hand);
 		UUID networkId = boundNetwork(stack);
 		if (networkId == null) {
-			return deny(serverPlayer, StorageError.NOT_BOUND);
+			return NetworkBinding.deny(serverPlayer, StorageError.NOT_BOUND);
 		}
 		DiskStore store = DiskStore.get(serverLevel);
 		StorageError access = validateAccess(store, networkId, serverPlayer.getUUID());
 		if (access != StorageError.NONE) {
-			return deny(serverPlayer, access);
+			return NetworkBinding.deny(serverPlayer, access);
 		}
 		NetworkRecord network = store.getNetwork(networkId);
 		if (network == null) {
-			return deny(serverPlayer, StorageError.DISCONNECTED);
+			return NetworkBinding.deny(serverPlayer, StorageError.DISCONNECTED);
 		}
 		int terminalSlot = hand == InteractionHand.MAIN_HAND
 			? serverPlayer.getInventory().getSelectedSlot()
@@ -59,55 +54,19 @@ public class WirelessTerminalItem extends Item {
 
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
-		if (!context.isSecondaryUseActive()) {
-			return InteractionResult.PASS;
-		}
-		Player player = context.getPlayer();
-		if (player == null) {
-			return InteractionResult.PASS;
-		}
-		Level level = context.getLevel();
-		BlockPos pos = context.getClickedPos();
-		if (!(level.getBlockState(pos).getBlock() instanceof StorageHubBlock)) {
-			return InteractionResult.PASS;
-		}
-		if (level.isClientSide()) {
-			return InteractionResult.SUCCESS;
-		}
-		if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
-			return InteractionResult.PASS;
-		}
-		if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
-			return InteractionResult.PASS;
-		}
-		DiskStore store = DiskStore.get(serverLevel);
-		UUID networkId = hub.ensureNetworkId();
-		store.getOrCreateNetwork(networkId, null);
-		StorageError access = validateAccess(store, networkId, serverPlayer.getUUID());
-		if (access != StorageError.NONE) {
-			return deny(serverPlayer, access);
-		}
-		NetworkRecord network = store.getNetwork(networkId);
-		if (network == null) {
-			return deny(serverPlayer, StorageError.DISCONNECTED);
-		}
-		Component displayName = network.displayName();
-		bind(context.getItemInHand(), networkId, network.name());
-		serverPlayer.sendOverlayMessage(Component.translatable("gui.dekubs_storage.terminal.bound", displayName));
-		return InteractionResult.SUCCESS;
+		return NetworkBinding.tryBindOnHub(context);
 	}
 
 	public static void bind(ItemStack stack, UUID networkId, @Nullable String displayName) {
-		stack.set(ModComponents.BOUND_NETWORK, networkId);
-		stack.set(ModComponents.BOUND_NETWORK_NAME, displayName);
+		NetworkBinding.bind(stack, networkId, displayName);
 	}
 
 	public static @Nullable UUID boundNetwork(@Nullable ItemStack stack) {
-		return stack == null ? null : stack.get(ModComponents.BOUND_NETWORK);
+		return NetworkBinding.boundNetwork(stack);
 	}
 
 	public static @Nullable String cachedNetworkName(@Nullable ItemStack stack) {
-		return stack == null ? null : stack.get(ModComponents.BOUND_NETWORK_NAME);
+		return NetworkBinding.cachedNetworkName(stack);
 	}
 
 	public static boolean isBoundTo(@Nullable ItemStack stack, UUID networkId) {
@@ -137,21 +96,6 @@ public class WirelessTerminalItem extends Item {
 	}
 
 	public static StorageError validateAccess(DiskStore store, @Nullable UUID networkId, @Nullable UUID playerId) {
-		if (networkId == null) {
-			return StorageError.NOT_BOUND;
-		}
-		NetworkRecord network = store.getNetwork(networkId);
-		if (network == null) {
-			return StorageError.DISCONNECTED;
-		}
-		if (!network.isOwnedBy(playerId)) {
-			return StorageError.NOT_OWNER;
-		}
-		return StorageError.NONE;
-	}
-
-	private static InteractionResult deny(ServerPlayer player, StorageError error) {
-		player.sendOverlayMessage(Component.translatable(error.translationKey()));
-		return InteractionResult.CONSUME;
+		return NetworkBinding.validateAccess(store, networkId, playerId);
 	}
 }

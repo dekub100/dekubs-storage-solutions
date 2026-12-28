@@ -18,6 +18,7 @@ public final class ModCreativeTabs {
 		registered = true;
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
 			output.accept(ModBlocks.STORAGE_HUB_ITEM);
+			output.accept(ModBlocks.WIRELESS_ACCESS_POINT_ITEM);
 		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> {
 			output.accept(ModItems.WIRELESS_TERMINAL);

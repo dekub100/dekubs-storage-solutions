@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "dekubs_storage:block/wireless_access_point"
+    }
+  }
+}

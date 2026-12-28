@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "include": [
+              "dekubs_storage:bound_network",
+              "dekubs_storage:bound_network_name"
+            ],
+            "source": "block_entity"
+          },
+          "name": "dekubs_storage:wireless_access_point"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dekubs_storage:blocks/wireless_access_point"
+}

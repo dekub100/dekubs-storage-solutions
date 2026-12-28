@@ -2,7 +2,9 @@ package com.dekubs.dekubsstorage.client;
 
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
+import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
+import com.dekubs.dekubsstorage.item.WirelessAccessPointItem;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
@@ -24,6 +26,7 @@ public class DekubsStorageClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		MenuScreens.register(ModMenus.STORAGE_HUB, StorageHubScreen::new);
 		MenuScreens.register(ModMenus.WIRELESS_TERMINAL, WirelessTerminalScreen::new);
+		MenuScreens.register(ModMenus.WIRELESS_ACCESS_POINT, WirelessAccessPointScreen::new);
 		ClientPlayNetworking.registerGlobalReceiver(StorageHubStatePayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptState(payload);
@@ -40,20 +43,25 @@ public class DekubsStorageClient implements ClientModInitializer {
 			}
 		});
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-			if (!(stack.getItem() instanceof WirelessTerminalItem)) {
+			String keyPrefix;
+			if (stack.getItem() instanceof WirelessTerminalItem) {
+				keyPrefix = "tooltip.dekubs_storage.wireless_terminal";
+			} else if (stack.getItem() instanceof WirelessAccessPointItem) {
+				keyPrefix = "tooltip.dekubs_storage.wireless_access_point";
+			} else {
 				return;
 			}
 			UUID boundNetwork = stack.get(ModComponents.BOUND_NETWORK);
 			if (boundNetwork == null) {
-				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.unconnected").withStyle(ChatFormatting.GRAY));
-				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.hint").withStyle(ChatFormatting.DARK_GRAY));
+				lines.add(Component.translatable(keyPrefix + ".unconnected").withStyle(ChatFormatting.GRAY));
+				lines.add(Component.translatable(keyPrefix + ".hint").withStyle(ChatFormatting.DARK_GRAY));
 				return;
 			}
 			String cachedName = stack.get(ModComponents.BOUND_NETWORK_NAME);
 			Component networkName = cachedName == null
 				? Component.translatable(NetworkRecord.DEFAULT_NAME_TRANSLATION_KEY)
 				: Component.literal(cachedName);
-			lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.connected", networkName).withStyle(ChatFormatting.GRAY));
+			lines.add(Component.translatable(keyPrefix + ".connected", networkName).withStyle(ChatFormatting.GRAY));
 		});
 	}
 }
