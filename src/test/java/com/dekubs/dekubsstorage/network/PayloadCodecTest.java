@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dekubs.dekubsstorage.TestBuffers;
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.menu.WirelessTerminalOpenData;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
@@ -56,6 +57,11 @@ class PayloadCodecTest {
 
 		WirelessTerminalOpenData terminal = new WirelessTerminalOpenData(UUID.randomUUID());
 		assertEquals(terminal, TestBuffers.roundTrip(WirelessTerminalOpenData.STREAM_CODEC, terminal));
+
+		WirelessAccessPointOpenData accessPoint = new WirelessAccessPointOpenData(UUID.randomUUID(), "Base Ops");
+		assertEquals(accessPoint, TestBuffers.roundTrip(WirelessAccessPointOpenData.STREAM_CODEC, accessPoint));
+		WirelessAccessPointOpenData unbound = new WirelessAccessPointOpenData(null, null);
+		assertEquals(unbound, TestBuffers.roundTrip(WirelessAccessPointOpenData.STREAM_CODEC, unbound));
 	}
 
 	@Test
@@ -104,6 +110,10 @@ class PayloadCodecTest {
 
 		ShareListRequestPayload shareListRequest = new ShareListRequestPayload(network);
 		assertEquals(shareListRequest, TestBuffers.roundTrip(ShareListRequestPayload.STREAM_CODEC, shareListRequest));
+		assertEquals(
+			OpenTerminalPayload.INSTANCE,
+			TestBuffers.roundTrip(OpenTerminalPayload.STREAM_CODEC, OpenTerminalPayload.INSTANCE)
+		);
 		ShareAddPayload shareAdd = new ShareAddPayload(network, "FriendOne");
 		assertEquals(shareAdd, TestBuffers.roundTrip(ShareAddPayload.STREAM_CODEC, shareAdd));
 		UUID sharedPlayer = UUID.randomUUID();

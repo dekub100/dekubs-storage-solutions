@@ -111,6 +111,31 @@ class WirelessTerminalTest {
 	}
 
 	@Test
+	void boundTerminalSlotSearchPrefersSelectedThenOffhandThenMainInventory() {
+		Inventory inventory = emptyInventory();
+		UUID networkId = UUID.randomUUID();
+		ItemStack bound = new ItemStack(ModItems.WIRELESS_TERMINAL);
+		WirelessTerminalItem.bind(bound, networkId, "Base Ops");
+		ItemStack unbound = new ItemStack(ModItems.WIRELESS_TERMINAL);
+		assertEquals(Inventory.NOT_FOUND_INDEX, WirelessTerminalItem.findBoundTerminalSlot(inventory));
+
+		inventory.setItem(5, bound);
+		assertEquals(5, WirelessTerminalItem.findBoundTerminalSlot(inventory));
+		inventory.setItem(20, bound.copy());
+		inventory.setItem(Inventory.SLOT_OFFHAND, bound.copy());
+		assertEquals(Inventory.SLOT_OFFHAND, WirelessTerminalItem.findBoundTerminalSlot(inventory));
+		inventory.setItem(0, bound.copy());
+		inventory.setSelectedSlot(0);
+		assertEquals(0, WirelessTerminalItem.findBoundTerminalSlot(inventory));
+
+		Inventory unboundOnly = emptyInventory();
+		unboundOnly.setItem(3, unbound);
+		assertEquals(Inventory.NOT_FOUND_INDEX, WirelessTerminalItem.findBoundTerminalSlot(unboundOnly));
+		assertFalse(WirelessTerminalItem.isBoundTerminal(unbound));
+		assertTrue(WirelessTerminalItem.isBoundTerminal(bound));
+	}
+
+	@Test
 	void terminalRefusesOnlyTheOpenTerminalForDeposit() {
 		Inventory inventory = emptyInventory();
 		UUID networkId = UUID.randomUUID();

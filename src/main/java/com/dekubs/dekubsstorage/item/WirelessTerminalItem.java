@@ -28,28 +28,73 @@ public class WirelessTerminalItem extends Item {
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
 		}
-		if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
+		if (!(level instanceof ServerLevel) || !(player instanceof ServerPlayer serverPlayer)) {
 			return InteractionResult.PASS;
 		}
 		ItemStack stack = player.getItemInHand(hand);
-		UUID networkId = boundNetwork(stack);
-		if (networkId == null) {
-			return NetworkBinding.deny(serverPlayer, StorageError.NOT_BOUND);
-		}
-		DiskStore store = DiskStore.get(serverLevel);
-		StorageError access = validateAccess(store, networkId, serverPlayer.getUUID());
-		if (access != StorageError.NONE) {
-			return NetworkBinding.deny(serverPlayer, access);
-		}
-		NetworkRecord network = store.getNetwork(networkId);
-		if (network == null) {
-			return NetworkBinding.deny(serverPlayer, StorageError.DISCONNECTED);
-		}
 		int terminalSlot = hand == InteractionHand.MAIN_HAND
 			? serverPlayer.getInventory().getSelectedSlot()
 			: Inventory.SLOT_OFFHAND;
-		serverPlayer.openMenu(new WirelessTerminalMenuProvider(networkId, network.displayName(), terminalSlot));
+		StorageError result = openTerminal(serverPlayer, stack, terminalSlot);
+		if (result != StorageError.NONE) {
+			return NetworkBinding.deny(serverPlayer, result);
+		}
 		return InteractionResult.SUCCESS;
+	}
+
+	public static StorageError openTerminal(ServerPlayer player, ItemStack stack, int terminalSlot) {
+		if (!(player.level() instanceof ServerLevel serverLevel)) {
+			return StorageError.INVALID_REQUEST;
+		}
+		UUID networkId = boundNetwork(stack);
+		if (networkId == null) {
+			return StorageError.NOT_BOUND;
+		}
+		DiskStore store = DiskStore.get(serverLevel);
+		StorageError access = validateAccess(store, networkId, player.getUUID());
+		if (access != StorageError.NONE) {
+			return access;
+		}
+		NetworkRecord network = store.getNetwork(networkId);
+		if (network == null) {
+			return StorageError.DISCONNECTED;
+		}
+		player.openMenu(new WirelessTerminalMenuProvider(networkId, network.displayName(), terminalSlot));
+		return StorageError.NONE;
+	}
+
+	public static StorageError openTerminalFromInventory(ServerPlayer player) {
+		Inventory inventory = player.getInventory();
+		int slot = findBoundTerminalSlot(inventory);
+		if (slot == Inventory.NOT_FOUND_INDEX) {
+			return StorageError.NOT_BOUND;
+		}
+		return openTerminal(player, inventory.getItem(slot), slot);
+	}
+
+	public static int findBoundTerminalSlot(Inventory inventory) {
+		if (inventory == null) {
+			return Inventory.NOT_FOUND_INDEX;
+		}
+		if (isBoundTerminal(inventory.getSelectedItem())) {
+			return inventory.getSelectedSlot();
+		}
+		if (isBoundTerminal(inventory.getItem(Inventory.SLOT_OFFHAND))) {
+			return Inventory.SLOT_OFFHAND;
+		}
+		for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+			if (isBoundTerminal(inventory.getItem(slot))) {
+				return slot;
+			}
+		}
+		return Inventory.NOT_FOUND_INDEX;
+	}
+
+	public static boolean isBoundTerminal(@Nullable ItemStack stack) {
+		return stack != null
+			&& !stack.isEmpty()
+			&& stack.getItem() instanceof WirelessTerminalItem
+			&& boundNetwork(stack) != null;
 	}
 
 	@Override

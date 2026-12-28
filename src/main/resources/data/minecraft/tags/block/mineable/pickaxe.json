@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "dekubs_storage:storage_hub",
+    "dekubs_storage:wireless_access_point"
+  ]
+}

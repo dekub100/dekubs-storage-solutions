@@ -11,6 +11,7 @@ import com.dekubs.dekubsstorage.TestBuffers;
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.item.NetworkBinding;
+import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
@@ -236,6 +237,23 @@ class WirelessAccessPointTest {
 		WirelessAccessPointMenu serverMenu = new WirelessAccessPointMenu(0, inventory, accessPoint);
 		assertSame(accessPoint.getInsertContainer(), serverMenu.getSlot(0).container);
 		assertEquals(1, accessPoint.getContainerSize());
+		assertNull(serverMenu.boundNetwork());
+		assertNull(serverMenu.cachedNetworkName());
+
+		UUID networkId = UUID.randomUUID();
+		accessPoint.applyComponentsFromItemStack(boundAccessPoint(networkId, "Base Ops"));
+		WirelessAccessPointMenu boundServerMenu = new WirelessAccessPointMenu(0, inventory, accessPoint);
+		assertEquals(networkId, boundServerMenu.boundNetwork());
+		assertEquals("Base Ops", boundServerMenu.cachedNetworkName());
+
+		WirelessAccessPointMenu clientMenu = new WirelessAccessPointMenu(
+			0,
+			inventory,
+			new WirelessAccessPointOpenData(networkId, "Base Ops")
+		);
+		assertEquals(networkId, clientMenu.boundNetwork());
+		assertEquals("Base Ops", clientMenu.cachedNetworkName());
+		assertEquals(WirelessAccessPointMenu.PLAYER_SLOT_END, clientMenu.slots.size());
 	}
 
 	@Test

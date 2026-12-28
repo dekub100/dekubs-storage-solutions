@@ -37,6 +37,7 @@ public final class ModBlocks {
 			new StorageHubBlock(BlockBehaviour.Properties.of()
 				.setId(blockKey)
 				.strength(3.5F)
+				.requiresCorrectToolForDrops()
 				.sound(SoundType.METAL))
 		);
 		ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, DekubsStorage.id("storage_hub"));
@@ -54,6 +55,7 @@ public final class ModBlocks {
 			new WirelessAccessPointBlock(BlockBehaviour.Properties.of()
 				.setId(accessPointBlockKey)
 				.strength(3.5F)
+				.requiresCorrectToolForDrops()
 				.sound(SoundType.METAL))
 		);
 		ResourceKey<Item> accessPointItemKey = ResourceKey.create(Registries.ITEM, DekubsStorage.id("wireless_access_point"));

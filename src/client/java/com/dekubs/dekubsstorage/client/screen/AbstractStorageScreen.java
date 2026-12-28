@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.client.screen;
 
+import com.dekubs.dekubsstorage.client.NetworkNameCache;
 import com.dekubs.dekubsstorage.client.compat.ipn.IpnLockedSlots;
 import com.dekubs.dekubsstorage.config.ModConfig;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
@@ -819,6 +820,16 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 				this.imageHeight - 10,
 				STATUS_COLOR
 			);
+		} else {
+			Component networkLabel = GuiText.fit(
+				Component.translatable(
+					"gui.dekubs_storage.network_name",
+					NetworkNameCache.displayName(this.menu.networkId(), null)
+				),
+				this.font,
+				this.imageWidth - 2 * CONTENT_MARGIN - 6
+			);
+			renderPlateText(graphics, networkLabel, this.imageWidth / 2, this.imageHeight - 11);
 		}
 	}
 

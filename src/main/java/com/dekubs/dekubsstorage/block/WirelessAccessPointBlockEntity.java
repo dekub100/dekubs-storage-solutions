@@ -1,11 +1,13 @@
 package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
+import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.mojang.serialization.Codec;
 import java.util.UUID;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
@@ -15,7 +17,7 @@ import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.MenuProvider;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -28,7 +30,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class WirelessAccessPointBlockEntity extends BlockEntity implements MenuProvider {
+public class WirelessAccessPointBlockEntity extends BlockEntity implements ExtendedMenuProvider<WirelessAccessPointOpenData> {
 	public static final int INSERT_SLOT = 0;
 	private static final int CONTAINER_SIZE = 1;
 
@@ -112,6 +114,11 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements MenuP
 	@Override
 	public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
 		return new WirelessAccessPointMenu(containerId, inventory, this);
+	}
+
+	@Override
+	public WirelessAccessPointOpenData getScreenOpeningData(ServerPlayer player) {
+		return new WirelessAccessPointOpenData(this.boundNetwork, this.boundNetworkName);
 	}
 
 	public int getContainerSize() {

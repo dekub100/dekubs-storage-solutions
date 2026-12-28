@@ -40,6 +40,7 @@
   "gui.dekubs_storage.sort.count_asc": "Count Low",
   "gui.dekubs_storage.page": "Page %s/%s",
   "gui.dekubs_storage.capacity": "Stored: %s / %s",
+  "gui.dekubs_storage.network_name": "Network: %s",
   "gui.dekubs_storage.disk_bay": "Disks",
   "gui.dekubs_storage.default_network_name": "Storage Network",
   "gui.dekubs_storage.empty_grid": "No matching items",
@@ -73,6 +74,9 @@
   "commands.dekubs_storage.networks.entry": "%s | owner: %s | name: %s | disks: %s",
   "commands.dekubs_storage.networks.no_owner": "none",
   "commands.dekubs_storage.networks.no_disks": "none",
+  "commands.dekubs_storage.networks.delete.success": "Deleted storage network %s",
+  "commands.dekubs_storage.networks.delete.success_disks": "Deleted storage network %s. Removed %s installed disk(s); non-empty disk records remain as orphans.",
+  "commands.dekubs_storage.networks.delete.not_found": "No storage network with UUID %s",
   "gui.dekubs_storage.deposit_all": "Deposit",
   "gui.dekubs_storage.config.title": "Storage Settings",
   "gui.dekubs_storage.config.max_shared": "Max shared players",
@@ -84,5 +88,7 @@
   "gui.dekubs_storage.config.save": "Save",
   "gui.dekubs_storage.config.cancel": "Cancel",
   "gui.dekubs_storage.config.invalid": "Enter valid values",
-  "gui.dekubs_storage.error.invalid_name": "Network name is too long"
+  "gui.dekubs_storage.error.invalid_name": "Network name is too long",
+  "key.category.dekubs_storage.main": "dekub's storage solutions",
+  "key.dekubs_storage.open_terminal": "Open Wireless Terminal"
 }

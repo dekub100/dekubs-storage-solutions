@@ -17,6 +17,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public final class OrphanCommand {
 	private static boolean registered;
@@ -38,7 +39,10 @@ public final class OrphanCommand {
 						.then(Commands.argument("uuid", UuidArgument.uuid())
 							.executes(context -> deleteOrphan(context.getSource(), UuidArgument.getUuid(context, "uuid"))))))
 				.then(Commands.literal("networks")
-					.then(Commands.literal("list").executes(context -> listNetworks(context.getSource()))))
+					.then(Commands.literal("list").executes(context -> listNetworks(context.getSource())))
+					.then(Commands.literal("delete")
+						.then(Commands.argument("uuid", UuidArgument.uuid())
+							.executes(context -> deleteNetwork(context.getSource(), UuidArgument.getUuid(context, "uuid"))))))
 		));
 	}
 
@@ -100,6 +104,31 @@ public final class OrphanCommand {
 			source.sendSuccess(() -> line, false);
 		}
 		return networks.size();
+	}
+
+	private static int deleteNetwork(CommandSourceStack source, UUID networkId) {
+		DiskStore store = DiskStore.get(source.getServer());
+		if (store.getNetwork(networkId) == null) {
+			source.sendFailure(Component.translatable("commands.dekubs_storage.networks.delete.not_found", uuidComponent(networkId)));
+			return 0;
+		}
+		List<ItemStack> removedDisks = store.removeNetwork(networkId);
+		if (removedDisks.isEmpty()) {
+			source.sendSuccess(
+				() -> Component.translatable("commands.dekubs_storage.networks.delete.success", uuidComponent(networkId)),
+				true
+			);
+		} else {
+			source.sendSuccess(
+				() -> Component.translatable(
+					"commands.dekubs_storage.networks.delete.success_disks",
+					uuidComponent(networkId),
+					removedDisks.size()
+				),
+				true
+			);
+		}
+		return Command.SINGLE_SUCCESS;
 	}
 
 	private static Component diskList(NetworkRecord network) {

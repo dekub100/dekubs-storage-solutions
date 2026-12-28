@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.menu;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.item.NetworkBinding;
 import com.dekubs.dekubsstorage.network.StorageError;
+import java.util.UUID;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import java.util.UUID;
@@ -33,29 +34,61 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 	private final Container container;
 	private final Inventory inventory;
 	private final @Nullable WirelessAccessPointBlockEntity accessPoint;
+	private final @Nullable UUID boundNetwork;
+	private final @Nullable String cachedNetworkName;
 	private boolean depositing;
 
 	public WirelessAccessPointMenu(int containerId, Inventory inventory) {
-		this(containerId, inventory, new SimpleContainer(CONTAINER_SIZE), null);
+		this(containerId, inventory, new SimpleContainer(CONTAINER_SIZE), null, null, null);
+	}
+
+	public WirelessAccessPointMenu(int containerId, Inventory inventory, WirelessAccessPointOpenData data) {
+		this(
+			containerId,
+			inventory,
+			new SimpleContainer(CONTAINER_SIZE),
+			null,
+			data.boundNetwork(),
+			data.cachedNetworkName()
+		);
 	}
 
 	public WirelessAccessPointMenu(int containerId, Inventory inventory, WirelessAccessPointBlockEntity accessPoint) {
-		this(containerId, inventory, accessPoint.getInsertContainer(), accessPoint);
+		this(
+			containerId,
+			inventory,
+			accessPoint.getInsertContainer(),
+			accessPoint,
+			accessPoint.getBoundNetwork(),
+			accessPoint.getBoundNetworkName()
+		);
 	}
 
 	private WirelessAccessPointMenu(
 		int containerId,
 		Inventory inventory,
 		Container container,
-		@Nullable WirelessAccessPointBlockEntity accessPoint
+		@Nullable WirelessAccessPointBlockEntity accessPoint,
+		@Nullable UUID boundNetwork,
+		@Nullable String cachedNetworkName
 	) {
 		super(ModMenus.WIRELESS_ACCESS_POINT, containerId);
 		checkContainerSize(container, CONTAINER_SIZE);
 		this.container = container;
 		this.inventory = inventory;
 		this.accessPoint = accessPoint;
+		this.boundNetwork = boundNetwork;
+		this.cachedNetworkName = cachedNetworkName;
 		this.addSlot(new InsertSlot(container, INSERT_SLOT, INSERT_SLOT_X, INSERT_SLOT_Y));
 		this.addStandardInventorySlots(inventory, INVENTORY_LEFT, INVENTORY_TOP);
+	}
+
+	public @Nullable UUID boundNetwork() {
+		return this.boundNetwork;
+	}
+
+	public @Nullable String cachedNetworkName() {
+		return this.cachedNetworkName;
 	}
 
 	@Override

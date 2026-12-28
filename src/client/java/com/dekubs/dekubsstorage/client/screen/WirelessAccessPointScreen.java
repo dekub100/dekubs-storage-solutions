@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.client.screen;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
+import com.dekubs.dekubsstorage.client.NetworkNameCache;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -18,6 +19,7 @@ public class WirelessAccessPointScreen extends AbstractContainerScreen<WirelessA
 
 	private static final int INSERT_LABEL_X = 8;
 	private static final int INSERT_LABEL_Y = 38;
+	private static final int NETWORK_LABEL_Y = 18;
 	private static final int LABEL_COLOR = 0xFF404040;
 
 	public WirelessAccessPointScreen(WirelessAccessPointMenu menu, Inventory inventory, Component title) {
@@ -27,6 +29,22 @@ public class WirelessAccessPointScreen extends AbstractContainerScreen<WirelessA
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		super.extractLabels(graphics, mouseX, mouseY);
+		Component networkLabel = GuiText.fit(
+			Component.translatable(
+				"gui.dekubs_storage.network_name",
+				NetworkNameCache.displayName(this.menu.boundNetwork(), this.menu.cachedNetworkName())
+			),
+			this.font,
+			this.imageWidth - 2 * 8
+		);
+		graphics.text(
+			this.font,
+			networkLabel,
+			INSERT_LABEL_X,
+			NETWORK_LABEL_Y,
+			LABEL_COLOR,
+			false
+		);
 		graphics.text(
 			this.font,
 			Component.translatable("gui.dekubs_storage.wap.insert"),

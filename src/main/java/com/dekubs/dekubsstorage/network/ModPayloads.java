@@ -1,5 +1,7 @@
 package com.dekubs.dekubsstorage.network;
 
+import com.dekubs.dekubsstorage.item.NetworkBinding;
+import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -31,6 +33,7 @@ public final class ModPayloads {
 		serverbound.register(ShareAddPayload.TYPE, ShareAddPayload.STREAM_CODEC);
 		serverbound.register(ShareRemovePayload.TYPE, ShareRemovePayload.STREAM_CODEC);
 		serverbound.register(RenameNetworkPayload.TYPE, RenameNetworkPayload.STREAM_CODEC);
+		serverbound.register(OpenTerminalPayload.TYPE, OpenTerminalPayload.STREAM_CODEC);
 
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> clientbound = PayloadTypeRegistry.clientboundPlay();
 		clientbound.register(StorageHubStatePayload.TYPE, StorageHubStatePayload.STREAM_CODEC);
@@ -158,6 +161,13 @@ public final class ModPayloads {
 				return;
 			}
 			menu.handleRenameNetwork(player, payload);
+		});
+		ServerPlayNetworking.registerGlobalReceiver(OpenTerminalPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			StorageError result = WirelessTerminalItem.openTerminalFromInventory(player);
+			if (result != StorageError.NONE) {
+				NetworkBinding.deny(player, result);
+			}
 		});
 	}
 }
