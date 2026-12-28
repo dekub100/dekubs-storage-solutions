@@ -99,6 +99,23 @@ test {
 	useJUnitPlatform()
 }
 
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "dekubs_storage_gametest"
+		enableGameTests = true
+		enableClientGameTests = false
+	}
+}
+
+loom {
+	runs {
+		gameTest {
+			vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('test-results/gametest/TEST-gametest.xml').get().asFile}"
+		}
+	}
+}
+
 processResources {
 	def version = project.version
 	inputs.property "version", version
