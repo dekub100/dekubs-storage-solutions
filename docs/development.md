@@ -48,6 +48,10 @@ A practical order:
 
 If something fails for a non-obvious reason, check docs and source before guessing, then record the lesson and its source.
 
+## Recording test status
+
+Always note whether automated checks and owner client testing have been done, with dates. Keep headless build, test and server verification separate from client verification. Record pending, passed or failed client status in the stage notes and status table, and only mark client testing passed after the owner confirms. Record follow-up fixes and whether they were re-checked.
+
 ## Current versions
 
 | Component | Version |
