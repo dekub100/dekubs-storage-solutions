@@ -2,7 +2,7 @@
 
 A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
 
-**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer, the network record refactor, the wireless terminal, the wireless access point, sharing and access point hopper automation are implemented. Not yet released.
+**Status:** V1 feature complete and tested in a development server and client. Crafting grid, recipe viewer transfer, the network record refactor, the wireless terminal, the wireless access point, sharing, access point hopper automation and Stage 9 quality of life features are implemented. Stage 9 is headless-verified and client-verified. Not yet released.
 
 ## Features
 
@@ -16,8 +16,10 @@ A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds
 - **Crafting grid:** manual 3x3 crafting grid and result slot in the hub screen. Ingredients fill from network storage first, then the player inventory, and crafting leftovers return to storage. Optional recipe viewer transfer fills the grid from EMI (through PF-EMI), JEI or REI.
 - **Wireless terminal:** a bindable item that opens a separate storage-only screen with search, sorting, paging, inventory and crafting from anywhere in any dimension, even while the hub chunk is unloaded.
 - **Wireless access point:** a placeable block bound to a network that opens a small insert-only screen and deposits items into the network from anywhere in any dimension. It also exposes an insert-only hopper and pipe interface for its bound network. Its binding survives placement, breaking and restarts.
-- **Sharing:** the owner can open a sharing screen from the hub or terminal, add friends by player name and remove them. Shared players get full use of the network.
+- **Sharing and rename:** the owner can open a sharing screen from the hub or terminal, add friends by player name, remove them and rename the network. Shared players get full use of the network. Renaming updates bound terminal and access point tooltips so terminals for different networks stay distinguishable.
+- **Sorting and quality of life:** sort by name or count in either direction, optionally remember the sort mode, use the Deposit button to store main inventory stacks (hotbar and offhand stay untouched, and Inventory Profiles Next locked slots are skipped), and watch open storage screens refresh live when an access point or hopper inserts items.
 - **Server admin commands:** `/dekubs_storage orphans list` lists uninstalled disk records, `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID, and `/dekubs_storage networks list` lists existing networks with owner, name and installed disk slots.
+- **Config:** `config/dekubs_storage.json` tunes max shared players, live refresh toggle and interval, and remembered sort. An optional Mod Menu screen edits the same file.
 
 Post-V1 plans, including network records and wireless access, are in [ROADMAP.md](ROADMAP.md).
 
@@ -35,8 +37,9 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - Fabric Loader 0.20.1 or newer
 - Fabric API 0.170.0+26.3
 - Java 25
-- Optional: Inventory Profiles Next. The Storage Hub screen opts out of its buttons, overlays and hotkeys. It is not required.
+- Optional: Inventory Profiles Next. The Storage Hub and terminal screens opt out of its buttons, overlays and hotkeys, and the Deposit button skips slots locked in IPN. It is not required.
 - Optional recipe viewers: EMI (through the PF-EMI community port), JEI or REI for recipe grid transfer. None is required at runtime.
+- Optional: Mod Menu for the config screen. It is not required; the JSON config file works without it.
 
 All players, including the server, run Fabric Loader, Fabric API and the same mod jar. Vanilla clients are not supported.
 
