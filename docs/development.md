@@ -10,15 +10,27 @@
 ## Commands
 
 ```bash
-./gradlew build          # compile and build the mod jar
+./gradlew build          # compile, run unit and game tests, and build the mod jar
 ./gradlew test           # unit tests for the storage model
+./gradlew runGameTest    # server game tests in a headless test server
 ./gradlew runServer      # dedicated development server with the mod loaded
 ./gradlew runClient      # development client, needs a display
+./scripts/check-hygiene.sh  # tracked path, em dash and CRLF checks
+./scripts/verify-jar.sh     # check built jars and optional API isolation
+./scripts/smoke-server.sh   # boot the dev server headlessly, then stop it
 ```
 
-Build output goes to `build/libs/`, including `dekubs-storage-<version>.jar`.
+Build output goes to `build/libs/`, including `dekubs-storage-<version>.jar`. Server game tests use the separate `src/gametest` source set and run as part of `build` through Loom. The GameTest report is written to `build/test-results/gametest/TEST-gametest.xml`.
 
 On the first `runServer`, the server stops and creates `run/eula.txt`. Review the Minecraft EULA and set `eula=true` in that file to start the development server. The `run/` directory holds the dev world, logs and EULA, and is ignored by git.
+
+## Continuous integration and releases
+
+GitHub Actions runs the `CI` workflow on pull requests, pushes to `main` and manual dispatch. The `check` job runs the hygiene script, `./gradlew build` (unit tests and game tests), jar verification and the headless server smoke test. Test reports and logs are uploaded on failure, and the built jars are uploaded as workflow artifacts.
+
+Pushing a `v*` tag that matches `version` in `gradle.properties` runs the `Release` workflow. It reruns all checks, writes `SHA256SUMS` and creates a GitHub Release with the main jar, sources jar and checksum file. The `release` environment can be given protection rules in the repository settings.
+
+CI cannot run the Minecraft client. Screens, rendering, recipe viewers, key bindings and interaction behavior still need the owner client checklist recorded in the pull request. Configure the repository to require the `check` status on `main`.
 
 ## Project layout
 
@@ -26,6 +38,8 @@ On the first `runServer`, the server stops and creates `run/eula.txt`. Review th
 src/main/java/         common mod code and registries
 src/main/resources/    fabric.mod.json, assets and data
 src/client/java/       client-only screens, widgets and viewer plugins
+src/gametest/          server game tests and their testmod metadata
+scripts/               local and CI check scripts
 docs/                  public design and development docs
 research/              dated notes on checked APIs, versions and references
 gradle/                Gradle wrapper files

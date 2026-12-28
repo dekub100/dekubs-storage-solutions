@@ -59,15 +59,14 @@ The mod targets Minecraft 26.3 only. Backports to older Minecraft versions are n
 ## Building
 
 ```bash
-./gradlew build          # compile and build the mod jar
+./gradlew build          # compile, run unit and game tests, and build the mod jar
 ./gradlew test           # unit tests for the storage model
+./gradlew runGameTest    # server game tests in a headless test server
 ./gradlew runServer      # dedicated development server with the mod loaded
 ./gradlew runClient      # development client, needs a display
 ```
 
-The mod jar is written to `build/libs/dekubs-storage-<version>.jar`.
-
-See [docs/development.md](docs/development.md) for the first-run EULA step, project layout and development workflow.
+The mod jar is written to `build/libs/dekubs-storage-<version>.jar`. GitHub Actions runs the same headless checks on pull requests and publishes tagged releases. See [docs/development.md](docs/development.md) for the first-run EULA step, project layout, CI checks and development workflow.
 
 ## License
 

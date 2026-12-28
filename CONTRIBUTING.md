@@ -22,14 +22,19 @@ Thanks for taking a look. This is a personal project shared as-is, so issues and
 ## Build and test
 
 ```bash
-./gradlew build          # compile and build the mod jar
+./gradlew build          # compile, run unit and game tests, and build the mod jar
 ./gradlew test           # unit tests for the storage model
+./gradlew runGameTest    # server game tests in a headless test server
 ./gradlew runServer      # dedicated development server with the mod loaded
 ./gradlew runClient      # development client, needs a display
+./scripts/check-hygiene.sh  # tracked path, em dash and CRLF checks
+./scripts/verify-jar.sh     # check built jars and optional API isolation
+./scripts/smoke-server.sh   # boot the dev server headlessly, then stop it
 ```
 
-- `./gradlew test` runs the JUnit suite headlessly.
+- `./gradlew build` runs the JUnit suite and the server game tests headlessly.
 - `./gradlew runServer` and `./gradlew runClient` need the setup described in [docs/development.md](docs/development.md).
+- GitHub Actions runs those checks on pull requests. See [docs/development.md](docs/development.md) for the CI and release workflow.
 - Screens, rendering and recipe viewer hooks need a real client check before merging. Say what you tested in the pull request.
 
 ## Pull requests
