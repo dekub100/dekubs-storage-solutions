@@ -1,6 +1,6 @@
 package com.dekubs.dekubsstorage.client.compat;
 
-import com.dekubs.dekubsstorage.menu.StorageHubMenu;
+import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import java.util.List;
 import net.minecraft.world.entity.player.Inventory;
@@ -11,19 +11,19 @@ public final class ViewerCrafting {
 	private ViewerCrafting() {
 	}
 
-	public static List<StorageHubStatePayload.GridEntry> storedEntries(StorageHubMenu menu) {
+	public static List<StorageHubStatePayload.GridEntry> storedEntries(AbstractStorageMenu menu) {
 		if (menu == null) {
 			return List.of();
 		}
 		return menu.clientViewerEntries();
 	}
 
-	public static boolean hasAvailable(StorageHubMenu menu, ItemStack wanted) {
+	public static boolean hasAvailable(AbstractStorageMenu menu, ItemStack wanted) {
 		if (menu == null || wanted == null || wanted.isEmpty()) {
 			return false;
 		}
-		for (int index = StorageHubMenu.PLAYER_SLOT_START;
-			index < StorageHubMenu.PLAYER_SLOT_END && index < menu.slots.size();
+		for (int index = AbstractStorageMenu.PLAYER_SLOT_START;
+			index < AbstractStorageMenu.PLAYER_SLOT_END && index < menu.slots.size();
 			index++) {
 			ItemStack stack = menu.slots.get(index).getItem();
 			if (!stack.isEmpty() && Inventory.isUsableForCrafting(stack) && ItemStack.isSameItem(stack, wanted)) {

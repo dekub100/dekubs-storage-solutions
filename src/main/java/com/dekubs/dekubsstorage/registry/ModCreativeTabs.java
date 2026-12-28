@@ -19,6 +19,9 @@ public final class ModCreativeTabs {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
 			output.accept(ModBlocks.STORAGE_HUB_ITEM);
 		});
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> {
+			output.accept(ModItems.WIRELESS_TERMINAL);
+		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(output -> {
 			output.accept(ModItems.STORAGE_CHIP);
 			for (DiskTier tier : DiskTiers.all()) {

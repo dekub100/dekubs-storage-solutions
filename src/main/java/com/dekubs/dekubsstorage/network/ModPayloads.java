@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.network;
 
+import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -33,7 +34,7 @@ public final class ModPayloads {
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof StorageHubMenu menu)
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
 				|| payload.networkId() == null
 				|| !menu.networkId().equals(payload.networkId())
 				|| !menu.stillValid(player)) {
@@ -43,7 +44,7 @@ public final class ModPayloads {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(TakeItemPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof StorageHubMenu menu)
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
 				|| payload.networkId() == null
 				|| !menu.networkId().equals(payload.networkId())
 				|| !menu.stillValid(player)) {
@@ -53,7 +54,7 @@ public final class ModPayloads {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(DepositCarriedPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof StorageHubMenu menu)
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
 				|| payload.networkId() == null
 				|| !menu.networkId().equals(payload.networkId())
 				|| !menu.stillValid(player)) {
@@ -83,7 +84,7 @@ public final class ModPayloads {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(FillRecipePayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof StorageHubMenu menu)
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
 				|| payload.networkId() == null
 				|| !menu.networkId().equals(payload.networkId())
 				|| !menu.stillValid(player)) {
@@ -93,7 +94,7 @@ public final class ModPayloads {
 		});
 		ServerPlayNetworking.registerGlobalReceiver(StorageViewerRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof StorageHubMenu menu)
+			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
 				|| payload.networkId() == null
 				|| !menu.networkId().equals(payload.networkId())
 				|| !menu.stillValid(player)) {

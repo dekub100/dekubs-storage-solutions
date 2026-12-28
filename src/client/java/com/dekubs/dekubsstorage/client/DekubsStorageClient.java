@@ -1,32 +1,59 @@
 package com.dekubs.dekubsstorage.client;
 
+import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
+import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
+import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
+import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModMenus;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
+import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public class DekubsStorageClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		MenuScreens.register(ModMenus.STORAGE_HUB, StorageHubScreen::new);
+		MenuScreens.register(ModMenus.WIRELESS_TERMINAL, WirelessTerminalScreen::new);
 		ClientPlayNetworking.registerGlobalReceiver(StorageHubStatePayload.TYPE, (payload, context) -> {
-			if (context.client().gui.screen() instanceof StorageHubScreen screen) {
+			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptState(payload);
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ActionResultPayload.TYPE, (payload, context) -> {
-			if (context.client().gui.screen() instanceof StorageHubScreen screen) {
+			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptActionResult(payload);
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(StorageViewerPagePayload.TYPE, (payload, context) -> {
-			if (context.client().gui.screen() instanceof StorageHubScreen screen) {
+			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptViewerPage(payload);
 			}
+		});
+		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+			if (!(stack.getItem() instanceof WirelessTerminalItem)) {
+				return;
+			}
+			UUID boundNetwork = stack.get(ModComponents.BOUND_NETWORK);
+			if (boundNetwork == null) {
+				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.unconnected").withStyle(ChatFormatting.GRAY));
+				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.hint").withStyle(ChatFormatting.DARK_GRAY));
+				return;
+			}
+			String cachedName = stack.get(ModComponents.BOUND_NETWORK_NAME);
+			Component networkName = cachedName == null
+				? Component.translatable(NetworkRecord.DEFAULT_NAME_TRANSLATION_KEY)
+				: Component.literal(cachedName);
+			lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.connected", networkName).withStyle(ChatFormatting.GRAY));
 		});
 	}
 }

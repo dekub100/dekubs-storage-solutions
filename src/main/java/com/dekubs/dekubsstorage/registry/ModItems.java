@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.registry;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.item.DiskItem;
+import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTier;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
@@ -25,6 +26,7 @@ public final class ModItems {
 	);
 
 	public static Item STORAGE_CHIP;
+	public static WirelessTerminalItem WIRELESS_TERMINAL;
 
 	private static boolean registered;
 
@@ -41,6 +43,12 @@ public final class ModItems {
 			BuiltInRegistries.ITEM,
 			chipKey,
 			new Item(new Item.Properties().setId(chipKey))
+		);
+		ResourceKey<Item> terminalKey = ResourceKey.create(Registries.ITEM, DekubsStorage.id("wireless_terminal"));
+		WIRELESS_TERMINAL = Registry.register(
+			BuiltInRegistries.ITEM,
+			terminalKey,
+			new WirelessTerminalItem(new Item.Properties().setId(terminalKey).stacksTo(1))
 		);
 		for (DiskDefinition definition : DISK_DEFINITIONS) {
 			ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, DekubsStorage.id(definition.id()));

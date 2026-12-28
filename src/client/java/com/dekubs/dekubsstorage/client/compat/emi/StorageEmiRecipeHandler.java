@@ -1,6 +1,6 @@
 package com.dekubs.dekubsstorage.client.compat.emi;
 
-import com.dekubs.dekubsstorage.menu.StorageHubMenu;
+import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.FillRecipePayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
@@ -26,19 +26,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jspecify.annotations.Nullable;
 
-public class StorageHubEmiRecipeHandler implements EmiRecipeHandler<StorageHubMenu> {
+public class StorageEmiRecipeHandler<T extends AbstractStorageMenu> implements EmiRecipeHandler<T> {
 	@Override
-	public EmiPlayerInventory getInventory(AbstractContainerScreen<StorageHubMenu> screen) {
+	public EmiPlayerInventory getInventory(AbstractContainerScreen<T> screen) {
 		List<EmiStack> stacks = new ArrayList<>();
-		StorageHubMenu menu = screen.getMenu();
+		T menu = screen.getMenu();
 		for (StorageHubStatePayload.GridEntry entry : menu.clientViewerEntries()) {
 			if (entry == null || entry.key() == null || entry.key().isEmpty() || entry.count() <= 0) {
 				continue;
 			}
 			stacks.add(EmiStack.of(entry.key(), entry.count()));
 		}
-		for (int index = StorageHubMenu.PLAYER_SLOT_START;
-			index < StorageHubMenu.PLAYER_SLOT_END && index < menu.slots.size();
+		for (int index = AbstractStorageMenu.PLAYER_SLOT_START;
+			index < AbstractStorageMenu.PLAYER_SLOT_END && index < menu.slots.size();
 			index++) {
 			ItemStack stack = menu.slots.get(index).getItem();
 			if (!stack.isEmpty()) {
@@ -62,12 +62,12 @@ public class StorageHubEmiRecipeHandler implements EmiRecipeHandler<StorageHubMe
 	}
 
 	@Override
-	public boolean canCraft(EmiRecipe recipe, EmiCraftContext<StorageHubMenu> context) {
+	public boolean canCraft(EmiRecipe recipe, EmiCraftContext<T> context) {
 		return this.supportsRecipe(recipe) && context.getInventory().canCraft(recipe);
 	}
 
 	@Override
-	public boolean craft(EmiRecipe recipe, EmiCraftContext<StorageHubMenu> context) {
+	public boolean craft(EmiRecipe recipe, EmiCraftContext<T> context) {
 		Identifier recipeId = recipeId(recipe);
 		if (recipeId == null) {
 			return false;
@@ -81,7 +81,7 @@ public class StorageHubEmiRecipeHandler implements EmiRecipeHandler<StorageHubMe
 	}
 
 	@Override
-	public void render(EmiRecipe recipe, EmiCraftContext<StorageHubMenu> context, List<Widget> widgets, GuiGraphicsExtractor draw) {
+	public void render(EmiRecipe recipe, EmiCraftContext<T> context, List<Widget> widgets, GuiGraphicsExtractor draw) {
 		List<Boolean> availability = context.getInventory().getCraftAvailability(recipe);
 		List<EmiIngredient> inputs = recipe.getInputs();
 		if (availability.size() != inputs.size()) {

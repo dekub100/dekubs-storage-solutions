@@ -1,8 +1,8 @@
 package com.dekubs.dekubsstorage.client.compat.rei;
 
 import com.dekubs.dekubsstorage.client.compat.ViewerCrafting;
-import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
-import com.dekubs.dekubsstorage.menu.StorageHubMenu;
+import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
+import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.FillRecipePayload;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,27 +11,25 @@ import me.shedaniel.rei.api.client.gui.compat.GuiGraphics;
 import me.shedaniel.rei.api.client.gui.widgets.Slot;
 import me.shedaniel.rei.api.client.gui.widgets.Widget;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandler;
-import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.display.SimpleGridMenuDisplay;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
-import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.plugin.common.BuiltinPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.world.item.ItemStack;
 
-public class StorageHubReiTransferHandler implements TransferHandler {
+public class StorageReiTransferHandler implements TransferHandler {
 	@Override
 	public Result handle(Context context) {
-		if (!(context.getContainerScreen() instanceof StorageHubScreen screen)) {
+		if (!(context.getContainerScreen() instanceof AbstractStorageScreen<?> screen)) {
 			return Result.createNotApplicable();
 		}
 		Display display = context.getDisplay();
 		if (!BuiltinPlugin.CRAFTING.equals(display.getCategoryIdentifier())) {
 			return Result.createNotApplicable();
 		}
-		StorageHubMenu menu = screen.getMenu();
+		AbstractStorageMenu menu = screen.getMenu();
 		List<EntryIngredient> inputs = display.getInputEntries();
 		int width = display instanceof SimpleGridMenuDisplay grid ? grid.getWidth() : 3;
 		List<Integer> missing = new ArrayList<>();

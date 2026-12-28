@@ -3,12 +3,15 @@ package com.dekubs.dekubsstorage.registry;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.menu.WirelessTerminalMenu;
+import com.dekubs.dekubsstorage.menu.WirelessTerminalOpenData;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class ModMenus {
 	public static ExtendedMenuType<StorageHubMenu, StorageHubOpenData> STORAGE_HUB;
+	public static ExtendedMenuType<WirelessTerminalMenu, WirelessTerminalOpenData> WIRELESS_TERMINAL;
 
 	private static boolean registered;
 
@@ -26,6 +29,14 @@ public final class ModMenus {
 			new ExtendedMenuType<>(
 				(containerId, inventory, data) -> new StorageHubMenu(containerId, inventory, data),
 				StorageHubOpenData.STREAM_CODEC
+			)
+		);
+		WIRELESS_TERMINAL = Registry.register(
+			BuiltInRegistries.MENU,
+			DekubsStorage.id("wireless_terminal"),
+			new ExtendedMenuType<>(
+				(containerId, inventory, data) -> new WirelessTerminalMenu(containerId, inventory, data),
+				WirelessTerminalOpenData.STREAM_CODEC
 			)
 		);
 	}

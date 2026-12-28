@@ -2,15 +2,19 @@ package com.dekubs.dekubsstorage.registry;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
+import com.mojang.serialization.Codec;
 import java.util.UUID;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
 
 public final class ModComponents {
 	public static DataComponentType<UUID> DISK_ID;
 	public static DataComponentType<DiskSummary> DISK_SUMMARY;
+	public static DataComponentType<UUID> BOUND_NETWORK;
+	public static DataComponentType<String> BOUND_NETWORK_NAME;
 
 	private static boolean registered;
 
@@ -36,6 +40,22 @@ public final class ModComponents {
 			DataComponentType.<DiskSummary>builder()
 				.persistent(DiskSummary.CODEC)
 				.networkSynchronized(DiskSummary.STREAM_CODEC)
+				.build()
+		);
+		BOUND_NETWORK = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			DekubsStorage.id("bound_network"),
+			DataComponentType.<UUID>builder()
+				.persistent(UUIDUtil.CODEC)
+				.networkSynchronized(UUIDUtil.STREAM_CODEC)
+				.build()
+		);
+		BOUND_NETWORK_NAME = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			DekubsStorage.id("bound_network_name"),
+			DataComponentType.<String>builder()
+				.persistent(Codec.STRING)
+				.networkSynchronized(ByteBufCodecs.STRING_UTF8)
 				.build()
 		);
 	}

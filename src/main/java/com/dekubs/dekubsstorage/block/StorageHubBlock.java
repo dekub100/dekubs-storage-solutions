@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.block;
 
+import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
@@ -55,7 +56,7 @@ public class StorageHubBlock extends BaseEntityBlock {
 		BlockHitResult hitResult
 	) {
 		if (!DiskTiers.isDiskItem(itemStack)) {
-			if (itemStack.getItem() instanceof BlockItem) {
+			if (itemStack.getItem() instanceof BlockItem || itemStack.getItem() instanceof WirelessTerminalItem) {
 				return openHub(level, pos, player);
 			}
 			if (DiskTiers.forItem(itemStack) != null) {

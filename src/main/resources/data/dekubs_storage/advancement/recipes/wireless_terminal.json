@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_storage_chip": {
+      "conditions": {
+        "items": [
+          {
+            "items": "dekubs_storage:storage_chip"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "dekubs_storage:wireless_terminal"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_storage_chip"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "dekubs_storage:wireless_terminal"
+    ]
+  }
+}

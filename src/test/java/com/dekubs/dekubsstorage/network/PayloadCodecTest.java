@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dekubs.dekubsstorage.TestBuffers;
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.menu.WirelessTerminalOpenData;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
@@ -52,6 +53,9 @@ class PayloadCodecTest {
 		StorageHubOpenData original = new StorageHubOpenData(new BlockPos(12, 64, -30), UUID.randomUUID());
 		StorageHubOpenData decoded = TestBuffers.roundTrip(StorageHubOpenData.STREAM_CODEC, original);
 		assertEquals(original, decoded);
+
+		WirelessTerminalOpenData terminal = new WirelessTerminalOpenData(UUID.randomUUID());
+		assertEquals(terminal, TestBuffers.roundTrip(WirelessTerminalOpenData.STREAM_CODEC, terminal));
 	}
 
 	@Test

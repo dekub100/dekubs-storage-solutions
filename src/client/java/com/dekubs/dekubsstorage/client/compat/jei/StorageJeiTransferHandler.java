@@ -1,9 +1,8 @@
 package com.dekubs.dekubsstorage.client.compat.jei;
 
 import com.dekubs.dekubsstorage.client.compat.ViewerCrafting;
-import com.dekubs.dekubsstorage.menu.StorageHubMenu;
+import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.FillRecipePayload;
-import com.dekubs.dekubsstorage.registry.ModMenus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,21 +24,25 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jspecify.annotations.Nullable;
 
-public class StorageHubJeiTransferHandler implements IRecipeTransferHandler<StorageHubMenu, RecipeHolder<CraftingRecipe>> {
+public class StorageJeiTransferHandler<M extends AbstractStorageMenu> implements IRecipeTransferHandler<M, RecipeHolder<CraftingRecipe>> {
+	private final Class<M> containerClass;
+	private final MenuType<M> menuType;
 	private final IRecipeTransferHandlerHelper helper;
 
-	public StorageHubJeiTransferHandler(IRecipeTransferHandlerHelper helper) {
+	public StorageJeiTransferHandler(Class<M> containerClass, MenuType<M> menuType, IRecipeTransferHandlerHelper helper) {
+		this.containerClass = containerClass;
+		this.menuType = menuType;
 		this.helper = helper;
 	}
 
 	@Override
-	public Class<? extends StorageHubMenu> getContainerClass() {
-		return StorageHubMenu.class;
+	public Class<? extends M> getContainerClass() {
+		return this.containerClass;
 	}
 
 	@Override
-	public Optional<MenuType<StorageHubMenu>> getMenuType() {
-		return Optional.of(ModMenus.STORAGE_HUB);
+	public Optional<MenuType<M>> getMenuType() {
+		return Optional.of(this.menuType);
 	}
 
 	@Override
@@ -49,7 +52,7 @@ public class StorageHubJeiTransferHandler implements IRecipeTransferHandler<Stor
 
 	@Override
 	public @Nullable IRecipeTransferError transferRecipe(
-		StorageHubMenu container,
+		M container,
 		RecipeHolder<CraftingRecipe> recipe,
 		IRecipeSlotsView recipeSlots,
 		Player player,
