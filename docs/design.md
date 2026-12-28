@@ -55,7 +55,6 @@ Aggregate view  computed on demand across installed disks (Stage 2; server cache
 - The upgrade result copies the source disk item's component patch, so `disk_id`, custom name and other components carry over to the new tier. The recipe preview updates `disk_summary` only; it never touches saved data.
 - When the crafted result is actually taken, `DiskItem.onCraftedPostProcess` raises the existing `DiskRecord` capacity to the new tier without moving or rewriting its items. Fresh disks without a `disk_id` get their record and tier capacity on first install as usual.
 - Recipe unlock advancements exist for all seven recipes. The custom recipe serializer is registered in common init and synchronized with Fabric's recipe sync API so clients and recipe viewers can decode it.
-- All current item, block and GUI textures are placeholders and may change before release.
 
 ### Why world-level saved data
 
@@ -189,7 +188,7 @@ A second placeable block that inserts items into a bound network from anywhere i
 - The access point item is a non-stackable block item carrying a `bound_network` UUID and a cached network display name. Shift-right-click a hub you own to bind it, overwriting any previous binding. Tooltips show the current network name from the client name cache, falling back to the cached component, or `Not connected` plus a hint.
 - Placing the block copies the binding from the item through implicit block entity components. Breaking it drops the item with the binding intact through the `copy_components` loot function, and any leftover insert-slot stack drops separately. The block entity also persists the binding and insert stack across reloads.
 - Networking is addressed by UUID, with the network name used only for display. Coordinates and names are not lookup keys, so unloaded chunks, hub moves and rebuilds do not cause accidental rebinding.
-- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 placeholder screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The placed block also exposes the insert-only automation storage described below.
+- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The placed block also exposes the insert-only automation storage described below.
 - Access is checked against the network owner or a shared `FULL` user when opening and while the menu is open. If the network record no longer exists, the block stays placed, reports disconnected and refuses use. Unbound access points also refuse use.
 - The menu uses vanilla container slot sync with no custom payloads. The recipe is shaped `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips and an Eye of Ender.
 
