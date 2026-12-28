@@ -20,6 +20,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-27 | Sophisticated Backpacks tier upgrades and safe disk upgrade mechanism on 26.3 | [2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md](2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md) |
 | 2026-12-27 | Stage 4 crafting grid and recipe viewer transfer on 26.3 | [2026-12-27-stage-4-crafting-grid-viewers-26.3.md](2026-12-27-stage-4-crafting-grid-viewers-26.3.md) |
 | 2026-12-28 | Stage 5 network record, single saved-data store and network-ID-only storage operations on 26.3 | [2026-12-28-stage-5-network-record-26.3.md](2026-12-28-stage-5-network-record-26.3.md) |
+| 2026-12-28 | Stage 6 wireless terminal UI, remote menu and binding APIs on 26.3 | [2026-12-28-stage-6-wireless-terminal-26.3.md](2026-12-28-stage-6-wireless-terminal-26.3.md) |
 
 ## Rules
 
