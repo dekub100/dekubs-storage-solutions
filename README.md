@@ -62,6 +62,10 @@ The mod jar is written to `build/libs/dekubs-storage-<version>.jar`.
 
 See [docs/development.md](docs/development.md) for the first-run EULA step, project layout and development workflow.
 
+## Assets
+
+Current textures and models are temporary placeholders and are subject to change in the future.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
