@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Verify tag matches project version
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$tag" != "v$version" ]]; then
+            echo "::error::Tag $tag does not match gradle.properties version $version (expected v$version)"
+            exit 1
+          fi
+
+      - name: Check repository hygiene
+        run: ./scripts/check-hygiene.sh
+
+      - name: Build, unit tests and game tests
+        run: ./gradlew build --stacktrace
+
+      - name: Verify jar
+        run: ./scripts/verify-jar.sh
+
+      - name: Headless server smoke test
+        run: ./scripts/smoke-server.sh
+
+      - name: Create checksums
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          (cd build/libs && sha256sum "dekubs-storage-${version}.jar" "dekubs-storage-${version}-sources.jar" > SHA256SUMS)
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          gh release create "${GITHUB_REF_NAME}" \
+            "build/libs/dekubs-storage-${version}.jar" \
+            "build/libs/dekubs-storage-${version}-sources.jar" \
+            "build/libs/SHA256SUMS" \
+            --verify-tag \
+            --title "v${version}" \
+            --generate-notes
