@@ -24,6 +24,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-28 | Stage 7 wireless access point block, binding persistence, insert menu and assets on 26.3 | [2026-12-28-stage-7-wireless-access-point-26.3.md](2026-12-28-stage-7-wireless-access-point-26.3.md) |
 | 2026-12-28 | Stage 8 sharing UI, access enforcement and insert-only WAP automation on 26.3 | [2026-12-28-stage-8-sharing-automation-26.3.md](2026-12-28-stage-8-sharing-automation-26.3.md) |
 | 2026-12-28 | Stage 9 QOL: live refresh, recipe book anchoring, sort, IPN locks, rename sync, config and Mod Menu | [2026-12-28-stage-9-qol-26.3.md](2026-12-28-stage-9-qol-26.3.md) |
+| 2026-12-28 | Storage Hub placement facing: horizontal front face toward the player on 26.3 | [2026-12-28-storage-hub-facing-26.3.md](2026-12-28-storage-hub-facing-26.3.md) |
 | 2026-12-28 | QOL round 2: key bind, pickaxe tags, mod icon, GUI network name and network delete command | [2026-12-28-qol-round-2-26.3.md](2026-12-28-qol-round-2-26.3.md) |
 
 ## Rules
