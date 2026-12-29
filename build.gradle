@@ -42,6 +42,14 @@ repositories {
 			includeGroup("com.terraformersmc")
 		}
 	}
+	maven {
+		name = "Bai"
+		url = uri("https://maven4.bai.lol")
+		content {
+			includeGroup("mcp.mobius.waila")
+			includeGroup("lol.bai")
+		}
+	}
 }
 
 loom {
@@ -90,6 +98,18 @@ dependencies {
 		transitive = false
 	}
 	clientCompileOnly("com.terraformersmc:modmenu:21.0.3") {
+		transitive = false
+	}
+	compileOnly("maven.modrinth:jade:26.3.5+fabric") {
+		transitive = false
+	}
+	clientCompileOnly("maven.modrinth:jade:26.3.5+fabric") {
+		transitive = false
+	}
+	compileOnly("mcp.mobius.waila:wthit-api:fabric-21.1.0") {
+		transitive = false
+	}
+	clientCompileOnly("mcp.mobius.waila:wthit-api:fabric-21.1.0") {
 		transitive = false
 	}
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"

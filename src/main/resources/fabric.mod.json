@@ -28,6 +28,9 @@
 		],
 		"modmenu": [
 			"com.dekubs.dekubsstorage.client.compat.modmenu.ModMenuIntegration"
+		],
+		"jade": [
+			"com.dekubs.dekubsstorage.compat.jade.StorageJadePlugin"
 		]
 	},
 	"depends": {

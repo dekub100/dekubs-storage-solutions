@@ -24,7 +24,7 @@ Guidance for coding agents and contributors working on dekub's storage solutions
 - Keep the display name lowercase: `dekub's storage solutions`.
 - Use only Minecraft 26.3 APIs and sources.
 - The server is the source of truth for all storage actions. The client only requests actions, and never supplies trusted counts, item data or slot indexes.
-- Keep the mod self-contained. Fabric API is the only required dependency. Recipe viewers (EMI through PF-EMI, JEI and REI), Mod Menu and Inventory Profiles Next are optional compile-only integrations, isolated per mod and never required at runtime.
+- Keep the mod self-contained. Fabric API is the only required dependency. Recipe viewers (EMI through PF-EMI, JEI and REI), Mod Menu, Inventory Profiles Next and the Jade and WTHIT overlays are optional compile-only integrations, isolated per mod and never required at runtime.
 - All stored item keys are normalized to count 1 and compared by item plus data components.
 - Saved data uses codecs and payloads use `StreamCodec`.
 - Add no mixin without first verifying why a Fabric API or vanilla hook cannot do the job, and record the reason in the research note.

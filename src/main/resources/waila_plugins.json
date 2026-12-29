@@ -1,0 +1,11 @@
+{
+	"dekubs_storage:overlay": {
+		"entrypoints": {
+			"common": "com.dekubs.dekubsstorage.compat.wthit.StorageWthitCommonPlugin",
+			"client": "com.dekubs.dekubsstorage.client.compat.wthit.StorageWthitClientPlugin"
+		},
+		"side": "*",
+		"required": [],
+		"defaultEnabled": true
+	}
+}
