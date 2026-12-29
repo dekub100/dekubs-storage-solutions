@@ -1,6 +1,6 @@
 # dekub's storage solutions
 
-A small Fabric storage mod for Minecraft 26.3. One block, the Storage Hub, holds removable storage disks and opens a searchable item grid. No power, no cables, no autocrafting, no fluids.
+A simpler alternative to RS2 and AE2. One Storage Hub block holds removable storage disks and opens a searchable item grid, and you can share a network with friends, all without requiring power.
 
 **Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, network records, the wireless terminal, the wireless access point, sharing, access point hopper automation and quality of life features are implemented. Not yet released.
 

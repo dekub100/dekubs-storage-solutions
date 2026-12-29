@@ -119,14 +119,17 @@ public final class OrphanCommand {
 				true
 			);
 		} else {
-			source.sendSuccess(
-				() -> Component.translatable(
+			Component message = removedDisks.size() == 1
+				? Component.translatable(
+					"commands.dekubs_storage.networks.delete.success_disk",
+					uuidComponent(networkId)
+				)
+				: Component.translatable(
 					"commands.dekubs_storage.networks.delete.success_disks",
 					uuidComponent(networkId),
 					removedDisks.size()
-				),
-				true
-			);
+				);
+			source.sendSuccess(() -> message, true);
 		}
 		return Command.SINGLE_SUCCESS;
 	}

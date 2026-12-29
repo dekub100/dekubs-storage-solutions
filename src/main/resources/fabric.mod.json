@@ -3,7 +3,7 @@
 	"id": "dekubs_storage",
 	"version": "${version}",
 	"name": "dekub's storage solutions",
-	"description": "One block, removable storage disks and a searchable item grid. No power, no autocrafting, no fluids.",
+	"description": "A simpler alternative to RS2 and AE2.",
 	"icon": "assets/dekubs_storage/icon.png",
 	"authors": [
 		"dekub"
