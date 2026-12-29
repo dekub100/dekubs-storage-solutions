@@ -592,4 +592,19 @@ class PayloadCodecTest {
 			assertEquals(cue, TestBuffers.roundTrip(PlaySoundCuePayload.STREAM_CODEC, payload).cue());
 		}
 	}
+
+	@Test
+	void serverConfigPayloadsRoundTrip() {
+		ServerConfigPayload readOnly = new ServerConfigPayload(64, true, 5, false);
+		assertEquals(readOnly, TestBuffers.roundTrip(ServerConfigPayload.STREAM_CODEC, readOnly));
+		ServerConfigPayload editable = new ServerConfigPayload(1, false, 200, true);
+		assertEquals(editable, TestBuffers.roundTrip(ServerConfigPayload.STREAM_CODEC, editable));
+
+		ServerConfigUpdatePayload update = new ServerConfigUpdatePayload(32, false, 40);
+		assertEquals(update, TestBuffers.roundTrip(ServerConfigUpdatePayload.STREAM_CODEC, update));
+		assertEquals(
+			ServerConfigRequestPayload.INSTANCE,
+			TestBuffers.roundTrip(ServerConfigRequestPayload.STREAM_CODEC, ServerConfigRequestPayload.INSTANCE)
+		);
+	}
 }

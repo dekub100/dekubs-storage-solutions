@@ -2,7 +2,7 @@ package com.dekubs.dekubsstorage.client.screen;
 
 import com.dekubs.dekubsstorage.client.NetworkNameCache;
 import com.dekubs.dekubsstorage.client.compat.ipn.IpnLockedSlots;
-import com.dekubs.dekubsstorage.config.ModConfig;
+import com.dekubs.dekubsstorage.config.ClientConfig;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
@@ -1218,13 +1218,13 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	}
 
 	private static StorageSort initialSortMode() {
-		ModConfig config = ModConfig.get();
+		ClientConfig config = ClientConfig.get();
 		return config.rememberSortMode() ? config.lastSortMode() : StorageHubLimits.DEFAULT_SORT;
 	}
 
 	private void onSortToggle() {
 		this.currentSort = this.currentSort.next();
-		ModConfig config = ModConfig.get();
+		ClientConfig config = ClientConfig.get();
 		if (config.rememberSortMode()) {
 			config.setLastSortMode(this.currentSort);
 			config.save();

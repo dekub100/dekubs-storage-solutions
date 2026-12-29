@@ -2,7 +2,7 @@
 
 A simpler alternative to RS2 and AE2. One Storage Hub block holds removable storage disks and opens a searchable item grid, and you can share a network with friends, all without requiring power.
 
-**Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, persistent networks with per-hub disks, unbound hubs and endpoints, the wireless terminal, the wireless access point, the Network Manager block, network colors, sharing, filtered access point hopper automation and quality of life features are implemented. Not yet released.
+**Status:** `0.1.1` pre-release, tested in a development server and client. Crafting grid, recipe viewer support, persistent networks with per-hub disks, unbound hubs and endpoints, the wireless terminal, the wireless access point, the Network Manager block, network colors, sharing, filtered access point hopper automation, optional overlays, sounds, advancements and quality of life features are implemented. This is a pre-release for testing; a full release waits until GUI work and remaining screens are finalized.
 
 *the mod wont be released on platforms like modrinth or curseforge because fully ai generated code (which this mod is) is banned on modrinth and i cba to deal with curseforge*
 
@@ -25,7 +25,7 @@ A simpler alternative to RS2 and AE2. One Storage Hub block holds removable stor
 - **Sounds:** subtle vanilla cues for disk install and disk remove only. The server sends a small cue payload to the acting player, and the client plays it locally with per-cue throttling when sounds are enabled. Block placement uses the normal vanilla block sound.
 - **Advancements:** one visible advancement tree with vanilla and mod triggers follows a new player from obtaining and placing a Storage Hub through installing a disk, connecting a network, crafting from network storage, binding and using a terminal, binding an access point and sharing a network. Recipe unlock advancements stay separate.
 - **Tool requirements:** the Storage Hub, Wireless Access Point and Network Manager require an iron pickaxe or better to drop. The mod icon uses the Storage Hub front face.
-- **Config:** `config/dekubs_storage.json` tunes max shared players, live refresh toggle and interval, and remembered sort. `config/dekubs_storage-client.json` stores the sounds toggle, default on. An optional Mod Menu screen edits both files.
+- **Config:** `config/dekubs_storage-client.json` stores `rememberSortMode`, the remembered sort mode (`lastSortMode`) and `soundsEnabled` (default on). `config/dekubs_storage-server.json` stores `maxSharedPlayers` (default 64, max 256), `liveRefreshEnabled` and `liveRefreshIntervalTicks` (default 5, range 1 to 200). The old single `config/dekubs_storage.json` is ignored. The optional Mod Menu screen edits the client file and shows server settings: at the title screen or in a local world it edits the local server file, and on a remote or dedicated server it shows live server-synced values, editable by the integrated server host or players with permission level 2 and read-only for other players. Manual file edits apply on the next client or server start; Mod Menu client edits apply immediately and accepted server edits apply live and sync to all connected players.
 
 See [ROADMAP.md](ROADMAP.md) for feature status, remaining ideas and out-of-scope items.
 
@@ -86,7 +86,7 @@ This mod is not a port or fork of any other mod. These projects are credited for
 - [Tom's Simple Storage](https://github.com/tom5454/Toms-Storage): the no-power terminal grid, crafting grid and Fabric 26.3 screen and sync patterns used as a primary reference.
 - [Sophisticated Backpacks](https://github.com/P3pp3rF1y/SophisticatedBackpacks) and [Sophisticated Core](https://github.com/P3pp3rF1y/SophisticatedCore): tier upgrades that preserve stored contents and the recipe and component patterns used as reference for `disk_upgrade`.
 - [Flux Networks](https://modrinth.com/mod/flux-networks): the persistent named network model with endpoints bound by UUID and player access instead of power mechanics.
-- [Create](https://github.com/Creators-of-Create/Create): in-game admin editing of server config from the client config menu, used as inspiration for the planned config screen behavior.
+- [Create](https://github.com/Creators-of-Create/Create): in-game editing of server config from the client config menu for operators with permission level 2 or higher, used as inspiration for server settings editing in the Mod Menu screen.
 
 ### Optional integrations and compatibility references
 

@@ -1,7 +1,7 @@
 package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.advancement.ModCriteria;
-import com.dekubs.dekubsstorage.config.ModConfig;
+import com.dekubs.dekubsstorage.config.ServerConfig;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
 import com.dekubs.dekubsstorage.network.DepositInventoryPayload;
@@ -477,7 +477,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendShareList(player, level, network, StorageError.SHARE_PLAYER_NOT_FOUND);
 			return;
 		}
-		if (network.access().size() >= ModConfig.get().maxSharedPlayers()) {
+		if (network.access().size() >= ServerConfig.get().maxSharedPlayers()) {
 			this.sendShareList(player, level, network, StorageError.SHARE_LIMIT_REACHED);
 			return;
 		}

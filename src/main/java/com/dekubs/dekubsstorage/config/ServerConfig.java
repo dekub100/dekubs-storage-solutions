@@ -2,7 +2,6 @@ package com.dekubs.dekubsstorage.config;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
-import com.dekubs.dekubsstorage.network.StorageSort;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -14,37 +13,36 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 
-public final class ModConfig {
-	public static final String FILE_NAME = "dekubs_storage.json";
+public final class ServerConfig {
+	public static final String FILE_NAME = "dekubs_storage-server.json";
 	public static final int MIN_SHARED_PLAYERS = 1;
 	public static final int MAX_SHARED_PLAYERS = StorageHubLimits.HARD_MAX_SHARE_ENTRIES;
 	public static final int DEFAULT_SHARED_PLAYERS = 64;
 	public static final int MIN_LIVE_REFRESH_INTERVAL_TICKS = 1;
 	public static final int MAX_LIVE_REFRESH_INTERVAL_TICKS = 200;
 	public static final int DEFAULT_LIVE_REFRESH_INTERVAL_TICKS = 5;
+	public static final boolean DEFAULT_LIVE_REFRESH_ENABLED = true;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static volatile ModConfig instance;
+	private static volatile ServerConfig instance;
 
 	private final Path path;
 	private volatile int maxSharedPlayers = DEFAULT_SHARED_PLAYERS;
-	private volatile boolean liveRefreshEnabled = true;
+	private volatile boolean liveRefreshEnabled = DEFAULT_LIVE_REFRESH_ENABLED;
 	private volatile int liveRefreshIntervalTicks = DEFAULT_LIVE_REFRESH_INTERVAL_TICKS;
-	private volatile boolean rememberSortMode = true;
-	private volatile StorageSort lastSortMode = StorageHubLimits.DEFAULT_SORT;
 
-	private ModConfig(Path path) {
+	private ServerConfig(Path path) {
 		this.path = path;
 		this.read();
 	}
 
-	public static ModConfig get() {
-		ModConfig current = instance;
+	public static ServerConfig get() {
+		ServerConfig current = instance;
 		if (current == null) {
-			synchronized (ModConfig.class) {
+			synchronized (ServerConfig.class) {
 				current = instance;
 				if (current == null) {
-					current = new ModConfig(FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME));
+					current = new ServerConfig(FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME));
 					instance = current;
 				}
 			}
@@ -52,13 +50,13 @@ public final class ModConfig {
 		return current;
 	}
 
-	public static synchronized ModConfig reload() {
-		instance = new ModConfig(FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME));
+	public static synchronized ServerConfig reload() {
+		instance = new ServerConfig(FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME));
 		return instance;
 	}
 
-	public static ModConfig loadFrom(Path path) {
-		return new ModConfig(path);
+	public static ServerConfig loadFrom(Path path) {
+		return new ServerConfig(path);
 	}
 
 	public int maxSharedPlayers() {
@@ -89,29 +87,11 @@ public final class ModConfig {
 		);
 	}
 
-	public boolean rememberSortMode() {
-		return this.rememberSortMode;
-	}
-
-	public void setRememberSortMode(boolean rememberSortMode) {
-		this.rememberSortMode = rememberSortMode;
-	}
-
-	public StorageSort lastSortMode() {
-		return this.lastSortMode;
-	}
-
-	public void setLastSortMode(StorageSort sortMode) {
-		this.lastSortMode = sortMode == null ? StorageHubLimits.DEFAULT_SORT : sortMode;
-	}
-
 	public synchronized void save() {
 		JsonObject root = new JsonObject();
 		root.addProperty("maxSharedPlayers", this.maxSharedPlayers);
 		root.addProperty("liveRefreshEnabled", this.liveRefreshEnabled);
 		root.addProperty("liveRefreshIntervalTicks", this.liveRefreshIntervalTicks);
-		root.addProperty("rememberSortMode", this.rememberSortMode);
-		root.addProperty("lastSortMode", this.lastSortMode.name());
 		try {
 			Path parent = this.path.getParent();
 			if (parent != null) {
@@ -119,7 +99,7 @@ public final class ModConfig {
 			}
 			Files.writeString(this.path, GSON.toJson(root) + System.lineSeparator(), StandardCharsets.UTF_8);
 		} catch (IOException exception) {
-			DekubsStorage.LOGGER.warn("Could not save config to {}", this.path, exception);
+			DekubsStorage.LOGGER.warn("Could not save server config to {}", this.path, exception);
 		}
 	}
 
@@ -135,16 +115,14 @@ public final class ModConfig {
 			}
 			JsonObject root = parsed.getAsJsonObject();
 			this.setMaxSharedPlayers(intOr(root, "maxSharedPlayers", DEFAULT_SHARED_PLAYERS));
-			this.liveRefreshEnabled = booleanOr(root, "liveRefreshEnabled", true);
+			this.liveRefreshEnabled = booleanOr(root, "liveRefreshEnabled", DEFAULT_LIVE_REFRESH_ENABLED);
 			this.liveRefreshIntervalTicks = clamp(
 				intOr(root, "liveRefreshIntervalTicks", DEFAULT_LIVE_REFRESH_INTERVAL_TICKS),
 				MIN_LIVE_REFRESH_INTERVAL_TICKS,
 				MAX_LIVE_REFRESH_INTERVAL_TICKS
 			);
-			this.rememberSortMode = booleanOr(root, "rememberSortMode", true);
-			this.lastSortMode = sortOr(root, "lastSortMode", StorageHubLimits.DEFAULT_SORT);
 		} catch (Exception exception) {
-			DekubsStorage.LOGGER.warn("Could not read config from {}, using defaults", this.path, exception);
+			DekubsStorage.LOGGER.warn("Could not read server config from {}, using defaults", this.path, exception);
 		}
 	}
 
@@ -166,16 +144,12 @@ public final class ModConfig {
 		}
 	}
 
-	private static StorageSort sortOr(JsonObject root, String key, StorageSort fallback) {
-		try {
-			JsonElement value = root.get(key);
-			if (value == null || !value.isJsonPrimitive()) {
-				return fallback;
-			}
-			return StorageSort.valueOf(value.getAsString());
-		} catch (Exception exception) {
-			return fallback;
-		}
+	public static int clampSharedPlayers(int value) {
+		return clamp(value, MIN_SHARED_PLAYERS, MAX_SHARED_PLAYERS);
+	}
+
+	public static int clampLiveRefreshIntervalTicks(int value) {
+		return clamp(value, MIN_LIVE_REFRESH_INTERVAL_TICKS, MAX_LIVE_REFRESH_INTERVAL_TICKS);
 	}
 
 	private static int clamp(int value, int min, int max) {

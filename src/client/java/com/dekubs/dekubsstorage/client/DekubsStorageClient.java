@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.client;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
+import com.dekubs.dekubsstorage.client.screen.ConfigScreen;
 import com.dekubs.dekubsstorage.client.screen.NetworkManagerScreen;
 import com.dekubs.dekubsstorage.client.sound.SoundCuePlayer;
 import com.dekubs.dekubsstorage.client.screen.NetworkPickerScreen;
@@ -20,6 +21,7 @@ import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
 import com.dekubs.dekubsstorage.network.OpenTerminalPayload;
 import com.dekubs.dekubsstorage.network.PickerResultPayload;
 import com.dekubs.dekubsstorage.network.PlaySoundCuePayload;
+import com.dekubs.dekubsstorage.network.ServerConfigPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
@@ -33,6 +35,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingContext;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -127,6 +130,13 @@ public class DekubsStorageClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(PlaySoundCuePayload.TYPE, (payload, context) ->
 			SoundCuePlayer.play(context.client(), payload.cue())
 		);
+		ClientPlayNetworking.registerGlobalReceiver(ServerConfigPayload.TYPE, (payload, context) -> {
+			SyncedServerConfig.apply(payload);
+			if (context.client().gui.screen() instanceof ConfigScreen screen) {
+				screen.acceptServerConfig();
+			}
+		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SyncedServerConfig.reset());
 		ClientPlayNetworking.registerGlobalReceiver(OpenNetworkPickerPayload.TYPE, (payload, context) -> {
 			context.client().setScreenAndShow(new NetworkPickerScreen(
 				payload.target(),

@@ -6,6 +6,7 @@ import com.dekubs.dekubsstorage.command.OrphanCommand;
 import com.dekubs.dekubsstorage.network.LiveRefresh;
 import com.dekubs.dekubsstorage.network.ModPayloads;
 import com.dekubs.dekubsstorage.network.NetworkNameSync;
+import com.dekubs.dekubsstorage.network.ServerConfigSync;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
@@ -34,9 +35,10 @@ public class DekubsStorage implements ModInitializer {
 		EndpointBreakGuard.register();
 		OrphanCommand.register();
 		ServerTickEvents.END_SERVER_TICK.register(LiveRefresh::onServerTick);
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-			sender.sendPacket(NetworkNameSync.build(server))
-		);
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			sender.sendPacket(NetworkNameSync.build(server));
+			sender.sendPacket(ServerConfigSync.buildPayload(server, handler.player));
+		});
 		LOGGER.info("dekub's storage solutions loaded");
 	}
 

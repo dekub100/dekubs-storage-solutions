@@ -76,7 +76,7 @@ Always note whether automated checks and client testing have been done, with dat
 | Fabric API | 0.170.0+26.3 |
 | Gradle wrapper | 9.9.4 |
 | Java | 25 |
-| Mod version | 0.1.0 |
+| Mod version | 0.1.1 |
 
 Details and verification results are in [research/2026-12-25-toolchain-26.3.md](../research/2026-12-25-toolchain-26.3.md). Re-check Maven metadata when changing Minecraft or Fabric versions.
 

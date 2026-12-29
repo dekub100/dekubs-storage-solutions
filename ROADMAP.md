@@ -1,6 +1,6 @@
 # Roadmap
 
-This is a feature plan for the mod, not a release schedule. The V1 storage core focused on simple, reliable storage, and the post-V1 features below are now implemented unless marked otherwise.
+This is a feature plan for the mod, not a release schedule. The V1 storage core focused on simple, reliable storage, and the post-V1 features below are now implemented in the `0.1.1` pre-release unless marked otherwise.
 
 ## V1: core storage (implemented)
 
@@ -19,7 +19,7 @@ This is a feature plan for the mod, not a release schedule. The V1 storage core 
 
 ## Post-V1 features
 
-The features in this section are implemented in the current pre-release unless marked otherwise.
+The features in this section are implemented in the `0.1.1` pre-release unless marked otherwise.
 
 ### Crafting grid and recipe viewer support
 
@@ -67,9 +67,13 @@ Read-only block overlays for Jade `26.3.5+fabric` and WTHIT `fabric-21.1.0` (WTH
 
 Subtle vanilla sound cues cover only disk install and disk remove. The server sends a small cue payload to the acting player only, and the client checks the `soundsEnabled` client config toggle, throttles per cue and plays the vanilla sound locally. Block placement uses the normal vanilla block sound. No sounds on deposit or withdraw (withdrawn after owner feedback), network bind or change, manager create or delete, rename, color, deny or error. A visible advancement tree, with no hidden advancements, covers obtaining and placing a Storage Hub, installing a disk, connecting a network, crafting using network storage, binding and using a Wireless Terminal, binding a Wireless Access Point and sharing a network. Vanilla triggers handle obtaining and placing the hub; custom triggers cover the mod actions, and recipe unlock advancements stay separate. Implemented.
 
+### Config
+
+Client settings live in `config/dekubs_storage-client.json`: `rememberSortMode`, the remembered sort mode (`lastSortMode`) and `soundsEnabled`. Server settings live in `config/dekubs_storage-server.json`: `maxSharedPlayers`, `liveRefreshEnabled` and `liveRefreshIntervalTicks`. There is no shared config file; the old `config/dekubs_storage.json` is ignored. The server syncs its settings to clients on join, on config screen request and after every change, with a per-player edit flag for the integrated server host or players with permission level 2. The optional Mod Menu screen edits client settings immediately, edits the local server file at the title screen or in a local world, and edits synced server settings on a remote or dedicated server through a server-validated update that clamps, saves, applies live and broadcasts to all connected clients. Regular remote players see read-only server values with a note. Manual file edits apply on the next client or server start. Implemented.
+
 ### Quality of life
 
-Implemented: sorting options, deposit-all buttons, live refresh, the Network Manager block, network rename and colors, network names and color swatches shown in storage and access point screens, optional Jade and WTHIT overlays, an open-terminal key bind (default V), admin network deletion, block tool requirements, a mod icon, sounds, the advancement tree, and a config file with an optional Mod Menu screen. Item pinning, particles and more cosmetic advancements remain possible later additions.
+Implemented: sorting options, deposit-all buttons, live refresh, the Network Manager block, network rename and colors, network names and color swatches shown in storage and access point screens, optional Jade and WTHIT overlays, an open-terminal key bind (default V), admin network deletion, block tool requirements, a mod icon, sounds, the advancement tree, split client and server config files with live server sync, and an optional Mod Menu screen. Item pinning, particles and more cosmetic advancements remain possible later additions.
 
 ### Multiple blocks
 

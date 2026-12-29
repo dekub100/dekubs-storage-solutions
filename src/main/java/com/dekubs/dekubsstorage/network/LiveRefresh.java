@@ -1,6 +1,6 @@
 package com.dekubs.dekubsstorage.network;
 
-import com.dekubs.dekubsstorage.config.ModConfig;
+import com.dekubs.dekubsstorage.config.ServerConfig;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import java.util.HashMap;
@@ -22,7 +22,7 @@ public final class LiveRefresh {
 		if (changedNetworks.isEmpty()) {
 			return;
 		}
-		ModConfig config = ModConfig.get();
+		ServerConfig config = ServerConfig.get();
 		if (!config.liveRefreshEnabled()) {
 			return;
 		}

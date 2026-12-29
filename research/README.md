@@ -32,6 +32,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-29 | WAP ghost filter, filtered extraction, Transfer API views and recipe viewer drag APIs on 26.3 | [2026-12-29-wap-ghost-filter-26.3.md](2026-12-29-wap-ghost-filter-26.3.md) |
 | 2026-12-29 | Optional Jade and WTHIT overlays, plugin APIs and server data providers on 26.3 | [2026-12-29-jade-wthit-overlays-26.3.md](2026-12-29-jade-wthit-overlays-26.3.md) |
 | 2026-12-29 | Sounds and advancements: vanilla sound playback, client toggle, advancement JSON and custom criterion triggers on 26.3 | [2026-12-29-sounds-and-advancements-26.3.md](2026-12-29-sounds-and-advancements-26.3.md) |
+| 2026-12-29 | Config split and server config sync: 26.3 permissions, host detection, client context and Create OP level 2 behavior | [2026-12-29-config-split-server-sync-26.3.md](2026-12-29-config-split-server-sync-26.3.md) |
 
 ## Rules
 

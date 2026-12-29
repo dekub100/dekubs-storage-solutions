@@ -43,6 +43,8 @@ public final class ModPayloads {
 		serverbound.register(ManagerColorPayload.TYPE, ManagerColorPayload.STREAM_CODEC);
 		serverbound.register(ManagerDeletePayload.TYPE, ManagerDeletePayload.STREAM_CODEC);
 		serverbound.register(SetAccessPointFilterPayload.TYPE, SetAccessPointFilterPayload.STREAM_CODEC);
+		serverbound.register(ServerConfigRequestPayload.TYPE, ServerConfigRequestPayload.STREAM_CODEC);
+		serverbound.register(ServerConfigUpdatePayload.TYPE, ServerConfigUpdatePayload.STREAM_CODEC);
 
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> clientbound = PayloadTypeRegistry.clientboundPlay();
 		clientbound.register(StorageHubStatePayload.TYPE, StorageHubStatePayload.STREAM_CODEC);
@@ -57,6 +59,7 @@ public final class ModPayloads {
 		clientbound.register(ManagerResultPayload.TYPE, ManagerResultPayload.STREAM_CODEC);
 		clientbound.register(AccessPointFilterPayload.TYPE, AccessPointFilterPayload.STREAM_CODEC);
 		clientbound.register(PlaySoundCuePayload.TYPE, PlaySoundCuePayload.STREAM_CODEC);
+		clientbound.register(ServerConfigPayload.TYPE, ServerConfigPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -197,6 +200,12 @@ public final class ModPayloads {
 		);
 		ServerPlayNetworking.registerGlobalReceiver(SetAccessPointFilterPayload.TYPE, (payload, context) ->
 			AccessPointFilterService.handleSet(context.player(), payload)
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ServerConfigRequestPayload.TYPE, (payload, context) ->
+			ServerConfigSync.handleRequest(context.player())
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ServerConfigUpdatePayload.TYPE, (payload, context) ->
+			ServerConfigSync.handleUpdate(context.player(), payload)
 		);
 	}
 }

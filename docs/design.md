@@ -104,7 +104,7 @@ The screen uses an `AbstractContainerMenu` and `AbstractContainerScreen` pair:
   - Clicking a grid entry picks up items onto the carried cursor (left click a stack, right click one). Shift-clicking a grid entry quick-moves as much as fits into free inventory space and leaves the rest in storage. When no space is available it refuses with an inventory-full error and takes nothing. The server clamps against cursor or inventory capacity, item max stack size and stored count. Quick-move actions never drop overflow on the ground.
   - Clicking the storage grid while carrying a stack deposits the carried stack into the network (right click deposits one), leaving any remainder on the cursor if the network fills. When the cursor already holds the same item as a clicked grid entry, right-click adds one more to the cursor instead of depositing (up to max stack size); left-click still deposits the carried stack.
 - The search bar is a vanilla `EditBox` so text focus and input work correctly on 26.3. Any custom text widget must notify `TextInputManager` when focus changes. Plain queries match item display name or item ID; a query starting with `@` matches the item namespace, so `@dekubs` finds items from `dekubs_storage`.
-- The sort button cycles four modes: Name A-Z, Name Z-A, Count high-low and Count low-high. The last sort mode is remembered on the client when config `rememberSortMode` is enabled.
+- The sort button cycles four modes: Name A-Z, Name Z-A, Count high-low and Count low-high. The last sort mode is remembered in `config/dekubs_storage-client.json` when `rememberSortMode` is enabled.
 - A Deposit button on the search row deposits the player's 27 main inventory slots into the network. Hotbar and offhand are never touched. When Inventory Profiles Next is installed, slots locked in IPN are skipped; the client sends a bounded skip mask with the request. The open terminal item is also skipped. Leftovers stay in their inventory slots and the server remains authoritative.
 - The bottom status line shows a color swatch and `Network: <name>` in white on a dark plate using the client network name cache when no error is active; errors temporarily replace it. An unbound hub shows `Not connected`. The access point screen shows the same swatch and label under its title. Long names are trimmed with an ellipsis to fit the screen width.
 - Grid pages use 9 columns by 8 rows, 72 entries. Disk bay pages use 2 columns by 9 rows, a compact 18-slot vertical bay beside the grid, with one trailing empty page available for placement. Page sizes are constants.
@@ -138,6 +138,7 @@ Client to server requests include:
 - Open terminal requests with no fields, sent by the client key bind (default V, registered in category `dekubs_storage:main` with `KeyMappingContext.IN_GAME`) when the selected slot, offhand or main inventory holds a bound terminal. The server finds the same slot, validates access and opens the terminal menu through the item's normal open path.
 - Network picker requests: paged accessible network list requests, create network, disconnect endpoint, and select network for a hub block position, held terminal slot or access point block position. Every action is server-validated for bounds, endpoint identity, access to the target network, and owner or recorded-binder rules when changing a bound endpoint.
 - Access point filter requests with block position and optional item stack (empty clears). The stack uses the untrusted optional item codec, is normalized to count 1, and is checked against the level's enabled features. The server requires an open valid access point menu at that position, stores or clears the filter on the block entity, and syncs the current filter to every valid open access point viewer at that position.
+- Server config requests with no fields, and server config update requests with max shared players, the live refresh toggle and the live refresh interval. Requests return the current server settings. Updates require the integrated server host or `Permissions.COMMANDS_GAMEMASTER` (permission level 2); the server clamps every value, saves its server file, applies the change live and broadcasts the updated settings to all connected clients.
 
 Shared storage, crafting and share requests serve both the hub and terminal menus. Disk bay requests are accepted only from the hub menu and target the hub ID.
 
@@ -152,6 +153,7 @@ Server to client messages include:
 - Bounded viewer item pages with request ID echo, page numbers, total pages, totals and at most 72 grid entries.
 - Action results with success flag, error code and optional network or hub target.
 - Access point filter state with block position and optional item stack for open access point screens and menus, including the initial state in access point opening data.
+- Server settings with max shared players, live refresh toggle, live refresh interval and a per-player `canEditServerConfig` flag. They are sent on join, on config screen request and after every accepted change, with the edit flag recomputed for each player from integrated server host status or permission level 2.
 
 Server checks for every request:
 
@@ -160,6 +162,7 @@ Server checks for every request:
 - Storage, take, deposit, crafting and share actions require a bound network, the network to exist and the player to own or have the `FULL` role on the access map.
 - Picker selections validate the endpoint block or item slot, target network access, and current owner or recorded-binder rules for changing a bound endpoint.
 - Manager actions require an open valid manager menu, network existence, ownership for rename, color and delete, bounded names and palette keys, and no installed disks for delete.
+- Server config updates require the integrated server host or permission level 2, and values are clamped before saving and applying.
 - The network exists and query, page and indexes are within bounds.
 - Requested amounts are positive and bounded.
 
@@ -268,6 +271,15 @@ The Wireless Access Point is the only automation interface. It exposes a Fabric 
 - Vanilla triggers cover obtaining the Storage Hub (`inventory_changed`) and placing it (`placed_block`). Custom `SimpleCriterionTrigger` triggers under the `dekubs_storage` namespace cover network connect or create, network share, crafting using network storage, terminal bind, terminal use, access point bind and disk install. They register in `BuiltInRegistries.TRIGGER_TYPES` during common initialization and fire from the existing server success paths; no mixins are used.
 - Crafting from network storage is detected with a transient menu flag set only when `fillCraftingGrid` pulls at least one ingredient from `DiskStore` and cleared when the grid changes or the menu closes. Taking a result fires the custom craft trigger when that flag is set; the vanilla `recipe_crafted` trigger cannot tell where ingredients came from.
 
+## Configuration
+
+- Client settings live in `config/dekubs_storage-client.json`: `soundsEnabled` (default true), `rememberSortMode` (default true) and `lastSortMode` (default `NAME_ASC`). They load on the client, and Mod Menu edits apply immediately because runtime code reads the current `ClientConfig` values.
+- Server settings live in `config/dekubs_storage-server.json`: `maxSharedPlayers` (default 64, range 1 to 256), `liveRefreshEnabled` (default true) and `liveRefreshIntervalTicks` (default 5, range 1 to 200). They load on the server. The integrated server reads the same server file path as a dedicated server, separately from the client file.
+- There is no common config file and no shared setting. The old single `config/dekubs_storage.json` is ignored with no migration because no permanent worlds rely on it. Missing or corrupt files fall back to defaults, and out-of-range values are clamped.
+- The server sends `ServerConfigPayload` on player join, on config screen request and after every accepted change. The payload carries the three server values and a per-player `canEditServerConfig` flag, computed from `server.isSingleplayerOwner(player.nameAndId())` or `player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)`. A server config update is rechecked on the server, clamped, saved, applied live and broadcast to all connected players as per-player payloads.
+- The optional Mod Menu screen shows client settings always and server settings by context. At the title screen or in a local world it edits `config/dekubs_storage-server.json` locally and reloads the integrated server config when one is running, broadcasting the change. On a remote or dedicated server it shows the synced server values; the integrated server host or a permission level 2 player can edit them through the validated update payload, while regular players see read-only values with a note. Settings screen visual restyle remains deferred.
+- Manual file edits apply on the next client or server start. Mod Menu client edits apply immediately, and accepted server edits apply live on the server. There is no hot reload command for manual dedicated server file edits.
+
 ## Compatibility
 
 - Minecraft 26.3, Java 25, Fabric Loader and Fabric API. Fabric API is the only required mod dependency.
@@ -275,5 +287,5 @@ The Wireless Access Point is the only automation interface. It exposes a Fabric 
 - Every player runs Fabric Loader, Fabric API and the same mod jar, on clients and on the server.
 - Optional recipe viewer integrations must never cause class loading failures when the viewer is absent.
 - Optional Jade `26.3.5+fabric` and WTHIT `fabric-21.1.0` (with BadPackets `fabric-0.12.3` at runtime) overlays are compile-only and isolated in their own packages. They must cause no class loading errors when either mod is absent.
-- Optional Mod Menu integration is compile-only. When Mod Menu is present, it opens a vanilla-widget settings screen for the JSON config at `config/dekubs_storage.json` (max shared players default 64 max 256, live refresh toggle, live refresh interval in ticks default 5 range 1 to 200, remember sort mode) and the client sounds toggle in `config/dekubs_storage-client.json` (default on). In multiplayer the client edits its own config files; server options come from the server's config file. Missing or corrupt config falls back to defaults, and invalid values are clamped. The full client and server config split is tracked in the backlog.
+- Optional Mod Menu integration is compile-only. When Mod Menu is present, it opens a vanilla-widget settings screen with client and server sections as described under Configuration. Missing or corrupt config files fall back to defaults, and invalid values are clamped.
 - Optional Inventory Profiles Next integration: screens opt out via `@IPNIgnore`, and Deposit All reads IPN locked inventory slots through the optional compile-only IPN API, guarded by a mod-loaded check so IPN is never required at runtime.

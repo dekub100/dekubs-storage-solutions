@@ -10,6 +10,7 @@ Guidance for coding agents and contributors working on dekub's storage solutions
 - Package: `com.dekubs.dekubsstorage`
 - Java 25, Gradle, Fabric Loom and Fabric API.
 - Common code lives in `src/main/java`, client-only code in `src/client/java`, server game tests in `src/gametest`, and mod metadata and assets in `src/main/resources` and `src/client/resources`.
+- Client settings live in `config/dekubs_storage-client.json` and server settings in `config/dekubs_storage-server.json`; there is no shared config file.
 
 ## Before changing code
 
