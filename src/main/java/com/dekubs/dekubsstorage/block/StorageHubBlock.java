@@ -1,10 +1,11 @@
 package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.item.NetworkBinding;
-import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.HubRecord;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,7 +16,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -67,12 +67,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 	@Override
 	public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity by, ItemStack itemStack) {
 		if (level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub) {
-			UUID networkId = hub.initializeForPlacement();
+			UUID hubId = hub.ensureHubId();
 			if (level instanceof ServerLevel serverLevel) {
-				DiskStore.get(serverLevel).getOrCreateNetwork(
-					networkId,
-					by instanceof Player player ? player.getUUID() : null
-				);
+				DiskStore.get(serverLevel).ensureHub(hubId);
 			}
 		}
 	}
@@ -88,16 +85,13 @@ public class StorageHubBlock extends BaseEntityBlock {
 		BlockHitResult hitResult
 	) {
 		if (!DiskTiers.isDiskItem(itemStack)) {
-			if (itemStack.getItem() instanceof BlockItem || itemStack.getItem() instanceof WirelessTerminalItem) {
-				return openHub(level, pos, player);
-			}
 			if (DiskTiers.forItem(itemStack) != null) {
 				if (level.isClientSide()) {
 					return InteractionResult.SUCCESS;
 				}
 				return deny(player, StorageError.INVALID_DISK);
 			}
-			return InteractionResult.TRY_WITH_EMPTY_HAND;
+			return openHub(level, pos, player);
 		}
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
@@ -109,14 +103,14 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 		DiskStore store = DiskStore.get(serverLevel);
-		UUID networkId = ensureNetwork(store, hub);
-		StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
-		if (access != StorageError.NONE) {
-			return deny(player, access);
+		UUID hubId = hub.ensureHubRecord(store);
+		HubRecord hubRecord = store.ensureHub(hubId);
+		if (!canManageDiskBay(store, hubRecord, player)) {
+			return deny(player, StorageError.NOT_OWNER);
 		}
 		ItemStack disk = itemStack.copyWithCount(1);
-		int targetSlot = store.firstFreeSlot(networkId);
-		DiskStore.InstallResult result = store.installDisk(networkId, targetSlot, disk);
+		int targetSlot = store.firstFreeSlot(hubId);
+		DiskStore.InstallResult result = store.installDisk(hubId, targetSlot, disk);
 		if (result != DiskStore.InstallResult.SUCCESS) {
 			return deny(player, mapInstallError(result));
 		}
@@ -140,15 +134,15 @@ public class StorageHubBlock extends BaseEntityBlock {
 				return InteractionResult.PASS;
 			}
 			DiskStore store = DiskStore.get(serverLevel);
-			UUID networkId = ensureNetwork(store, hub);
-			StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
-			if (access != StorageError.NONE) {
-				return deny(player, access);
+			UUID hubId = hub.ensureHubRecord(store);
+			HubRecord hubRecord = store.ensureHub(hubId);
+			if (!canManageDiskBay(store, hubRecord, player)) {
+				return deny(player, StorageError.NOT_OWNER);
 			}
 			if (player.getInventory().getFreeSlot() == -1) {
 				return deny(player, StorageError.INVENTORY_FULL);
 			}
-			ItemStack removed = store.removeHighestDisk(networkId);
+			ItemStack removed = store.removeHighestDisk(hubId);
 			if (removed == null) {
 				return deny(player, StorageError.NO_DISKS);
 			}
@@ -156,6 +150,15 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return InteractionResult.SUCCESS;
 		}
 		return openHub(level, pos, player);
+	}
+
+	private static boolean canManageDiskBay(DiskStore store, HubRecord hubRecord, Player player) {
+		UUID boundNetwork = hubRecord.boundNetwork();
+		if (boundNetwork == null) {
+			return true;
+		}
+		NetworkRecord network = store.getNetwork(boundNetwork);
+		return network != null && network.isOwnedBy(player.getUUID());
 	}
 
 	private static InteractionResult openHub(Level level, BlockPos pos, Player player) {
@@ -169,19 +172,17 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 		DiskStore store = DiskStore.get(serverLevel);
-		UUID networkId = ensureNetwork(store, hub);
-		StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
-		if (access != StorageError.NONE) {
-			return deny(player, access);
+		UUID hubId = hub.ensureHubRecord(store);
+		HubRecord hubRecord = store.ensureHub(hubId);
+		UUID networkId = hubRecord.boundNetwork();
+		if (networkId != null) {
+			StorageError access = NetworkBinding.validateAccess(store, networkId, player.getUUID());
+			if (access != StorageError.NONE) {
+				return deny(player, access);
+			}
 		}
 		player.openMenu(hub);
 		return InteractionResult.SUCCESS;
-	}
-
-	private static UUID ensureNetwork(DiskStore store, StorageHubBlockEntity hub) {
-		UUID networkId = hub.ensureNetworkId();
-		store.getOrCreateNetwork(networkId, null);
-		return networkId;
 	}
 
 	private static InteractionResult deny(Player player, StorageError error) {
@@ -194,7 +195,7 @@ public class StorageHubBlock extends BaseEntityBlock {
 			case SUCCESS -> StorageError.NONE;
 			case INVALID_DISK -> StorageError.INVALID_DISK;
 			case ALREADY_INSTALLED -> StorageError.ALREADY_INSTALLED;
-			case SLOT_OCCUPIED, SLOT_EMPTY, INVALID_SLOT, NETWORK_MISSING -> StorageError.INVALID_REQUEST;
+			case SLOT_OCCUPIED, SLOT_EMPTY, INVALID_SLOT, HUB_MISSING, NETWORK_MISSING -> StorageError.INVALID_REQUEST;
 		};
 	}
 }

@@ -77,6 +77,13 @@ class WirelessTerminalTest {
 		assertEquals(first, WirelessTerminalItem.boundNetwork(stack));
 		assertNull(WirelessTerminalItem.cachedNetworkName(stack));
 		assertTrue(WirelessTerminalItem.isBoundTo(stack, first));
+
+		WirelessTerminalItem.clearBinding(stack);
+		assertNull(WirelessTerminalItem.boundNetwork(stack));
+		assertNull(WirelessTerminalItem.cachedNetworkName(stack));
+		assertFalse(WirelessTerminalItem.isBoundTerminal(stack));
+		assertFalse(stack.has(ModComponents.BOUND_NETWORK));
+		assertFalse(stack.has(ModComponents.BOUND_NETWORK_NAME));
 	}
 
 	@Test
@@ -184,6 +191,62 @@ class WirelessTerminalTest {
 		store.removeNetwork(ownedNetwork);
 		assertEquals(StorageError.DISCONNECTED, WirelessTerminalItem.validateAccess(store, ownedNetwork, owner));
 		assertEquals("gui.dekubs_storage.error.terminal_in_use", StorageError.TERMINAL_IN_USE.translationKey());
+	}
+
+	@Test
+	void terminalLazyUnbindClearsMissingNetworkOnly() {
+		DiskStore store = new DiskStore();
+		UUID network = UUID.randomUUID();
+		store.getOrCreateNetwork(network, UUID.randomUUID());
+		ItemStack stack = new ItemStack(ModItems.WIRELESS_TERMINAL);
+		WirelessTerminalItem.bind(stack, UUID.randomUUID(), "Deleted");
+		assertTrue(WirelessTerminalItem.clearBindingIfNetworkMissing(store, stack));
+		assertFalse(WirelessTerminalItem.isBoundTerminal(stack));
+		assertNull(WirelessTerminalItem.boundNetwork(stack));
+		assertFalse(WirelessTerminalItem.clearBindingIfNetworkMissing(store, stack));
+
+		WirelessTerminalItem.bind(stack, network, "Base Ops");
+		assertFalse(WirelessTerminalItem.clearBindingIfNetworkMissing(store, stack));
+		assertTrue(WirelessTerminalItem.isBoundTo(stack, network));
+	}
+
+	@Test
+	void terminalMenuValidityClosesOnSlotMoveLostAccessAndDeletedNetwork() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID friend = UUID.randomUUID();
+		UUID firstNetwork = UUID.randomUUID();
+		UUID secondNetwork = UUID.randomUUID();
+		store.getOrCreateNetwork(firstNetwork, owner);
+		store.getOrCreateNetwork(secondNetwork, owner);
+		Inventory inventory = emptyInventory();
+		ItemStack terminal = new ItemStack(ModItems.WIRELESS_TERMINAL);
+		WirelessTerminalItem.bind(terminal, firstNetwork, "Base Ops");
+		inventory.setItem(0, terminal);
+
+		assertTrue(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
+		assertFalse(WirelessTerminalMenu.isValidState(store, firstNetwork, friend, 0, inventory));
+		assertTrue(store.grantNetworkAccess(firstNetwork, friend, com.dekubs.dekubsstorage.storage.NetworkRole.FULL));
+		assertTrue(WirelessTerminalMenu.isValidState(store, firstNetwork, friend, 0, inventory));
+		assertFalse(WirelessTerminalMenu.isValidState(store, secondNetwork, friend, 0, inventory));
+
+		inventory.setItem(0, ItemStack.EMPTY);
+		assertFalse(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
+		inventory.setItem(0, terminal);
+		assertTrue(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
+
+		store.revokeNetworkAccess(firstNetwork, friend);
+		assertFalse(WirelessTerminalMenu.isValidState(store, firstNetwork, friend, 0, inventory));
+		assertTrue(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
+
+		store.removeNetwork(firstNetwork);
+		assertNull(store.getNetwork(firstNetwork));
+		assertFalse(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
+
+		store.getOrCreateNetwork(secondNetwork, owner);
+		WirelessTerminalItem.bind(terminal, secondNetwork, null);
+		assertTrue(WirelessTerminalMenu.isValidState(store, secondNetwork, owner, 0, inventory));
+		assertFalse(WirelessTerminalMenu.isValidState(store, firstNetwork, owner, 0, inventory));
 	}
 
 	@Test

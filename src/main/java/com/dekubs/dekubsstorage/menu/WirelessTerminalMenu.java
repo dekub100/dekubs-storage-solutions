@@ -31,7 +31,11 @@ public class WirelessTerminalMenu extends AbstractStorageMenu {
 	}
 
 	public WirelessTerminalMenu(int containerId, Inventory inventory, WirelessTerminalOpenData data) {
-		this(containerId, inventory, data.networkId());
+		this(containerId, inventory, data.networkId(), data.terminalSlot());
+	}
+
+	public int openTerminalSlot() {
+		return this.openTerminalSlot;
 	}
 
 	@Override
@@ -43,10 +47,28 @@ public class WirelessTerminalMenu extends AbstractStorageMenu {
 			return false;
 		}
 		DiskStore store = DiskStore.get(level);
-		if (WirelessTerminalItem.validateAccess(store, this.networkId, player.getUUID()) != StorageError.NONE) {
+		return isValidState(store, this.networkId, player.getUUID(), this.openTerminalSlot, player.getInventory());
+	}
+
+	static boolean isValidState(
+		DiskStore store,
+		UUID networkId,
+		UUID playerId,
+		int openTerminalSlot,
+		Inventory inventory
+	) {
+		if (WirelessTerminalItem.validateAccess(store, networkId, playerId) != StorageError.NONE) {
 			return false;
 		}
-		return WirelessTerminalItem.carriesBoundTerminal(player, this.networkId);
+		if (openTerminalSlot >= 0) {
+			ItemStack current = inventory.getItem(openTerminalSlot);
+			return WirelessTerminalItem.isBoundTo(current, networkId);
+		}
+		return WirelessTerminalItem.carriesBoundTerminal(
+			inventory.getNonEquipmentItems(),
+			inventory.getItem(Inventory.SLOT_OFFHAND),
+			networkId
+		);
 	}
 
 	@Override

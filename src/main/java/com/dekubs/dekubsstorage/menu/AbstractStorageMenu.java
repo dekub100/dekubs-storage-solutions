@@ -83,7 +83,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	public static final int CRAFT_RESULT_TOP = 220;
 	private static final int MAX_VIEWER_PAGE = 4096;
 
-	protected final UUID networkId;
+	protected final @Nullable UUID networkId;
 	protected final Inventory inventory;
 	private List<StorageHubStatePayload.GridEntry> clientViewerEntries = List.of();
 	protected boolean suppressResultUpdate;
@@ -94,7 +94,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	protected int currentDiskPage = StorageHubLimits.DEFAULT_DISK_PAGE;
 	protected StorageSort currentSort = StorageHubLimits.DEFAULT_SORT;
 
-	protected AbstractStorageMenu(MenuType<?> menuType, int containerId, Inventory inventory, UUID networkId) {
+	protected AbstractStorageMenu(MenuType<?> menuType, int containerId, Inventory inventory, @Nullable UUID networkId) {
 		super(menuType, containerId, 3, 3);
 		this.networkId = networkId;
 		this.inventory = inventory;
@@ -135,8 +135,49 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		this.clientViewerEntries = entries == null ? List.of() : List.copyOf(entries);
 	}
 
-	public UUID networkId() {
+	public @Nullable UUID networkId() {
 		return this.networkId;
+	}
+
+	public @Nullable UUID hubId() {
+		return null;
+	}
+
+	protected @Nullable UUID actionHubId() {
+		return null;
+	}
+
+	public boolean matchesNetwork(@Nullable UUID target) {
+		return this.networkId != null && this.networkId.equals(target);
+	}
+
+	protected boolean isValidStateTarget(StorageStateRequestPayload payload) {
+		return this.matchesNetwork(payload.networkId()) && payload.hubId() == null;
+	}
+
+	public boolean isValidStateRequest(StorageStateRequestPayload payload) {
+		return payload != null && this.isValidStateTarget(payload);
+	}
+
+	protected @Nullable UUID stateHubId() {
+		return null;
+	}
+
+	protected boolean canManageDiskBay(DiskStore store, UUID viewerId) {
+		return false;
+	}
+
+	protected boolean canChangeNetwork(DiskStore store, UUID viewerId) {
+		return this.networkId != null;
+	}
+
+	protected boolean canManageShares(DiskStore store, UUID viewerId) {
+		return this.networkId != null && store.isOwnedBy(this.networkId, viewerId);
+	}
+
+	protected @Nullable String stateNetworkName(DiskStore store) {
+		NetworkRecord network = this.networkId == null ? null : store.getNetwork(this.networkId);
+		return network == null ? null : network.name();
 	}
 
 	public String currentQuery() {
@@ -244,7 +285,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleFillRecipe(ServerPlayer player, FillRecipePayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!java.util.Objects.equals(this.networkId, payload.networkId()) || !this.stillValid(player)) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
@@ -356,7 +397,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleViewerRequest(ServerPlayer player, StorageViewerRequestPayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!this.matchesNetwork(payload.networkId()) || !this.stillValid(player)) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
@@ -398,6 +439,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleShareListRequest(ServerPlayer player) {
+		if (this.networkId == null) {
+			return;
+		}
 		if (!(player.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -410,6 +454,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleRenameNetwork(ServerPlayer player, RenameNetworkPayload payload) {
+		if (this.networkId == null) {
+			return;
+		}
 		if (!(player.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -430,6 +477,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleShareAdd(ServerPlayer player, ShareAddPayload payload) {
+		if (this.networkId == null) {
+			return;
+		}
 		if (!(player.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -470,6 +520,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleShareRemove(ServerPlayer player, ShareRemovePayload payload) {
+		if (this.networkId == null) {
+			return;
+		}
 		if (!(player.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -538,7 +591,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		if (remainder == null || remainder.isEmpty()) {
 			return;
 		}
-		if (player.level() instanceof ServerLevel level) {
+		if (this.networkId != null && player.level() instanceof ServerLevel level) {
 			DiskStore store = DiskStore.get(level);
 			int accepted = store.deposit(this.networkId, remainder, remainder.getCount());
 			if (accepted > 0) {
@@ -553,7 +606,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleStateRequest(ServerPlayer player, StorageStateRequestPayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!this.isValidStateTarget(payload) || !this.stillValid(player)) {
 			return;
 		}
 		if (!isValidQuery(payload.query())) {
@@ -573,7 +626,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleTakeItem(ServerPlayer player, TakeItemPayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!this.matchesNetwork(payload.networkId()) || !this.stillValid(player)) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
@@ -652,7 +705,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleDepositInventory(ServerPlayer player, DepositInventoryPayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!this.matchesNetwork(payload.networkId()) || !this.stillValid(player)) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
@@ -706,7 +759,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleDepositCarried(ServerPlayer player, DepositCarriedPayload payload) {
-		if (!this.networkId.equals(payload.networkId()) || !this.stillValid(player)) {
+		if (!this.matchesNetwork(payload.networkId()) || !this.stillValid(player)) {
 			return;
 		}
 		if (!(player.level() instanceof ServerLevel level)) {
@@ -772,6 +825,10 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		DiskStore store = DiskStore.get(level);
 		if (this.handlesQuickMoveAsDisk(slotStack)) {
 			this.quickMoveDiskIntoStorage(serverPlayer, slot, slotStack, store);
+			return ItemStack.EMPTY;
+		}
+		if (this.networkId == null) {
+			this.sendActionResult(serverPlayer, false, StorageError.NOT_BOUND);
 			return ItemStack.EMPTY;
 		}
 		if (store.installedDisks(this.networkId).isEmpty()) {
@@ -944,11 +1001,11 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 
 	private StorageHubStatePayload buildState(DiskStore store, UUID viewerId) {
 		List<AggregatedEntry> filtered = filterAndSort(
-			store.aggregate(this.networkId),
+			this.networkId == null ? List.of() : store.aggregate(this.networkId),
 			this.currentQuery,
 			this.currentSort
 		);
-		NetworkSummary summary = store.summary(this.networkId);
+		NetworkSummary summary = this.networkId == null ? new NetworkSummary(0, 0) : store.summary(this.networkId);
 		int totalEntries = filtered.size();
 		int diskPages = Math.max(1, this.diskPageCount(store));
 		this.currentGridPage = clampPage(this.currentGridPage, totalEntries, StorageHubLimits.GRID_PAGE_SIZE);
@@ -964,10 +1021,12 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		int diskFromSlot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE;
 		int diskToSlot = diskFromSlot + StorageHubLimits.DISK_BAY_PAGE_SIZE;
 		List<StorageHubStatePayload.DiskBayEntry> diskEntries = this.buildDiskEntries(store, diskFromSlot, diskToSlot);
-		boolean canManageShares = store.isOwnedBy(this.networkId, viewerId);
 
 		return new StorageHubStatePayload(
+			this.stateHubId(),
 			this.networkId,
+			this.stateNetworkName(store),
+			this.networkId == null,
 			this.lastStateRequestId,
 			this.currentQuery,
 			this.currentSort,
@@ -977,7 +1036,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			totalEntries,
 			summary.stored(),
 			summary.capacity(),
-			canManageShares,
+			this.canManageShares(store, viewerId),
+			this.canManageDiskBay(store, viewerId),
+			this.canChangeNetwork(store, viewerId),
 			gridEntries,
 			diskEntries
 		);
@@ -988,7 +1049,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	protected abstract List<StorageHubStatePayload.DiskBayEntry> buildDiskEntries(DiskStore store, int fromSlot, int toSlot);
 
 	protected void sendActionResult(ServerPlayer player, boolean success, StorageError error) {
-		ServerPlayNetworking.send(player, new ActionResultPayload(this.networkId, success, error));
+		ServerPlayNetworking.send(player, new ActionResultPayload(this.networkId, this.actionHubId(), success, error));
 	}
 
 	static ItemStack normalizeKey(ItemStack key) {

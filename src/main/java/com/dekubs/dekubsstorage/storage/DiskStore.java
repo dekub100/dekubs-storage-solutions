@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
@@ -32,6 +34,7 @@ public final class DiskStore extends SavedData {
 		SLOT_OCCUPIED,
 		SLOT_EMPTY,
 		INVALID_SLOT,
+		HUB_MISSING,
 		NETWORK_MISSING
 	}
 
@@ -52,10 +55,11 @@ public final class DiskStore extends SavedData {
 		).apply(instance, DiskEntry::new));
 	}
 
-	private record StoreData(List<DiskEntry> disks, List<NetworkRecord> networks) {
+	private record StoreData(List<DiskEntry> disks, List<NetworkRecord> networks, List<HubRecord> hubs) {
 		static final Codec<StoreData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			DiskEntry.CODEC.listOf().optionalFieldOf("disks", List.of()).forGetter(StoreData::disks),
-			NetworkRecord.CODEC.listOf().optionalFieldOf("networks", List.of()).forGetter(StoreData::networks)
+			NetworkRecord.CODEC.listOf().optionalFieldOf("networks", List.of()).forGetter(StoreData::networks),
+			HubRecord.CODEC.listOf().optionalFieldOf("hubs", List.of()).forGetter(StoreData::hubs)
 		).apply(instance, StoreData::new));
 	}
 
@@ -70,7 +74,9 @@ public final class DiskStore extends SavedData {
 
 	private final LinkedHashMap<UUID, DiskRecord> records = new LinkedHashMap<>();
 	private final LinkedHashMap<UUID, NetworkRecord> networks = new LinkedHashMap<>();
-	private final HashMap<UUID, UUID> networkByDisk = new HashMap<>();
+	private final LinkedHashMap<UUID, HubRecord> hubs = new LinkedHashMap<>();
+	private final HashMap<UUID, UUID> diskToHub = new HashMap<>();
+	private final TreeMap<UUID, TreeSet<UUID>> networkToHubs = new TreeMap<>();
 	private final transient LinkedHashSet<UUID> pendingChangedNetworks = new LinkedHashSet<>();
 
 	public DiskStore() {
@@ -87,16 +93,32 @@ public final class DiskStore extends SavedData {
 			if (decoded == null || decoded.id() == null || this.networks.containsKey(decoded.id())) {
 				continue;
 			}
-			NetworkRecord network = new NetworkRecord(decoded.id(), decoded.owner(), decoded.name(), decoded.access());
-			for (Map.Entry<Integer, ItemStack> slotEntry : decoded.mutableDisks().entrySet()) {
-				int slot = slotEntry.getKey();
-				ItemStack stored = slotEntry.getValue();
+			this.networks.put(decoded.id(), new NetworkRecord(decoded.id(), decoded.owner()));
+			if (decoded.name() != null) {
+				this.networks.get(decoded.id()).rename(decoded.name());
+			}
+			for (Map.Entry<UUID, NetworkRole> accessEntry : decoded.access().entrySet()) {
+				this.networks.get(decoded.id()).grantAccess(accessEntry.getKey(), accessEntry.getValue());
+			}
+		}
+		for (HubRecord decoded : data.hubs()) {
+			if (decoded == null || decoded.id() == null || this.hubs.containsKey(decoded.id())) {
+				continue;
+			}
+			UUID boundNetwork = decoded.boundNetwork();
+			if (boundNetwork != null && !this.networks.containsKey(boundNetwork)) {
+				boundNetwork = null;
+			}
+			HubRecord hub = new HubRecord(decoded.id(), boundNetwork);
+			for (var entry : decoded.diskEntries()) {
+				int slot = entry.slot();
+				ItemStack stored = entry.disk();
 				if (slot < 0 || stored == null || stored.isEmpty()) {
 					continue;
 				}
 				ItemStack disk = stored.copyWithCount(1);
 				DiskTier tier = DiskTiers.forItem(disk);
-				if (tier == null) {
+				if (tier == null || hub.mutableDisks().containsKey(slot)) {
 					continue;
 				}
 				UUID diskId = disk.get(ModComponents.DISK_ID);
@@ -104,15 +126,32 @@ public final class DiskStore extends SavedData {
 					diskId = UUID.randomUUID();
 					disk.set(ModComponents.DISK_ID, diskId);
 				}
-				if (this.networkByDisk.containsKey(diskId)) {
+				if (this.diskToHub.containsKey(diskId)) {
 					continue;
 				}
 				this.records.computeIfAbsent(diskId, id -> new DiskRecord(tier.capacity()));
-				this.networkByDisk.put(diskId, network.id());
 				this.refreshSummary(disk);
-				network.putDisk(slot, disk);
+				hub.putDisk(slot, disk);
+				this.diskToHub.put(diskId, hub.id());
 			}
-			this.networks.put(network.id(), network);
+			this.hubs.put(hub.id(), hub);
+		}
+		this.rebuildIndices();
+	}
+
+	private void rebuildIndices() {
+		this.diskToHub.clear();
+		this.networkToHubs.clear();
+		for (HubRecord hub : this.hubs.values()) {
+			if (hub.boundNetwork() != null && this.networks.containsKey(hub.boundNetwork())) {
+				this.networkToHubs.computeIfAbsent(hub.boundNetwork(), id -> new TreeSet<>()).add(hub.id());
+			}
+			for (ItemStack disk : hub.mutableDisks().values()) {
+				UUID diskId = disk.get(ModComponents.DISK_ID);
+				if (diskId != null) {
+					this.diskToHub.put(diskId, hub.id());
+				}
+			}
 		}
 	}
 
@@ -121,7 +160,7 @@ public final class DiskStore extends SavedData {
 		for (Map.Entry<UUID, DiskRecord> entry : this.records.entrySet()) {
 			diskEntries.add(new DiskEntry(entry.getKey(), entry.getValue()));
 		}
-		return new StoreData(diskEntries, List.copyOf(this.networks.values()));
+		return new StoreData(diskEntries, List.copyOf(this.networks.values()), List.copyOf(this.hubs.values()));
 	}
 
 	public static DiskStore get(MinecraftServer server) {
@@ -136,12 +175,21 @@ public final class DiskStore extends SavedData {
 		return diskId == null ? null : this.records.get(diskId);
 	}
 
+	public @Nullable UUID getInstalledHub(UUID diskId) {
+		return diskId == null ? null : this.diskToHub.get(diskId);
+	}
+
 	public @Nullable UUID getInstalledNetwork(UUID diskId) {
-		return diskId == null ? null : this.networkByDisk.get(diskId);
+		UUID hubId = this.getInstalledHub(diskId);
+		if (hubId == null) {
+			return null;
+		}
+		HubRecord hub = this.hubs.get(hubId);
+		return hub == null ? null : hub.boundNetwork();
 	}
 
 	public boolean isInstalled(UUID diskId) {
-		return diskId != null && this.networkByDisk.containsKey(diskId);
+		return diskId != null && this.diskToHub.containsKey(diskId);
 	}
 
 	public int recordCount() {
@@ -152,12 +200,50 @@ public final class DiskStore extends SavedData {
 		return this.networks.size();
 	}
 
+	public int hubCount() {
+		return this.hubs.size();
+	}
+
 	public @Nullable NetworkRecord getNetwork(UUID networkId) {
 		return networkId == null ? null : this.networks.get(networkId);
 	}
 
 	public SortedMap<UUID, NetworkRecord> getNetworks() {
 		return Collections.unmodifiableSortedMap(new TreeMap<>(this.networks));
+	}
+
+	public @Nullable HubRecord getHub(UUID hubId) {
+		return hubId == null ? null : this.hubs.get(hubId);
+	}
+
+	public SortedMap<UUID, HubRecord> getHubs() {
+		return Collections.unmodifiableSortedMap(new TreeMap<>(this.hubs));
+	}
+
+	public List<NetworkRecord> accessibleNetworks(@Nullable UUID playerId) {
+		if (playerId == null) {
+			return List.of();
+		}
+		return this.networks.values().stream()
+			.filter(network -> network.hasFullAccess(playerId))
+			.sorted(Comparator
+				.comparing((NetworkRecord network) -> network.displayName().getString(), String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(network -> network.id().toString()))
+			.toList();
+	}
+
+	public HubRecord ensureHub(UUID hubId) {
+		if (hubId == null) {
+			throw new IllegalArgumentException("Hub id must not be null");
+		}
+		HubRecord existing = this.hubs.get(hubId);
+		if (existing != null) {
+			return existing;
+		}
+		HubRecord created = new HubRecord(hubId, null);
+		this.hubs.put(hubId, created);
+		this.setDirty();
+		return created;
 	}
 
 	public NetworkRecord getOrCreateNetwork(UUID networkId, @Nullable UUID owner) {
@@ -169,6 +255,109 @@ public final class DiskStore extends SavedData {
 		this.networks.put(networkId, created);
 		this.setDirty();
 		return created;
+	}
+
+	public NetworkRecord createNetwork(UUID owner) {
+		if (owner == null) {
+			throw new IllegalArgumentException("A network must have an owner");
+		}
+		UUID networkId = UUID.randomUUID();
+		NetworkRecord created = new NetworkRecord(networkId, owner);
+		this.networks.put(networkId, created);
+		this.setDirty();
+		return created;
+	}
+
+	public boolean bindHub(UUID hubId, UUID networkId) {
+		if (hubId == null || networkId == null || !this.networks.containsKey(networkId)) {
+			return false;
+		}
+		HubRecord hub = this.ensureHub(hubId);
+		UUID previous = hub.boundNetwork();
+		if (networkId.equals(previous)) {
+			return true;
+		}
+		if (previous != null) {
+			this.removeHubFromNetworkIndex(previous, hubId);
+		}
+		hub.setBoundNetwork(networkId);
+		this.networkToHubs.computeIfAbsent(networkId, id -> new TreeSet<>()).add(hubId);
+		this.markNetworkChanged(previous);
+		this.markNetworkChanged(networkId);
+		this.setDirty();
+		return true;
+	}
+
+	public boolean unbindHub(UUID hubId) {
+		HubRecord hub = this.getHub(hubId);
+		if (hub == null || hub.boundNetwork() == null) {
+			return false;
+		}
+		UUID previous = hub.boundNetwork();
+		this.removeHubFromNetworkIndex(previous, hubId);
+		hub.setBoundNetwork(null);
+		this.markNetworkChanged(previous);
+		this.setDirty();
+		return true;
+	}
+
+	public int boundHubCount(UUID networkId) {
+		Set<UUID> bound = this.networkToHubs.get(networkId);
+		return bound == null ? 0 : bound.size();
+	}
+
+	public List<UUID> boundHubIds(UUID networkId) {
+		if (networkId == null) {
+			return List.of();
+		}
+		Set<UUID> bound = this.networkToHubs.get(networkId);
+		if (bound == null || bound.isEmpty()) {
+			return List.of();
+		}
+		return List.copyOf(bound);
+	}
+
+	private void removeHubFromNetworkIndex(UUID networkId, UUID hubId) {
+		TreeSet<UUID> bound = this.networkToHubs.get(networkId);
+		if (bound != null) {
+			bound.remove(hubId);
+			if (bound.isEmpty()) {
+				this.networkToHubs.remove(networkId);
+			}
+		}
+	}
+
+	public List<ItemStack> removeHub(UUID hubId) {
+		HubRecord hub = hubId == null ? null : this.hubs.remove(hubId);
+		if (hub == null) {
+			return List.of();
+		}
+		UUID oldNetwork = hub.boundNetwork();
+		if (oldNetwork != null) {
+			this.removeHubFromNetworkIndex(oldNetwork, hubId);
+			this.markNetworkChanged(oldNetwork);
+		}
+		List<ItemStack> dropped = new ArrayList<>(hub.mutableDisks().size());
+		for (ItemStack stored : hub.mutableDisks().values()) {
+			if (stored == null || stored.isEmpty()) {
+				continue;
+			}
+			ItemStack disk = stored.copyWithCount(1);
+			UUID diskId = disk.get(ModComponents.DISK_ID);
+			if (diskId != null) {
+				if (hubId.equals(this.diskToHub.get(diskId))) {
+					this.diskToHub.remove(diskId);
+				}
+				DiskRecord record = this.records.get(diskId);
+				if (record != null && record.isEmpty()) {
+					this.records.remove(diskId);
+				}
+			}
+			this.refreshSummary(disk);
+			dropped.add(disk);
+		}
+		this.setDirty();
+		return List.copyOf(dropped);
 	}
 
 	public boolean isOwnedBy(UUID networkId, @Nullable UUID playerId) {
@@ -230,39 +419,58 @@ public final class DiskStore extends SavedData {
 	}
 
 	public List<ItemStack> installedDisks(UUID networkId) {
-		NetworkRecord network = this.getNetwork(networkId);
-		return network == null ? List.of() : network.installedDisks();
+		if (networkId == null || !this.networks.containsKey(networkId)) {
+			return List.of();
+		}
+		List<ItemStack> result = new ArrayList<>();
+		for (UUID hubId : this.boundHubIds(networkId)) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
+				continue;
+			}
+			for (ItemStack disk : hub.mutableDisks().values()) {
+				if (disk != null && !disk.isEmpty()) {
+					result.add(disk.copyWithCount(1));
+				}
+			}
+		}
+		return List.copyOf(result);
 	}
 
-	public SortedMap<Integer, ItemStack> installedDiskSlots(UUID networkId) {
-		NetworkRecord network = this.getNetwork(networkId);
-		return network == null ? Collections.emptySortedMap() : network.installedDiskSlots();
+	public List<ItemStack> hubInstalledDisks(UUID hubId) {
+		HubRecord hub = this.getHub(hubId);
+		return hub == null ? List.of() : hub.installedDisks();
 	}
 
-	public @Nullable ItemStack installedDiskAt(UUID networkId, int slot) {
-		NetworkRecord network = this.getNetwork(networkId);
-		if (network == null) {
+	public SortedMap<Integer, ItemStack> installedDiskSlots(UUID hubId) {
+		HubRecord hub = this.getHub(hubId);
+		return hub == null ? Collections.emptySortedMap() : hub.installedDiskSlots();
+	}
+
+	public @Nullable ItemStack installedDiskAt(UUID hubId, int slot) {
+		HubRecord hub = this.getHub(hubId);
+		if (hub == null) {
 			return null;
 		}
-		ItemStack disk = network.mutableDisks().get(slot);
+		ItemStack disk = hub.mutableDisks().get(slot);
 		return disk == null ? null : disk.copyWithCount(1);
 	}
 
-	public int highestInstalledSlot(UUID networkId) {
-		NetworkRecord network = this.getNetwork(networkId);
-		if (network == null || network.mutableDisks().isEmpty()) {
+	public int highestInstalledSlot(UUID hubId) {
+		HubRecord hub = this.getHub(hubId);
+		if (hub == null || hub.mutableDisks().isEmpty()) {
 			return -1;
 		}
-		return network.mutableDisks().lastKey();
+		return hub.mutableDisks().lastKey();
 	}
 
-	public int firstFreeSlot(UUID networkId) {
-		NetworkRecord network = this.getNetwork(networkId);
-		if (network == null) {
+	public int firstFreeSlot(UUID hubId) {
+		HubRecord hub = this.getHub(hubId);
+		if (hub == null) {
 			return 0;
 		}
 		int slot = 0;
-		while (network.mutableDisks().containsKey(slot)) {
+		while (hub.mutableDisks().containsKey(slot)) {
 			slot++;
 		}
 		return slot;
@@ -271,7 +479,7 @@ public final class DiskStore extends SavedData {
 	public SortedMap<UUID, DiskRecord> getUninstalledRecords() {
 		TreeMap<UUID, DiskRecord> result = new TreeMap<>();
 		for (Map.Entry<UUID, DiskRecord> entry : this.records.entrySet()) {
-			if (!this.networkByDisk.containsKey(entry.getKey())) {
+			if (!this.diskToHub.containsKey(entry.getKey())) {
 				result.put(entry.getKey(), entry.getValue());
 			}
 		}
@@ -279,7 +487,7 @@ public final class DiskStore extends SavedData {
 	}
 
 	public boolean deleteUninstalledRecord(UUID diskId) {
-		if (diskId == null || this.networkByDisk.containsKey(diskId)) {
+		if (diskId == null || this.diskToHub.containsKey(diskId)) {
 			return false;
 		}
 		boolean removed = this.records.remove(diskId) != null;
@@ -298,18 +506,20 @@ public final class DiskStore extends SavedData {
 			return false;
 		}
 		this.records.put(diskId, record.withCapacity(capacity));
-		this.markNetworkChanged(this.networkByDisk.get(diskId));
+		UUID hubId = this.diskToHub.get(diskId);
+		HubRecord hub = hubId == null ? null : this.hubs.get(hubId);
+		this.markNetworkChanged(hub == null ? null : hub.boundNetwork());
 		this.setDirty();
 		return true;
 	}
 
-	public InstallResult installDisk(UUID networkId, int slot, ItemStack diskStack) {
-		if (networkId == null) {
-			return InstallResult.NETWORK_MISSING;
+	public InstallResult installDisk(UUID hubId, int slot, ItemStack diskStack) {
+		if (hubId == null) {
+			return InstallResult.HUB_MISSING;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
-			return InstallResult.NETWORK_MISSING;
+		HubRecord hub = this.hubs.get(hubId);
+		if (hub == null) {
+			return InstallResult.HUB_MISSING;
 		}
 		if (slot < 0) {
 			return InstallResult.INVALID_SLOT;
@@ -321,11 +531,11 @@ public final class DiskStore extends SavedData {
 		if (tier == null) {
 			return InstallResult.INVALID_DISK;
 		}
-		if (network.mutableDisks().containsKey(slot)) {
+		if (hub.mutableDisks().containsKey(slot)) {
 			return InstallResult.SLOT_OCCUPIED;
 		}
 		UUID diskId = diskStack.get(ModComponents.DISK_ID);
-		if (diskId != null && this.networkByDisk.containsKey(diskId)) {
+		if (diskId != null && this.diskToHub.containsKey(diskId)) {
 			return InstallResult.ALREADY_INSTALLED;
 		}
 		if (diskId == null) {
@@ -334,25 +544,25 @@ public final class DiskStore extends SavedData {
 		this.records.computeIfAbsent(diskId, id -> new DiskRecord(tier.capacity()));
 		diskStack.set(ModComponents.DISK_ID, diskId);
 		this.refreshSummary(diskStack);
-		this.networkByDisk.put(diskId, networkId);
-		network.putDisk(slot, diskStack);
-		this.markNetworkChanged(networkId);
+		this.diskToHub.put(diskId, hubId);
+		hub.putDisk(slot, diskStack);
+		this.markNetworkChanged(hub.boundNetwork());
 		this.setDirty();
 		return InstallResult.SUCCESS;
 	}
 
-	public SwapResult swapDisk(UUID networkId, int slot, ItemStack newDiskStack) {
-		if (networkId == null) {
-			return SwapResult.failure(InstallResult.NETWORK_MISSING);
+	public SwapResult swapDisk(UUID hubId, int slot, ItemStack newDiskStack) {
+		if (hubId == null) {
+			return SwapResult.failure(InstallResult.HUB_MISSING);
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
-			return SwapResult.failure(InstallResult.NETWORK_MISSING);
+		HubRecord hub = this.hubs.get(hubId);
+		if (hub == null) {
+			return SwapResult.failure(InstallResult.HUB_MISSING);
 		}
 		if (slot < 0) {
 			return SwapResult.failure(InstallResult.INVALID_SLOT);
 		}
-		if (!network.mutableDisks().containsKey(slot)) {
+		if (!hub.mutableDisks().containsKey(slot)) {
 			return SwapResult.failure(InstallResult.SLOT_EMPTY);
 		}
 		if (newDiskStack == null || !DiskTiers.isDiskItem(newDiskStack)) {
@@ -363,17 +573,17 @@ public final class DiskStore extends SavedData {
 			return SwapResult.failure(InstallResult.INVALID_DISK);
 		}
 		UUID newDiskId = newDiskStack.get(ModComponents.DISK_ID);
-		if (newDiskId != null && this.networkByDisk.containsKey(newDiskId)) {
+		if (newDiskId != null && this.diskToHub.containsKey(newDiskId)) {
 			return SwapResult.failure(InstallResult.ALREADY_INSTALLED);
 		}
 
-		ItemStack oldStored = network.removeDiskAt(slot);
+		ItemStack oldStored = hub.removeDiskAt(slot);
 		ItemStack oldDisk = oldStored == null ? ItemStack.EMPTY : oldStored.copyWithCount(1);
 		if (!oldDisk.isEmpty()) {
 			UUID oldDiskId = oldDisk.get(ModComponents.DISK_ID);
 			if (oldDiskId != null) {
-				if (networkId.equals(this.networkByDisk.get(oldDiskId))) {
-					this.networkByDisk.remove(oldDiskId);
+				if (hubId.equals(this.diskToHub.get(oldDiskId))) {
+					this.diskToHub.remove(oldDiskId);
 				}
 				DiskRecord oldRecord = this.records.get(oldDiskId);
 				if (oldRecord != null && oldRecord.isEmpty()) {
@@ -388,58 +598,58 @@ public final class DiskStore extends SavedData {
 		this.records.computeIfAbsent(newDiskId, id -> new DiskRecord(tier.capacity()));
 		newDiskStack.set(ModComponents.DISK_ID, newDiskId);
 		this.refreshSummary(newDiskStack);
-		this.networkByDisk.put(newDiskId, networkId);
-		network.putDisk(slot, newDiskStack);
+		this.diskToHub.put(newDiskId, hubId);
+		hub.putDisk(slot, newDiskStack);
 		if (!oldDisk.isEmpty()) {
 			this.refreshSummary(oldDisk);
 		}
-		this.markNetworkChanged(networkId);
+		this.markNetworkChanged(hub.boundNetwork());
 		this.setDirty();
 		return new SwapResult(InstallResult.SUCCESS, oldDisk.isEmpty() ? null : oldDisk);
 	}
 
-	public @Nullable ItemStack removeDisk(UUID networkId, int slot) {
-		if (networkId == null || slot < 0) {
+	public @Nullable ItemStack removeDisk(UUID hubId, int slot) {
+		if (hubId == null || slot < 0) {
 			return null;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		HubRecord hub = this.hubs.get(hubId);
+		if (hub == null) {
 			return null;
 		}
-		return this.removeDiskFromNetwork(network, slot);
+		return this.removeDiskFromHub(hub, slot);
 	}
 
-	public @Nullable ItemStack removeDisk(UUID networkId, UUID diskId) {
-		if (networkId == null || diskId == null) {
+	public @Nullable ItemStack removeDisk(UUID hubId, UUID diskId) {
+		if (hubId == null || diskId == null) {
 			return null;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		HubRecord hub = this.hubs.get(hubId);
+		if (hub == null) {
 			return null;
 		}
 		Integer foundSlot = null;
-		for (Map.Entry<Integer, ItemStack> entry : network.mutableDisks().entrySet()) {
+		for (Map.Entry<Integer, ItemStack> entry : hub.mutableDisks().entrySet()) {
 			ItemStack disk = entry.getValue();
 			if (disk != null && diskId.equals(disk.get(ModComponents.DISK_ID))) {
 				foundSlot = entry.getKey();
 				break;
 			}
 		}
-		return foundSlot == null ? null : this.removeDiskFromNetwork(network, foundSlot);
+		return foundSlot == null ? null : this.removeDiskFromHub(hub, foundSlot);
 	}
 
-	public @Nullable ItemStack removeHighestDisk(UUID networkId) {
-		if (networkId == null) {
+	public @Nullable ItemStack removeHighestDisk(UUID hubId) {
+		if (hubId == null) {
 			return null;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null || network.mutableDisks().isEmpty()) {
+		HubRecord hub = this.hubs.get(hubId);
+		if (hub == null || hub.mutableDisks().isEmpty()) {
 			return null;
 		}
-		return this.removeDiskFromNetwork(network, network.mutableDisks().lastKey());
+		return this.removeDiskFromHub(hub, hub.mutableDisks().lastKey());
 	}
 
-	public List<ItemStack> removeNetwork(UUID networkId) {
+	public List<UUID> removeNetwork(UUID networkId) {
 		if (networkId == null) {
 			return List.of();
 		}
@@ -448,43 +658,38 @@ public final class DiskStore extends SavedData {
 			return List.of();
 		}
 		this.markNetworkChanged(networkId);
-		if (network.mutableDisks().isEmpty()) {
-			this.setDirty();
-			return List.of();
-		}
-		List<ItemStack> dropped = new ArrayList<>(network.mutableDisks().size());
-		for (ItemStack stored : network.mutableDisks().values()) {
-			if (stored == null || stored.isEmpty()) {
-				continue;
-			}
-			ItemStack disk = stored.copyWithCount(1);
-			UUID diskId = disk.get(ModComponents.DISK_ID);
-			if (diskId != null) {
-				if (networkId.equals(this.networkByDisk.get(diskId))) {
-					this.networkByDisk.remove(diskId);
-				}
-				DiskRecord record = this.records.get(diskId);
-				if (record != null && record.isEmpty()) {
-					this.records.remove(diskId);
+		TreeSet<UUID> bound = this.networkToHubs.remove(networkId);
+		List<UUID> unbound = new ArrayList<>();
+		if (bound != null) {
+			for (UUID hubId : bound) {
+				HubRecord hub = this.hubs.get(hubId);
+				if (hub != null && networkId.equals(hub.boundNetwork())) {
+					hub.setBoundNetwork(null);
+					unbound.add(hubId);
 				}
 			}
-			this.refreshSummary(disk);
-			dropped.add(disk);
 		}
+		for (HubRecord hub : this.hubs.values()) {
+			if (networkId.equals(hub.boundNetwork())) {
+				hub.setBoundNetwork(null);
+				unbound.add(hub.id());
+			}
+		}
+		Collections.sort(unbound);
 		this.setDirty();
-		return List.copyOf(dropped);
+		return List.copyOf(unbound);
 	}
 
-	private @Nullable ItemStack removeDiskFromNetwork(NetworkRecord network, int slot) {
-		ItemStack stored = network.removeDiskAt(slot);
+	private @Nullable ItemStack removeDiskFromHub(HubRecord hub, int slot) {
+		ItemStack stored = hub.removeDiskAt(slot);
 		if (stored == null) {
 			return null;
 		}
 		ItemStack removed = stored.copyWithCount(1);
 		UUID diskId = removed.get(ModComponents.DISK_ID);
 		if (diskId != null) {
-			if (network.id().equals(this.networkByDisk.get(diskId))) {
-				this.networkByDisk.remove(diskId);
+			if (hub.id().equals(this.diskToHub.get(diskId))) {
+				this.diskToHub.remove(diskId);
 			}
 			DiskRecord record = this.records.get(diskId);
 			if (record != null && record.isEmpty()) {
@@ -492,7 +697,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		this.refreshSummary(removed);
-		this.markNetworkChanged(network.id());
+		this.markNetworkChanged(hub.boundNetwork());
 		this.setDirty();
 		return removed;
 	}
@@ -516,29 +721,37 @@ public final class DiskStore extends SavedData {
 		if (networkId == null || keyStack == null || keyStack.isEmpty() || amount <= 0) {
 			return 0;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		if (!this.networks.containsKey(networkId)) {
 			return 0;
 		}
 		int remaining = amount;
 		int accepted = 0;
-		for (ItemStack diskStack : network.mutableDisks().values()) {
+		for (UUID hubId : this.boundHubIds(networkId)) {
 			if (remaining <= 0) {
 				break;
 			}
-			DiskRecord record = this.recordForDisk(networkId, diskStack);
-			if (record == null) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
 				continue;
 			}
-			int fit = Math.min(remaining, record.remainingCapacity());
-			if (fit <= 0) {
-				continue;
-			}
-			int added = record.deposit(keyStack, fit);
-			if (added > 0) {
-				accepted += added;
-				remaining -= added;
-				this.refreshSummary(diskStack);
+			for (ItemStack diskStack : hub.mutableDisks().values()) {
+				if (remaining <= 0) {
+					break;
+				}
+				DiskRecord record = this.recordForHubDisk(hub, diskStack);
+				if (record == null) {
+					continue;
+				}
+				int fit = Math.min(remaining, record.remainingCapacity());
+				if (fit <= 0) {
+					continue;
+				}
+				int added = record.deposit(keyStack, fit);
+				if (added > 0) {
+					accepted += added;
+					remaining -= added;
+					this.refreshSummary(diskStack);
+				}
 			}
 		}
 		if (accepted > 0) {
@@ -552,25 +765,33 @@ public final class DiskStore extends SavedData {
 		if (networkId == null || keyStack == null || keyStack.isEmpty() || amount <= 0) {
 			return 0;
 		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		if (!this.networks.containsKey(networkId)) {
 			return 0;
 		}
 		int remaining = amount;
 		int taken = 0;
-		for (ItemStack diskStack : network.mutableDisks().values()) {
+		for (UUID hubId : this.boundHubIds(networkId)) {
 			if (remaining <= 0) {
 				break;
 			}
-			DiskRecord record = this.recordForDisk(networkId, diskStack);
-			if (record == null) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
 				continue;
 			}
-			int removed = record.take(keyStack, remaining);
-			if (removed > 0) {
-				taken += removed;
-				remaining -= removed;
-				this.refreshSummary(diskStack);
+			for (ItemStack diskStack : hub.mutableDisks().values()) {
+				if (remaining <= 0) {
+					break;
+				}
+				DiskRecord record = this.recordForHubDisk(hub, diskStack);
+				if (record == null) {
+					continue;
+				}
+				int removed = record.take(keyStack, remaining);
+				if (removed > 0) {
+					taken += removed;
+					remaining -= removed;
+					this.refreshSummary(diskStack);
+				}
 			}
 		}
 		if (taken > 0) {
@@ -581,22 +802,24 @@ public final class DiskStore extends SavedData {
 	}
 
 	public List<AggregatedEntry> aggregate(UUID networkId) {
-		if (networkId == null) {
-			return List.of();
-		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		if (networkId == null || !this.networks.containsKey(networkId)) {
 			return List.of();
 		}
 		LinkedHashMap<ItemKey, Long> totals = new LinkedHashMap<>();
-		for (ItemStack diskStack : network.mutableDisks().values()) {
-			DiskRecord record = this.recordForDisk(networkId, diskStack);
-			if (record == null) {
+		for (UUID hubId : this.boundHubIds(networkId)) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
 				continue;
 			}
-			for (StoredItem item : record.items()) {
-				ItemKey key = ItemKey.of(item.key());
-				totals.merge(key, (long) item.count(), Long::sum);
+			for (ItemStack diskStack : hub.mutableDisks().values()) {
+				DiskRecord record = this.recordForHubDisk(hub, diskStack);
+				if (record == null) {
+					continue;
+				}
+				for (StoredItem item : record.items()) {
+					ItemKey key = ItemKey.of(item.key());
+					totals.merge(key, (long) item.count(), Long::sum);
+				}
 			}
 		}
 		List<AggregatedEntry> result = new ArrayList<>(totals.size());
@@ -607,35 +830,48 @@ public final class DiskStore extends SavedData {
 	}
 
 	public NetworkSummary summary(UUID networkId) {
-		if (networkId == null) {
-			return new NetworkSummary(0, 0);
-		}
-		NetworkRecord network = this.networks.get(networkId);
-		if (network == null) {
+		if (networkId == null || !this.networks.containsKey(networkId)) {
 			return new NetworkSummary(0, 0);
 		}
 		long capacity = 0;
 		long stored = 0;
-		for (ItemStack diskStack : network.mutableDisks().values()) {
-			DiskRecord record = this.recordForDisk(networkId, diskStack);
-			if (record == null) {
+		for (UUID hubId : this.boundHubIds(networkId)) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
 				continue;
 			}
-			capacity += record.capacity();
-			stored += record.storedCount();
+			for (ItemStack diskStack : hub.mutableDisks().values()) {
+				DiskRecord record = this.recordForHubDisk(hub, diskStack);
+				if (record == null) {
+					continue;
+				}
+				capacity += record.capacity();
+				stored += record.storedCount();
+			}
 		}
 		return new NetworkSummary(capacity, stored);
 	}
 
-	private @Nullable DiskRecord recordForDisk(UUID networkId, ItemStack diskStack) {
+	public long countInNetwork(UUID networkId, ItemStack keyStack) {
+		if (networkId == null || keyStack == null || keyStack.isEmpty()) {
+			return 0L;
+		}
+		ItemKey key = ItemKey.of(keyStack.copyWithCount(1));
+		long total = 0L;
+		for (AggregatedEntry entry : this.aggregate(networkId)) {
+			if (key.equals(ItemKey.of(entry.key()))) {
+				total += entry.count();
+			}
+		}
+		return total;
+	}
+
+	private @Nullable DiskRecord recordForHubDisk(HubRecord hub, ItemStack diskStack) {
 		if (diskStack == null || !DiskTiers.isDiskItem(diskStack)) {
 			return null;
 		}
 		UUID diskId = diskStack.get(ModComponents.DISK_ID);
-		if (diskId == null) {
-			return null;
-		}
-		if (!networkId.equals(this.networkByDisk.get(diskId))) {
+		if (diskId == null || !hub.id().equals(this.diskToHub.get(diskId))) {
 			return null;
 		}
 		return this.records.get(diskId);

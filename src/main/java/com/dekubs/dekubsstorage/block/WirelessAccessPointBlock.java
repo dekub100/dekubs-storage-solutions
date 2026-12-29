@@ -36,9 +36,11 @@ public class WirelessAccessPointBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 		DiskStore store = DiskStore.get(serverLevel);
-		StorageError access = NetworkBinding.validateAccess(store, accessPoint.getBoundNetwork(), player.getUUID());
-		if (access != StorageError.NONE) {
-			return NetworkBinding.deny(player, access);
+		if (accessPoint.ensureValidBinding(store)) {
+			StorageError access = NetworkBinding.validateAccess(store, accessPoint.getBoundNetwork(), player.getUUID());
+			if (access != StorageError.NONE) {
+				return NetworkBinding.deny(player, access);
+			}
 		}
 		player.openMenu(accessPoint);
 		return InteractionResult.SUCCESS;

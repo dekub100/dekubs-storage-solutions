@@ -1,8 +1,10 @@
 package com.dekubs.dekubsstorage.command;
 
+import com.dekubs.dekubsstorage.network.NetworkNameSync;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskRecord;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.InstalledDisk;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.mojang.brigadier.Command;
@@ -17,7 +19,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 public final class OrphanCommand {
 	private static boolean registered;
@@ -94,12 +95,14 @@ public final class OrphanCommand {
 			Component owner = network.owner() == null
 				? Component.translatable("commands.dekubs_storage.networks.no_owner")
 				: uuidComponent(network.owner());
+			int hubCount = store.boundHubCount(entry.getKey());
 			Component line = Component.translatable(
 				"commands.dekubs_storage.networks.entry",
 				uuidComponent(entry.getKey()),
 				owner,
 				network.displayName(),
-				diskList(network)
+				hubCount,
+				diskList(store, entry.getKey())
 			);
 			source.sendSuccess(() -> line, false);
 		}
@@ -112,41 +115,48 @@ public final class OrphanCommand {
 			source.sendFailure(Component.translatable("commands.dekubs_storage.networks.delete.not_found", uuidComponent(networkId)));
 			return 0;
 		}
-		List<ItemStack> removedDisks = store.removeNetwork(networkId);
-		if (removedDisks.isEmpty()) {
+		List<UUID> unbound = store.removeNetwork(networkId);
+		NetworkNameSync.broadcast(source.getServer());
+		if (unbound.isEmpty()) {
 			source.sendSuccess(
 				() -> Component.translatable("commands.dekubs_storage.networks.delete.success", uuidComponent(networkId)),
 				true
 			);
 		} else {
-			Component message = removedDisks.size() == 1
-				? Component.translatable(
-					"commands.dekubs_storage.networks.delete.success_disk",
-					uuidComponent(networkId)
-				)
-				: Component.translatable(
-					"commands.dekubs_storage.networks.delete.success_disks",
+			source.sendSuccess(
+				() -> Component.translatable(
+					"commands.dekubs_storage.networks.delete.success_hubs",
 					uuidComponent(networkId),
-					removedDisks.size()
-				);
-			source.sendSuccess(() -> message, true);
+					unbound.size()
+				),
+				true
+			);
 		}
 		return Command.SINGLE_SUCCESS;
 	}
 
-	private static Component diskList(NetworkRecord network) {
+	private static Component diskList(DiskStore store, UUID networkId) {
 		List<String> parts = new ArrayList<>();
-		for (InstalledDisk entry : network.diskEntries()) {
-			UUID diskId = entry.disk().get(ModComponents.DISK_ID);
-			parts.add(entry.slot() + ":" + diskId);
+		for (UUID hubId : store.boundHubIds(networkId)) {
+			HubRecord hub = store.getHub(hubId);
+			if (hub == null) {
+				continue;
+			}
+			List<String> hubParts = new ArrayList<>();
+			for (InstalledDisk entry : hub.diskEntries()) {
+				UUID diskId = entry.disk().get(ModComponents.DISK_ID);
+				hubParts.add(entry.slot() + ":" + diskId);
+			}
+			String hubDisks = hubParts.isEmpty() ? "empty" : String.join(",", hubParts);
+			parts.add(hubId + "[" + hubDisks + "]");
 		}
 		return parts.isEmpty()
 			? Component.translatable("commands.dekubs_storage.networks.no_disks")
 			: Component.literal(String.join(", ", parts));
 	}
 
-	private static Component uuidComponent(UUID diskId) {
-		String value = diskId.toString();
+	private static Component uuidComponent(UUID id) {
+		String value = id.toString();
 		return Component.literal(value).withStyle(style -> style.withClickEvent(new ClickEvent.CopyToClipboard(value)));
 	}
 }

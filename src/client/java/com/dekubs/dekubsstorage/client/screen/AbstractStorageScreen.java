@@ -7,6 +7,7 @@ import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
 import com.dekubs.dekubsstorage.network.DepositInventoryPayload;
+import com.dekubs.dekubsstorage.network.PickerTarget;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -42,6 +44,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -76,6 +79,8 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	protected static final int SHARE_GAP = 4;
 	protected static final int DEPOSIT_ALL_WIDTH = 46;
 	protected static final int DEPOSIT_ALL_HEIGHT = 14;
+	protected static final int NETWORK_BUTTON_WIDTH = 78;
+	protected static final int NETWORK_BUTTON_HEIGHT = 14;
 
 	protected static final int GRID_X = 16;
 	protected static final int GRID_Y = 46;
@@ -120,7 +125,12 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	private Button sortButton;
 	private Button shareButton;
 	private Button depositAllButton;
+	private Button networkButton;
 	private boolean canManageShares;
+	protected boolean unbound;
+	protected boolean canManageDiskBay;
+	protected boolean canChangeNetwork;
+	protected @Nullable String stateNetworkName;
 
 	private String searchText = "";
 	private String pendingQuery = "";
@@ -172,6 +182,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	@Override
 	protected void init() {
 		super.init();
+		this.applyInitialMenuState();
 		this.updateRenderTransform();
 		this.searchField = new EditBox(
 			this.font,
@@ -222,6 +233,15 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			DEPOSIT_ALL_WIDTH,
 			DEPOSIT_ALL_HEIGHT
 		).build());
+		this.networkButton = this.addWidget(Button.builder(
+			Component.translatable("gui.dekubs_storage.change_network"),
+			button -> this.openNetworkPicker()
+		).bounds(
+			this.imageWidth - CONTENT_MARGIN - NETWORK_BUTTON_WIDTH,
+			this.imageHeight - NETWORK_BUTTON_HEIGHT - 2,
+			NETWORK_BUTTON_WIDTH,
+			NETWORK_BUTTON_HEIGHT
+		).build());
 		this.addWidget(new ImageButton(
 			RECIPE_BOOK_BUTTON_X,
 			RECIPE_BOOK_BUTTON_Y,
@@ -236,6 +256,44 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 
 		this.updateSortButton();
 		this.updateButtons();
+	}
+
+	protected void applyInitialMenuState() {
+	}
+
+	protected PickerTarget pickerTarget() {
+		return PickerTarget.TERMINAL;
+	}
+
+	protected BlockPos pickerPos() {
+		return BlockPos.ZERO;
+	}
+
+	protected int pickerSlot() {
+		return 0;
+	}
+
+	protected @Nullable UUID currentPickerBoundNetwork() {
+		return this.menu.networkId();
+	}
+
+	protected boolean shouldShowNetworkButton() {
+		return this.unbound || this.canChangeNetwork || this.menu.hubId() == null;
+	}
+
+	private void openNetworkPicker() {
+		if (this.minecraft == null) {
+			return;
+		}
+		this.clearFocus();
+		this.minecraft.gui.setScreen(new NetworkPickerScreen(
+			this.pickerTarget(),
+			this.pickerPos(),
+			this.pickerSlot(),
+			this.currentPickerBoundNetwork(),
+			this.stateNetworkName,
+			this
+		));
 	}
 
 	private void initRecipeBook() {
@@ -371,6 +429,9 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		double localY = logicalEvent.y();
 		if (isInsideGrid(localX, localY)) {
 			this.clearFocus();
+			if (this.unbound) {
+				return true;
+			}
 			int index = this.gridIndexAt(localX, localY);
 			ItemStack carried = this.menu.getCarried();
 			if (!carried.isEmpty()) {
@@ -752,7 +813,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		}
 		double localX = logicalMouseX;
 		double localY = logicalMouseY;
-		int hoveredGrid = this.gridIndexAt(localX, localY);
+		int hoveredGrid = this.unbound ? -1 : this.gridIndexAt(localX, localY);
 		int hoveredExtra = this.hoveredExtraIndexAt(localX, localY);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(this.renderOffsetX, this.renderOffsetY);
@@ -812,24 +873,32 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			GRID_PREV_X + (GRID_NEXT_X + GRID_PAGE_BUTTON_WIDTH - GRID_PREV_X) / 2,
 			GRID_PAGE_LABEL_Y
 		);
+		boolean showNetworkButton = this.networkButton != null && this.networkButton.visible;
+		int rightReserve = showNetworkButton ? NETWORK_BUTTON_WIDTH + CONTENT_MARGIN + 4 : CONTENT_MARGIN;
+		int labelLeft = CONTENT_MARGIN;
+		int labelRight = this.imageWidth - rightReserve;
+		int labelCenter = (labelLeft + labelRight) / 2;
 		if (this.statusError != null && this.statusError != StorageError.NONE) {
 			graphics.centeredText(
 				this.font,
 				Component.translatable(this.statusError.translationKey()),
-				this.imageWidth / 2,
+				labelCenter,
 				this.imageHeight - 10,
 				STATUS_COLOR
 			);
 		} else {
-			Component networkLabel = GuiText.fit(
-				Component.translatable(
+			Component networkText = this.unbound
+				? Component.translatable("gui.dekubs_storage.not_connected")
+				: Component.translatable(
 					"gui.dekubs_storage.network_name",
-					NetworkNameCache.displayName(this.menu.networkId(), null)
-				),
+					NetworkNameCache.displayName(this.menu.networkId(), this.stateNetworkName)
+				);
+			Component networkLabel = GuiText.fit(
+				networkText,
 				this.font,
-				this.imageWidth - 2 * CONTENT_MARGIN - 6
+				Math.max(20, labelRight - labelLeft - 6)
 			);
-			renderPlateText(graphics, networkLabel, this.imageWidth / 2, this.imageHeight - 11);
+			renderPlateText(graphics, networkLabel, labelCenter, this.imageHeight - 11);
 		}
 	}
 
@@ -894,7 +963,14 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 				renderSlotHighlightFront(graphics, slotX, slotY);
 			}
 		}
-		if (this.entries.isEmpty()) {
+		if (this.unbound) {
+			renderEmptyMessage(
+				graphics,
+				Component.translatable("gui.dekubs_storage.unbound_grid"),
+				GRID_X + (StorageHubLimits.GRID_COLUMNS * CELL_PITCH) / 2,
+				GRID_Y + (StorageHubLimits.GRID_ROWS * CELL_PITCH) / 2
+			);
+		} else if (this.entries.isEmpty()) {
 			renderEmptyMessage(
 				graphics,
 				Component.translatable("gui.dekubs_storage.empty_grid"),
@@ -950,7 +1026,18 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	}
 
 	public void acceptState(StorageHubStatePayload payload) {
-		if (payload == null || payload.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+		if (payload == null) {
+			return;
+		}
+		if (payload.hubId() != null && this.menu.hubId() != null) {
+			if (!payload.hubId().equals(this.menu.hubId())) {
+				return;
+			}
+		} else if (payload.networkId() != null) {
+			if (this.menu.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+				return;
+			}
+		} else if (this.menu.networkId() != null || this.menu.hubId() != null) {
 			return;
 		}
 		if (payload.requestId() != this.latestRequestId || payload.requestId() < this.lastAppliedRequestId) {
@@ -958,6 +1045,10 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		}
 		this.lastAppliedRequestId = payload.requestId();
 		this.canManageShares = payload.canManageShares();
+		this.canManageDiskBay = payload.canManageDiskBay();
+		this.canChangeNetwork = payload.canChangeNetwork();
+		this.unbound = payload.unbound() || payload.networkId() == null;
+		this.stateNetworkName = payload.networkName();
 		this.currentSort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
 		this.currentGridPage = Math.max(0, payload.gridPage());
 		this.currentDiskPage = Math.max(0, payload.diskPage());
@@ -986,11 +1077,15 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.viewerPagesReceived.clear();
 		this.viewerEntries.clear();
 		this.menu.setClientViewerEntries(List.of());
+		if (this.menu.networkId() == null) {
+			return;
+		}
 		ClientPlayNetworking.send(new StorageViewerRequestPayload(this.menu.networkId(), this.viewerRequestId, 0));
 	}
 
 	public void acceptViewerPage(StorageViewerPagePayload payload) {
-		if (payload == null || payload.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+		if (payload == null || payload.networkId() == null || this.menu.networkId() == null
+			|| !payload.networkId().equals(this.menu.networkId())) {
 			return;
 		}
 		if (payload.requestId() != this.viewerRequestId) {
@@ -1088,7 +1183,19 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	}
 
 	public void acceptActionResult(ActionResultPayload payload) {
-		if (payload == null || payload.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+		if (payload == null) {
+			return;
+		}
+		boolean hubTarget = payload.hubId() != null && this.menu.hubId() != null;
+		if (hubTarget) {
+			if (!payload.hubId().equals(this.menu.hubId())) {
+				return;
+			}
+		} else if (payload.networkId() != null) {
+			if (this.menu.networkId() == null || !payload.networkId().equals(this.menu.networkId())) {
+				return;
+			}
+		} else {
 			return;
 		}
 		if (payload.success() || payload.error() == null || payload.error() == StorageError.NONE) {
@@ -1165,6 +1272,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		this.statusError = null;
 		ClientPlayNetworking.send(new StorageStateRequestPayload(
 			this.menu.networkId(),
+			this.menu.hubId(),
 			this.latestRequestId,
 			safeQuery,
 			this.currentGridPage,
@@ -1176,14 +1284,28 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 	protected void updateButtons() {
 		int gridPages = totalPages(this.totalEntries, StorageHubLimits.GRID_PAGE_SIZE);
 		if (this.gridPrevButton != null) {
-			this.gridPrevButton.active = this.currentGridPage > 0;
+			this.gridPrevButton.active = !this.unbound && this.currentGridPage > 0;
 		}
 		if (this.gridNextButton != null) {
-			this.gridNextButton.active = this.currentGridPage + 1 < gridPages;
+			this.gridNextButton.active = !this.unbound && this.currentGridPage + 1 < gridPages;
 		}
 		if (this.shareButton != null) {
-			this.shareButton.visible = this.canManageShares;
-			this.shareButton.active = this.canManageShares;
+			this.shareButton.visible = this.canManageShares && !this.unbound;
+			this.shareButton.active = this.canManageShares && !this.unbound;
+		}
+		if (this.sortButton != null) {
+			this.sortButton.active = !this.unbound;
+		}
+		if (this.depositAllButton != null) {
+			this.depositAllButton.active = !this.unbound;
+		}
+		if (this.networkButton != null) {
+			boolean visible = this.shouldShowNetworkButton();
+			this.networkButton.visible = visible;
+			this.networkButton.active = visible;
+			this.networkButton.setMessage(Component.translatable(
+				this.unbound ? "gui.dekubs_storage.connect" : "gui.dekubs_storage.change_network"
+			));
 		}
 	}
 

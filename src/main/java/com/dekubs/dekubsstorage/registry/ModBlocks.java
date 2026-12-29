@@ -3,7 +3,6 @@ package com.dekubs.dekubsstorage.registry;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.block.StorageHubBlock;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlock;
-import com.dekubs.dekubsstorage.item.WirelessAccessPointItem;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -18,7 +17,7 @@ public final class ModBlocks {
 	public static Block STORAGE_HUB;
 	public static BlockItem STORAGE_HUB_ITEM;
 	public static Block WIRELESS_ACCESS_POINT;
-	public static WirelessAccessPointItem WIRELESS_ACCESS_POINT_ITEM;
+	public static BlockItem WIRELESS_ACCESS_POINT_ITEM;
 
 	private static boolean registered;
 
@@ -62,9 +61,8 @@ public final class ModBlocks {
 		WIRELESS_ACCESS_POINT_ITEM = Registry.register(
 			BuiltInRegistries.ITEM,
 			accessPointItemKey,
-			new WirelessAccessPointItem(WIRELESS_ACCESS_POINT, new Item.Properties()
+			new BlockItem(WIRELESS_ACCESS_POINT, new Item.Properties()
 				.setId(accessPointItemKey)
-				.stacksTo(1)
 				.useBlockDescriptionPrefix())
 		);
 	}

@@ -4,7 +4,7 @@ This is a feature plan for the mod, not a release schedule. The V1 storage core 
 
 ## V1: core storage (implemented)
 
-- **Storage Hub block:** craftable, drops itself and any installed disks when broken. The block combines the disk bay and the terminal.
+- **Storage Hub block:** craftable, drops itself as a plain unbound item and any installed disks when broken. The block combines the disk bay and the terminal. Each hub owns its local disks and can be bound to or moved between networks from its screen.
 - **Storage disks:** five starting tiers with capacities of 1,000, 5,000, 25,000, 100,000 and 250,000 items. Capacity counts total items, with no limit on item types per disk. The tier list is open ended so more tiers are a registration and data change.
 - **Crafting and upgrades:** the hub, a Storage Chip part and all disk tiers have recipes and recipe book unlocks. Upgrading a disk in the crafting table keeps its disk ID, stored items and custom name while raising its capacity.
 - **Unlimited disk bay:** the hub holds installed disks in fixed sparse slots, shown in a paged bay with 18 slots per page and one trailing empty page for placement.
@@ -13,9 +13,9 @@ This is a feature plan for the mod, not a release schedule. The V1 storage core 
 - **Disk handling:** pick up a disk from the player inventory onto the cursor, click an empty bay cell to install it or an occupied cell to swap, and click an installed disk to pick it up. Shift-click moves disks or deposited stacks between the inventory and the bay or network; quick-move actions never drop overflow. Items stay on the disk through install, removal and moving it to another hub. Closing the screen returns or drops carried items safely.
 - **Capacity display:** show used and total capacity, with no item type count.
 - **Player inventory:** available in the same screen as the storage grid, with normal click, drag and shift-click behavior.
-- **Owner-only networks:** only the owner of a placed hub can use it. Non-owners see a denial message. Disks are not owner-locked, so anyone holding a disk can install it in their own hub and read its contents. Hubs placed by commands without an owner stay inert.
-- **Persistence:** stored items survive restarts, chunk unloads and moving disks between hubs. The server is authoritative for every storage action.
-- **Orphan cleanup:** `/dekubs_storage orphans list` and `/dekubs_storage orphans delete <uuid>` let an admin inspect and remove uninstalled disk records.
+- **Network access:** bound hubs, terminals and access points require network access. Unbound hubs and access points are open infrastructure: any player can open them, use an unbound hub's local disk bay, break them and bind them to a network they have access to. Disks are not owner-locked, so anyone holding a disk can install it and read its contents. Command-placed hubs are simply unbound hubs and create their hub record lazily.
+- **Persistence:** stored items, per-hub disks, network records and hub bindings survive restarts and chunk unloads. The server is authoritative for every storage action.
+- **Orphan cleanup:** `/dekubs_storage orphans list` and `/dekubs_storage orphans delete <uuid>` let an admin inspect and remove uninstalled disk records. Disks installed in unbound hubs are still installed, not orphans.
 
 ## Post-V1 features
 
@@ -33,27 +33,27 @@ Recipe viewers can fill the grid from a recipe with their "+" transfer button, i
 
 All viewers stay optional at runtime. No viewer is required to install or play the mod. The hub and terminal also register as crafting stations in each supported viewer. Implemented.
 
-### Network records
+### Network records and per-hub disks
 
-Network identity, owner, name, access and the fixed-slot installed disk list live in one server-wide saved-data entry shared with disk records, leaving the hub block entity as a reference to its network. Each network record has an optional owner, an optional custom name (absent means a translated default), a player-to-role access map and fixed-slot disk stacks. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded. Implemented.
+Network identity, owner, name and access live in a `NetworkRecord`. Each hub has its own `HubRecord` with an optional bound network and fixed-slot installed disks. Disk contents, network records and hub records all live in one server-wide saved-data entry, leaving the hub block entity with just a hub ID. A network's storage is the aggregate of its bound hubs' disks in deterministic hub UUID and disk slot order. Moving a hub moves its disks with it, and networks outlive hubs and endpoints. This lets anything bound to a network UUID reach the network while its hub chunk is unloaded. Implemented.
 
-The long-term network direction is inspired by Flux Networks: a network is a persistent named object with an owner, access map and storage, and blocks and items are endpoints bound to it by UUID. For now one hub anchors one network. Multiple hubs sharing a network, network colors, channels, passwords, public networks, chunk loading and network-to-network links are not planned. A network management screen can come later. No save migration is planned; the mod has no permanent worlds yet.
+The long-term network direction is inspired by Flux Networks: a network is a persistent named object with an owner and access map, and blocks and items are endpoints bound to it by UUID. Multiple hubs can share a network. Hub and access point items are plain and unbound, terminal items keep their binding, and each endpoint has a network picker in its own screen. Unbound hub screens have a usable local disk bay and a disabled network grid. Bound hub disk bays, hub network changes and hub breaking are owner-only; shared players can use storage and crafting. Network colors, a dedicated network manager, channels, passwords, public networks, chunk loading and network-to-network links are not planned for this item. No save migration is planned; the mod has no permanent worlds yet.
 
 ### Wireless terminal
 
-An item that binds to a Hub you own by shift-right-clicking it and opens a separate storage-only terminal screen from anywhere in any dimension. Normal right-click on a hub still opens the hub screen. The terminal has the storage grid, search, sorting, paging, capacity readout, player inventory and the same crafting grid with recipe book and optional recipe viewer transfer, but no disk bay or disk actions. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded. An unconnected terminal's tooltip notes how to connect, and an unbound terminal or a deleted network refuses to open and reports the problem. Implemented.
+An item that starts unbound and opens a separate storage-only terminal screen from anywhere in any dimension once bound. Using an unbound terminal, or one whose network no longer exists, opens the shared network picker; a bound terminal has a Change network action. Terminals are bound, rebound and disconnected from that picker by any player with access to the target network. The terminal has the storage grid, search, sorting, paging, capacity readout, player inventory and the same crafting grid with recipe book and optional recipe viewer transfer, but no disk bay or disk actions. Access checks stay the same as at the hub, and stored data remains reachable even while the hub's chunk is unloaded. Rebinding an open terminal reopens it on the new network, disconnecting returns to the picker, and moving the terminal out of its validated slot or losing access closes the screen. Implemented.
 
 ### Wireless access point
 
-A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The non-stackable access point item is bound to a Hub you own by shift-right-clicking it, keeps its binding when placed and broken, and shows the network name or a connect hint on its tooltip. It opens a small insert-only screen for now, with one insert slot that deposits into the network and keeps leftovers in the slot. Networks are addressed by UUID, with the name used for display only. Access is checked against the network owner and shared users, and unbound or disconnected access points refuse use. Implemented.
+A placeable second block that lets you insert items into a bound network from anywhere in any dimension. The access point block item is plain and stackable, and binding lives on the placed block. Any player can open an unbound access point and bind it from its own picker to a network they have access to; the screen shows a connect prompt with insert disabled while unbound. A bound access point records the player who bound it. Only the network owner or that binder can change or disconnect it, and insertion automation checks that the binder still has access. It opens a small insert-only screen, with one insert slot that deposits into the network and keeps leftovers in the slot. Breaking a bound access point requires network access, drops the plain unbound item and drops insert-slot leftovers separately. Networks are addressed by UUID, with the name used for display only. Implemented.
 
 ### Sharing
 
-Allow specific players to access a network. The owner opens a sharing screen from the hub or terminal screen, adds players by name and removes them from the list. Shared players get full use of the network through the hub, terminal and access point, while sharing management stays owner-only. The network record's player-to-role access map holds shared players. Implemented.
+Allow specific players to access a network. The owner opens a sharing screen from the hub or terminal screen, adds players by name and removes them from the list. Shared players get full storage and crafting use through bound hubs, terminals and access points and can break bound access points, while sharing management, bound hub disk bays, bound hub network changes and hub breaking stay owner-only. The network record's player-to-role access map holds shared players. Implemented.
 
 ### Hopper and pipe automation
 
-The Wireless Access Point exposes an insert-only Fabric Transfer API `ItemStorage` so hoppers and modded pipes can feed its bound network. The Storage Hub remains the main block and disk bay with no automation interface. Extraction can follow later with a simple filter or mode, since the grid has no fixed slots. Implemented.
+The Wireless Access Point exposes an insert-only Fabric Transfer API `ItemStorage` so hoppers and modded pipes can feed its bound network. A WAP records its binder, and automation requires that binder to still have access to the bound network. The Storage Hub remains the main block and disk bay with no automation interface. Extraction can follow later with a simple filter or mode, since the grid has no fixed slots. Implemented.
 
 ### Quality of life
 

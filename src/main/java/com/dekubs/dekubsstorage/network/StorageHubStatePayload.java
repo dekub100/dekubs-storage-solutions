@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.network;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -9,9 +10,13 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 public record StorageHubStatePayload(
-	UUID networkId,
+	@Nullable UUID hubId,
+	@Nullable UUID networkId,
+	@Nullable String networkName,
+	boolean unbound,
 	int requestId,
 	String query,
 	StorageSort sort,
@@ -22,6 +27,8 @@ public record StorageHubStatePayload(
 	long usedCapacity,
 	long totalCapacity,
 	boolean canManageShares,
+	boolean canManageDiskBay,
+	boolean canChangeNetwork,
 	List<GridEntry> entries,
 	List<DiskBayEntry> diskEntries
 ) implements CustomPacketPayload {
@@ -29,6 +36,10 @@ public record StorageHubStatePayload(
 		DekubsStorage.id("storage_state")
 	);
 
+	private static final StreamCodec<RegistryFriendlyByteBuf, String> QUERY_CODEC = StreamCodec.of(
+		(buffer, value) -> buffer.writeUtf(value, StorageHubLimits.MAX_QUERY_LENGTH),
+		buffer -> buffer.readUtf(StorageHubLimits.MAX_QUERY_LENGTH)
+	);
 	private static final StreamCodec<RegistryFriendlyByteBuf, List<GridEntry>> GRID_ENTRIES_CODEC = GridEntry.STREAM_CODEC.apply(
 		ByteBufCodecs.list(StorageHubLimits.GRID_PAGE_SIZE)
 	);
@@ -36,34 +47,47 @@ public record StorageHubStatePayload(
 		ByteBufCodecs.list(StorageHubLimits.DISK_BAY_PAGE_SIZE)
 	);
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, StorageHubStatePayload> STREAM_CODEC = StreamCodec.composite(
-		UUIDUtil.STREAM_CODEC,
-		StorageHubStatePayload::networkId,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::requestId,
-		ByteBufCodecs.stringUtf8(StorageHubLimits.MAX_QUERY_LENGTH),
-		StorageHubStatePayload::query,
-		StorageSort.STREAM_CODEC,
-		StorageHubStatePayload::sort,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::gridPage,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::diskPage,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::diskPages,
-		ByteBufCodecs.VAR_INT,
-		StorageHubStatePayload::totalEntries,
-		ByteBufCodecs.VAR_LONG,
-		StorageHubStatePayload::usedCapacity,
-		ByteBufCodecs.VAR_LONG,
-		StorageHubStatePayload::totalCapacity,
-		ByteBufCodecs.BOOL,
-		StorageHubStatePayload::canManageShares,
-		GRID_ENTRIES_CODEC,
-		StorageHubStatePayload::entries,
-		DISK_ENTRIES_CODEC,
-		StorageHubStatePayload::diskEntries,
-		StorageHubStatePayload::new
+	public static final StreamCodec<RegistryFriendlyByteBuf, StorageHubStatePayload> STREAM_CODEC = StreamCodec.of(
+		(buffer, value) -> {
+			PayloadCodecs.OPTIONAL_UUID.encode(buffer, Optional.ofNullable(value.hubId()));
+			PayloadCodecs.OPTIONAL_UUID.encode(buffer, Optional.ofNullable(value.networkId()));
+			PayloadCodecs.OPTIONAL_NETWORK_NAME.encode(buffer, Optional.ofNullable(value.networkName()));
+			ByteBufCodecs.BOOL.encode(buffer, value.unbound());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.requestId());
+			QUERY_CODEC.encode(buffer, value.query() == null ? "" : value.query());
+			StorageSort.STREAM_CODEC.encode(buffer, value.sort() == null ? StorageHubLimits.DEFAULT_SORT : value.sort());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.gridPage());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPage());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPages());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.totalEntries());
+			ByteBufCodecs.VAR_LONG.encode(buffer, value.usedCapacity());
+			ByteBufCodecs.VAR_LONG.encode(buffer, value.totalCapacity());
+			ByteBufCodecs.BOOL.encode(buffer, value.canManageShares());
+			ByteBufCodecs.BOOL.encode(buffer, value.canManageDiskBay());
+			ByteBufCodecs.BOOL.encode(buffer, value.canChangeNetwork());
+			GRID_ENTRIES_CODEC.encode(buffer, value.entries() == null ? List.of() : value.entries());
+			DISK_ENTRIES_CODEC.encode(buffer, value.diskEntries() == null ? List.of() : value.diskEntries());
+		},
+		buffer -> new StorageHubStatePayload(
+			PayloadCodecs.OPTIONAL_UUID.decode(buffer).orElse(null),
+			PayloadCodecs.OPTIONAL_UUID.decode(buffer).orElse(null),
+			PayloadCodecs.OPTIONAL_NETWORK_NAME.decode(buffer).orElse(null),
+			ByteBufCodecs.BOOL.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			QUERY_CODEC.decode(buffer),
+			StorageSort.STREAM_CODEC.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			ByteBufCodecs.VAR_LONG.decode(buffer),
+			ByteBufCodecs.VAR_LONG.decode(buffer),
+			ByteBufCodecs.BOOL.decode(buffer),
+			ByteBufCodecs.BOOL.decode(buffer),
+			ByteBufCodecs.BOOL.decode(buffer),
+			GRID_ENTRIES_CODEC.decode(buffer),
+			DISK_ENTRIES_CODEC.decode(buffer)
+		)
 	);
 
 	@Override

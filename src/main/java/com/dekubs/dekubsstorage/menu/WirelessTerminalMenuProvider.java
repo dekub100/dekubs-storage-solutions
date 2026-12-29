@@ -21,6 +21,6 @@ public record WirelessTerminalMenuProvider(UUID networkId, Component displayName
 
 	@Override
 	public WirelessTerminalOpenData getScreenOpeningData(ServerPlayer player) {
-		return new WirelessTerminalOpenData(this.networkId);
+		return new WirelessTerminalOpenData(this.networkId, this.terminalSlot);
 	}
 }

@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.client.screen;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.network.InstallDiskPayload;
+import com.dekubs.dekubsstorage.network.PickerTarget;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
@@ -18,6 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -48,16 +50,42 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 	}
 
 	@Override
+	protected void applyInitialMenuState() {
+		this.unbound = this.menu.initialUnbound();
+		this.stateNetworkName = this.menu.initialNetworkName();
+		this.diskEntries = this.menu.initialDiskEntries();
+		if (this.unbound) {
+			this.canManageDiskBay = true;
+			this.canChangeNetwork = true;
+		}
+	}
+
+	@Override
+	protected PickerTarget pickerTarget() {
+		return PickerTarget.HUB;
+	}
+
+	@Override
+	protected BlockPos pickerPos() {
+		return this.menu.pos();
+	}
+
+	@Override
+	protected int pickerSlot() {
+		return -1;
+	}
+
+	@Override
 	protected void init() {
 		super.init();
 		this.diskPrevButton = this.addWidget(Button.builder(
 			Component.literal("<"),
 			button -> this.onDiskPage(-1)
-		).bounds(this.leftPos + DISK_PREV_X, this.topPos + DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(DISK_PREV_X, DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.diskNextButton = this.addWidget(Button.builder(
 			Component.literal(">"),
 			button -> this.onDiskPage(1)
-		).bounds(this.leftPos + DISK_NEXT_X, this.topPos + DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		).bounds(DISK_NEXT_X, DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
 		this.updateButtons();
 	}
 
@@ -112,7 +140,9 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 				lines.add(Component.translatable("tooltip.dekubs_storage.disk.capacity", formatLong(entry.capacity())).withStyle(ChatFormatting.GRAY));
 				lines.add(Component.translatable("tooltip.dekubs_storage.disk.stored", formatLong(entry.stored())).withStyle(ChatFormatting.GRAY));
 			}
-			lines.add(Component.translatable("gui.dekubs_storage.tooltip.remove_disk").withStyle(ChatFormatting.GRAY));
+			if (this.canManageDiskBay) {
+				lines.add(Component.translatable("gui.dekubs_storage.tooltip.remove_disk").withStyle(ChatFormatting.GRAY));
+			}
 			graphics.setTooltipForNextFrame(
 				this.font,
 				lines,
@@ -131,6 +161,9 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 			return false;
 		}
 		this.clearFocus();
+		if (!this.canManageDiskBay) {
+			return true;
+		}
 		int cellIndex = this.diskIndexAt(localX, localY);
 		if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && cellIndex >= 0) {
 			ItemStack carried = this.menu.getCarried();
@@ -205,12 +238,12 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 
 	private void sendInstall(int slot) {
 		this.statusError = null;
-		ClientPlayNetworking.send(new InstallDiskPayload(this.menu.networkId(), slot));
+		ClientPlayNetworking.send(new InstallDiskPayload(this.menu.hubId(), slot));
 	}
 
 	private void sendRemove(UUID diskId, TakeMode mode) {
 		this.statusError = null;
-		ClientPlayNetworking.send(new RemoveDiskPayload(this.menu.networkId(), diskId, mode));
+		ClientPlayNetworking.send(new RemoveDiskPayload(this.menu.hubId(), diskId, mode));
 	}
 
 	private boolean isInsideDiskBay(double localX, double localY) {

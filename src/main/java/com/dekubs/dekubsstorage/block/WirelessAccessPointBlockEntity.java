@@ -3,9 +3,8 @@ package com.dekubs.dekubsstorage.block;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
-import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
-import com.mojang.serialization.Codec;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -13,15 +12,12 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponentGetter;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -35,7 +31,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	private static final int CONTAINER_SIZE = 1;
 
 	private @Nullable UUID boundNetwork;
-	private @Nullable String boundNetworkName;
+	private @Nullable UUID binder;
 	private final SimpleContainer insertSlot = new SimpleContainer(CONTAINER_SIZE) {
 		@Override
 		public void setChanged() {
@@ -44,7 +40,8 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	};
 	private final WirelessAccessPointItemStorage itemStorage = new WirelessAccessPointItemStorage(
 		this::resolveStore,
-		this::getBoundNetwork
+		this::getBoundNetwork,
+		this::getBinder
 	);
 
 	public WirelessAccessPointBlockEntity(BlockPos worldPosition, BlockState blockState) {
@@ -67,15 +64,34 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		return this.boundNetwork;
 	}
 
-	public @Nullable String getBoundNetworkName() {
-		return this.boundNetworkName;
+	public @Nullable UUID getBinder() {
+		return this.binder;
+	}
+
+	public void setBinding(UUID networkId, UUID binderId) {
+		this.boundNetwork = networkId;
+		this.binder = binderId;
+		this.setChanged();
+	}
+
+	public void clearBinding() {
+		this.boundNetwork = null;
+		this.binder = null;
+		this.setChanged();
+	}
+
+	public boolean ensureValidBinding(DiskStore store) {
+		if (this.boundNetwork != null && store.getNetwork(this.boundNetwork) == null) {
+			this.clearBinding();
+		}
+		return this.boundNetwork != null;
 	}
 
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
 		this.boundNetwork = input.read("bound_network", UUIDUtil.CODEC).orElse(null);
-		this.boundNetworkName = input.read("bound_network_name", Codec.STRING).orElse(null);
+		this.binder = input.read("binder", UUIDUtil.CODEC).orElse(null);
 		ItemStack loaded = input.read("insert_item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
 		ItemStack insert = loaded.isEmpty() ? ItemStack.EMPTY : loaded.copyWithCount(Math.min(loaded.getCount(), loaded.getMaxStackSize()));
 		this.insertSlot.items.set(INSERT_SLOT, insert);
@@ -85,25 +101,11 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	protected void saveAdditional(ValueOutput output) {
 		super.saveAdditional(output);
 		output.storeNullable("bound_network", UUIDUtil.CODEC, this.boundNetwork);
-		output.storeNullable("bound_network_name", Codec.STRING, this.boundNetworkName);
+		output.storeNullable("binder", UUIDUtil.CODEC, this.binder);
 		ItemStack insert = this.insertSlot.getItem(INSERT_SLOT);
 		if (!insert.isEmpty()) {
 			output.storeNullable("insert_item", ItemStack.OPTIONAL_CODEC, insert);
 		}
-	}
-
-	@Override
-	protected void applyImplicitComponents(DataComponentGetter components) {
-		super.applyImplicitComponents(components);
-		this.boundNetwork = components.get(ModComponents.BOUND_NETWORK);
-		this.boundNetworkName = components.get(ModComponents.BOUND_NETWORK_NAME);
-	}
-
-	@Override
-	protected void collectImplicitComponents(DataComponentMap.Builder components) {
-		super.collectImplicitComponents(components);
-		components.set(ModComponents.BOUND_NETWORK, this.boundNetwork);
-		components.set(ModComponents.BOUND_NETWORK_NAME, this.boundNetworkName);
 	}
 
 	@Override
@@ -112,13 +114,29 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	}
 
 	@Override
-	public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
-		return new WirelessAccessPointMenu(containerId, inventory, this);
+	public WirelessAccessPointMenu createMenu(int containerId, Inventory inventory, Player player) {
+		return new WirelessAccessPointMenu(containerId, inventory, this, player);
 	}
 
 	@Override
 	public WirelessAccessPointOpenData getScreenOpeningData(ServerPlayer player) {
-		return new WirelessAccessPointOpenData(this.boundNetwork, this.boundNetworkName);
+		if (!(player.level() instanceof ServerLevel serverLevel)) {
+			return new WirelessAccessPointOpenData(this.worldPosition, null, null, true);
+		}
+		DiskStore store = DiskStore.get(serverLevel);
+		this.ensureValidBinding(store);
+		UUID networkId = this.boundNetwork;
+		NetworkRecord network = store.getNetwork(networkId);
+		String name = network == null ? null : network.name();
+		boolean canManage = networkId == null || this.canManageBinding(network, player);
+		return new WirelessAccessPointOpenData(this.worldPosition, networkId, name, canManage);
+	}
+
+	public boolean canManageBinding(@Nullable NetworkRecord network, Player player) {
+		if (this.boundNetwork == null || network == null) {
+			return true;
+		}
+		return com.dekubs.dekubsstorage.item.NetworkBinding.canManageAccessPoint(network, this.binder, player.getUUID());
 	}
 
 	public int getContainerSize() {

@@ -11,11 +11,9 @@ import com.dekubs.dekubsstorage.TestBuffers;
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.item.NetworkBinding;
-import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
-import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.AggregatedEntry;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -24,7 +22,6 @@ import com.dekubs.dekubsstorage.storage.NetworkRole;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.ProblemReporter;
@@ -53,7 +50,7 @@ class WirelessAccessPointTest {
 		return new WirelessAccessPointBlockEntity(BlockPos.ZERO, ModBlocks.WIRELESS_ACCESS_POINT.defaultBlockState());
 	}
 
-	private static ItemStack boundAccessPoint(UUID networkId, String name) {
+	private static ItemStack oldBoundAccessPoint(UUID networkId, String name) {
 		ItemStack stack = new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM);
 		NetworkBinding.bind(stack, networkId, name);
 		return stack;
@@ -69,8 +66,17 @@ class WirelessAccessPointTest {
 		return 0L;
 	}
 
+	private static UUID createNetworkWithHub(DiskStore store, UUID owner) {
+		UUID networkId = UUID.randomUUID();
+		store.getOrCreateNetwork(networkId, owner);
+		UUID hubId = UUID.randomUUID();
+		store.ensureHub(hubId);
+		store.bindHub(hubId, networkId);
+		return networkId;
+	}
+
 	@Test
-	void itemRegistersAsNonStackableBoundBlockItem() {
+	void blockItemIsPlainUnboundAndStackable() {
 		assertNotNull(ModBlocks.WIRELESS_ACCESS_POINT);
 		assertNotNull(ModBlocks.WIRELESS_ACCESS_POINT_ITEM);
 		assertNotNull(ModBlockEntities.WIRELESS_ACCESS_POINT);
@@ -78,76 +84,53 @@ class WirelessAccessPointTest {
 		assertTrue(ModBlocks.WIRELESS_ACCESS_POINT_ITEM instanceof BlockItem);
 
 		ItemStack stack = new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM);
-		assertEquals(1, stack.getMaxStackSize());
+		assertEquals(64, stack.getMaxStackSize());
 		assertSame(ModBlocks.WIRELESS_ACCESS_POINT, ((BlockItem) stack.getItem()).getBlock());
 		assertNull(NetworkBinding.boundNetwork(stack));
 		assertNull(NetworkBinding.cachedNetworkName(stack));
-
-		UUID first = UUID.randomUUID();
-		UUID second = UUID.randomUUID();
-		NetworkBinding.bind(stack, first, "Base Ops");
-		assertEquals(first, stack.get(ModComponents.BOUND_NETWORK));
-		assertEquals("Base Ops", stack.get(ModComponents.BOUND_NETWORK_NAME));
-		NetworkBinding.bind(stack, second, null);
-		assertEquals(second, NetworkBinding.boundNetwork(stack));
-		assertNull(NetworkBinding.cachedNetworkName(stack));
-
-		ItemStack decodedNbt = ItemStack.CODEC
-			.parse(NbtOps.INSTANCE, ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, stack).getOrThrow())
-			.getOrThrow();
-		assertTrue(ItemStack.isSameItemSameComponents(stack, decodedNbt));
-		assertEquals(second, NetworkBinding.boundNetwork(decodedNbt));
-
-		NetworkBinding.bind(stack, first, "Base Ops");
-		ItemStack decodedStream = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, stack);
-		assertTrue(ItemStack.isSameItemSameComponents(stack, decodedStream));
-		assertEquals(first, NetworkBinding.boundNetwork(decodedStream));
-		assertEquals("Base Ops", NetworkBinding.cachedNetworkName(decodedStream));
+		ItemStack decoded = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, stack);
+		assertTrue(ItemStack.isSameItemSameComponents(stack, decoded));
+		assertNull(NetworkBinding.boundNetwork(decoded));
+		assertNull(NetworkBinding.cachedNetworkName(decoded));
 	}
 
 	@Test
-	void blockEntityCopiesBindingFromItemAndCollectsItForDrops() {
+	void blockEntityIgnoresImplicitItemBindingComponents() {
 		UUID networkId = UUID.randomUUID();
 		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
 		assertFalse(accessPoint instanceof net.minecraft.world.Container);
 		assertNull(accessPoint.getBoundNetwork());
-		assertNull(accessPoint.getBoundNetworkName());
+		assertNull(accessPoint.getBinder());
 		assertEquals(1, accessPoint.getContainerSize());
 		assertEquals(1, accessPoint.getInsertContainer().getContainerSize());
 		assertTrue(accessPoint.isEmpty());
 
-		accessPoint.applyComponentsFromItemStack(boundAccessPoint(networkId, "Base Ops"));
-		assertEquals(networkId, accessPoint.getBoundNetwork());
-		assertEquals("Base Ops", accessPoint.getBoundNetworkName());
-
-		DataComponentMap collected = accessPoint.collectComponents();
-		assertEquals(networkId, collected.get(ModComponents.BOUND_NETWORK));
-		assertEquals("Base Ops", collected.get(ModComponents.BOUND_NETWORK_NAME));
-
-		WirelessAccessPointBlockEntity unbound = newBlockEntity();
-		unbound.applyComponentsFromItemStack(new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM));
-		assertNull(unbound.getBoundNetwork());
-		assertNull(unbound.getBoundNetworkName());
-		DataComponentMap unboundComponents = unbound.collectComponents();
-		assertNull(unboundComponents.get(ModComponents.BOUND_NETWORK));
-		assertNull(unboundComponents.get(ModComponents.BOUND_NETWORK_NAME));
+		accessPoint.applyComponentsFromItemStack(oldBoundAccessPoint(networkId, "Base Ops"));
+		assertNull(accessPoint.getBoundNetwork());
+		assertNull(accessPoint.getBinder());
+		assertFalse(accessPoint.ensureValidBinding(new DiskStore()));
+		assertNull(accessPoint.getBoundNetwork());
 	}
 
 	@Test
-	void blockEntitySaveAndLoadPersistsBindingAndInsertSlot() {
+	void blockEntitySaveAndLoadPersistsBindingBinderAndInsertSlot() {
 		UUID networkId = UUID.randomUUID();
+		UUID binder = UUID.randomUUID();
 		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
-		accessPoint.applyComponentsFromItemStack(boundAccessPoint(networkId, "Field Team"));
+		accessPoint.setBinding(networkId, binder);
 		accessPoint.setItem(WirelessAccessPointBlockEntity.INSERT_SLOT, new ItemStack(Items.STONE, 37));
 
 		TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
 		accessPoint.saveCustomOnly(output);
 		CompoundTag tag = output.buildResult();
+		assertTrue(tag.contains("bound_network"));
+		assertTrue(tag.contains("binder"));
+		assertFalse(tag.contains("bound_network_name"));
 
 		WirelessAccessPointBlockEntity loaded = newBlockEntity();
 		loaded.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, TestBuffers.registryAccess(), tag));
 		assertEquals(networkId, loaded.getBoundNetwork());
-		assertEquals("Field Team", loaded.getBoundNetworkName());
+		assertEquals(binder, loaded.getBinder());
 		ItemStack insert = loaded.getItem(WirelessAccessPointBlockEntity.INSERT_SLOT);
 		assertEquals(Items.STONE, insert.getItem());
 		assertEquals(37, insert.getCount());
@@ -159,19 +142,31 @@ class WirelessAccessPointTest {
 			new CompoundTag()
 		));
 		assertNull(empty.getBoundNetwork());
-		assertNull(empty.getBoundNetworkName());
+		assertNull(empty.getBinder());
 		assertTrue(empty.isEmpty());
+	}
+
+	@Test
+	void staleBindingClearsOnValidate() {
+		DiskStore store = new DiskStore();
+		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
+		UUID missing = UUID.randomUUID();
+		UUID binder = UUID.randomUUID();
+		accessPoint.setBinding(missing, binder);
+		assertFalse(accessPoint.ensureValidBinding(store));
+		assertNull(accessPoint.getBoundNetwork());
+		assertNull(accessPoint.getBinder());
 	}
 
 	@Test
 	void insertSlotDepositsIntoNetworkAndKeepsLeftovers() {
 		DiskStore store = new DiskStore();
 		UUID owner = UUID.randomUUID();
-		UUID networkId = UUID.randomUUID();
-		store.getOrCreateNetwork(networkId, owner);
+		UUID networkId = createNetworkWithHub(store, owner);
+		UUID hubId = store.boundHubIds(networkId).getFirst();
 		assertEquals(
 			DiskStore.InstallResult.SUCCESS,
-			store.installDisk(networkId, 0, new ItemStack(DiskTiers.byId("disk_tier_1").item()))
+			store.installDisk(hubId, 0, new ItemStack(DiskTiers.byId("disk_tier_1").item()))
 		);
 		SimpleContainer container = new SimpleContainer(1);
 		container.setItem(0, new ItemStack(Items.STONE, 64));
@@ -207,8 +202,7 @@ class WirelessAccessPointTest {
 	void insertSlotRefusesMissingNetworkAndUninstalledDisks() {
 		DiskStore store = new DiskStore();
 		UUID owner = UUID.randomUUID();
-		UUID noDisksNetwork = UUID.randomUUID();
-		store.getOrCreateNetwork(noDisksNetwork, owner);
+		UUID noDisksNetwork = createNetworkWithHub(store, owner);
 		SimpleContainer container = new SimpleContainer(1);
 		container.setItem(0, new ItemStack(Items.DIRT, 12));
 
@@ -222,7 +216,7 @@ class WirelessAccessPointTest {
 	}
 
 	@Test
-	void accessPointMenuHasInsertAndPlayerSlots() {
+	void accessPointMenuHasInsertAndPlayerSlotsAndDisablesUnboundInsert() {
 		Inventory inventory = emptyInventory();
 		WirelessAccessPointMenu menu = new WirelessAccessPointMenu(0, inventory);
 		assertEquals(ModMenus.WIRELESS_ACCESS_POINT, menu.getType());
@@ -239,21 +233,72 @@ class WirelessAccessPointTest {
 		assertEquals(1, accessPoint.getContainerSize());
 		assertNull(serverMenu.boundNetwork());
 		assertNull(serverMenu.cachedNetworkName());
+		assertFalse(serverMenu.isBound());
+		assertFalse(serverMenu.getSlot(0).mayPlace(new ItemStack(Items.STONE)));
 
 		UUID networkId = UUID.randomUUID();
-		accessPoint.applyComponentsFromItemStack(boundAccessPoint(networkId, "Base Ops"));
+		accessPoint.setBinding(networkId, UUID.randomUUID());
 		WirelessAccessPointMenu boundServerMenu = new WirelessAccessPointMenu(0, inventory, accessPoint);
 		assertEquals(networkId, boundServerMenu.boundNetwork());
-		assertEquals("Base Ops", boundServerMenu.cachedNetworkName());
+		assertNull(boundServerMenu.cachedNetworkName());
+		assertTrue(boundServerMenu.isBound());
+		assertTrue(boundServerMenu.getSlot(0).mayPlace(new ItemStack(Items.STONE)));
 
 		WirelessAccessPointMenu clientMenu = new WirelessAccessPointMenu(
 			0,
 			inventory,
-			new WirelessAccessPointOpenData(networkId, "Base Ops")
+			new WirelessAccessPointOpenData(BlockPos.ZERO, networkId, "Base Ops", true)
 		);
 		assertEquals(networkId, clientMenu.boundNetwork());
 		assertEquals("Base Ops", clientMenu.cachedNetworkName());
+		assertTrue(clientMenu.canManageBinding());
+		assertTrue(clientMenu.isBound());
 		assertEquals(WirelessAccessPointMenu.PLAYER_SLOT_END, clientMenu.slots.size());
+
+		WirelessAccessPointMenu unboundClient = new WirelessAccessPointMenu(
+			0,
+			inventory,
+			new WirelessAccessPointOpenData(BlockPos.ZERO, null, null, true)
+		);
+		assertFalse(unboundClient.isBound());
+		assertTrue(unboundClient.canManageBinding());
+		assertFalse(unboundClient.getSlot(0).mayPlace(new ItemStack(Items.STONE)));
+	}
+
+	@Test
+	void accessPointMenuValidityTracksBindingChangesAndAccess() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID friend = UUID.randomUUID();
+		UUID bound = UUID.randomUUID();
+		store.getOrCreateNetwork(bound, owner);
+		assertTrue(WirelessAccessPointMenu.isValidBinding(store, null, null, friend));
+		assertTrue(WirelessAccessPointMenu.isValidBinding(store, bound, bound, owner));
+		assertFalse(WirelessAccessPointMenu.isValidBinding(store, bound, bound, friend));
+		assertTrue(store.grantNetworkAccess(bound, friend, NetworkRole.FULL));
+		assertTrue(WirelessAccessPointMenu.isValidBinding(store, bound, bound, friend));
+		assertFalse(WirelessAccessPointMenu.isValidBinding(store, null, bound, friend));
+		assertFalse(WirelessAccessPointMenu.isValidBinding(store, bound, null, owner));
+		store.revokeNetworkAccess(bound, friend);
+		assertFalse(WirelessAccessPointMenu.isValidBinding(store, bound, bound, friend));
+		assertTrue(WirelessAccessPointMenu.isValidBinding(store, bound, bound, owner));
+	}
+
+	@Test
+	void accessPointBindingManagementAllowsOwnerOrBinderOnly() {
+		UUID owner = UUID.randomUUID();
+		UUID binder = UUID.randomUUID();
+		UUID shared = UUID.randomUUID();
+		UUID stranger = UUID.randomUUID();
+		UUID networkId = UUID.randomUUID();
+		com.dekubs.dekubsstorage.storage.NetworkRecord network = new com.dekubs.dekubsstorage.storage.NetworkRecord(networkId, owner);
+		assertTrue(network.grantAccess(shared, NetworkRole.FULL));
+		assertTrue(NetworkBinding.canManageAccessPoint(network, binder, owner));
+		assertTrue(NetworkBinding.canManageAccessPoint(network, binder, binder));
+		assertFalse(NetworkBinding.canManageAccessPoint(network, binder, shared));
+		assertFalse(NetworkBinding.canManageAccessPoint(network, binder, stranger));
+		assertTrue(NetworkBinding.canManageAccessPoint(null, binder, binder));
+		assertFalse(NetworkBinding.canManageAccessPoint(network, null, null));
 	}
 
 	@Test
@@ -280,5 +325,12 @@ class WirelessAccessPointTest {
 		assertFalse(store.revokeNetworkAccess(owned, other));
 		store.removeNetwork(owned);
 		assertEquals(StorageError.DISCONNECTED, NetworkBinding.validateAccess(store, owned, owner));
+		// Plain data component binding still round-trips for terminal-style items only.
+		ItemStack stack = new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM);
+		NetworkBinding.bind(stack, owned, "Base Ops");
+		ItemStack decodedNbt = ItemStack.CODEC
+			.parse(NbtOps.INSTANCE, ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, stack).getOrThrow())
+			.getOrThrow();
+		assertEquals(owned, NetworkBinding.boundNetwork(decodedNbt));
 	}
 }

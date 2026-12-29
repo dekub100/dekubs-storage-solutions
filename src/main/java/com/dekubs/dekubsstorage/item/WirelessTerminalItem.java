@@ -1,11 +1,15 @@
 package com.dekubs.dekubsstorage.item;
 
 import com.dekubs.dekubsstorage.menu.WirelessTerminalMenuProvider;
+import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
+import com.dekubs.dekubsstorage.network.PickerTarget;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.List;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -14,7 +18,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -46,21 +49,47 @@ public class WirelessTerminalItem extends Item {
 		if (!(player.level() instanceof ServerLevel serverLevel)) {
 			return StorageError.INVALID_REQUEST;
 		}
+		DiskStore store = DiskStore.get(serverLevel);
 		UUID networkId = boundNetwork(stack);
 		if (networkId == null) {
-			return StorageError.NOT_BOUND;
+			openPicker(player, terminalSlot);
+			return StorageError.NONE;
 		}
-		DiskStore store = DiskStore.get(serverLevel);
-		StorageError access = validateAccess(store, networkId, player.getUUID());
-		if (access != StorageError.NONE) {
-			return access;
+		if (clearBindingIfNetworkMissing(store, stack)) {
+			syncInventory(player);
+			openPicker(player, terminalSlot);
+			return StorageError.NONE;
 		}
 		NetworkRecord network = store.getNetwork(networkId);
 		if (network == null) {
 			return StorageError.DISCONNECTED;
 		}
+		if (!network.hasFullAccess(player.getUUID())) {
+			return StorageError.NOT_OWNER;
+		}
 		player.openMenu(new WirelessTerminalMenuProvider(networkId, network.displayName(), terminalSlot));
 		return StorageError.NONE;
+	}
+
+	public static boolean clearBindingIfNetworkMissing(DiskStore store, ItemStack stack) {
+		UUID networkId = boundNetwork(stack);
+		if (networkId == null || store.getNetwork(networkId) != null) {
+			return false;
+		}
+		clearBinding(stack);
+		return true;
+	}
+
+	private static void openPicker(ServerPlayer player, int terminalSlot) {
+		ServerPlayNetworking.send(
+			player,
+			new OpenNetworkPickerPayload(PickerTarget.TERMINAL, BlockPos.ZERO, terminalSlot, null, null)
+		);
+	}
+
+	public static void syncInventory(ServerPlayer player) {
+		player.inventoryMenu.broadcastChanges();
+		player.containerMenu.broadcastChanges();
 	}
 
 	public static StorageError openTerminalFromInventory(ServerPlayer player) {
@@ -97,13 +126,12 @@ public class WirelessTerminalItem extends Item {
 			&& boundNetwork(stack) != null;
 	}
 
-	@Override
-	public InteractionResult useOn(UseOnContext context) {
-		return NetworkBinding.tryBindOnHub(context);
-	}
-
 	public static void bind(ItemStack stack, UUID networkId, @Nullable String displayName) {
 		NetworkBinding.bind(stack, networkId, displayName);
+	}
+
+	public static void clearBinding(ItemStack stack) {
+		NetworkBinding.clear(stack);
 	}
 
 	public static @Nullable UUID boundNetwork(@Nullable ItemStack stack) {

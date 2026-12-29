@@ -1,32 +1,28 @@
 package com.dekubs.dekubsstorage.item;
 
-import com.dekubs.dekubsstorage.block.StorageHubBlock;
-import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 public final class NetworkBinding {
-	private static final String BOUND_MESSAGE_KEY = "gui.dekubs_storage.bound";
-
 	private NetworkBinding() {
 	}
 
 	public static void bind(ItemStack stack, UUID networkId, @Nullable String customName) {
 		stack.set(ModComponents.BOUND_NETWORK, networkId);
 		stack.set(ModComponents.BOUND_NETWORK_NAME, customName);
+	}
+
+	public static void clear(ItemStack stack) {
+		stack.remove(ModComponents.BOUND_NETWORK);
+		stack.remove(ModComponents.BOUND_NETWORK_NAME);
 	}
 
 	public static @Nullable UUID boundNetwork(@Nullable ItemStack stack) {
@@ -51,42 +47,14 @@ public final class NetworkBinding {
 		return StorageError.NONE;
 	}
 
-	public static InteractionResult tryBindOnHub(UseOnContext context) {
-		if (!context.isSecondaryUseActive()) {
-			return InteractionResult.PASS;
+	public static boolean canManageAccessPoint(@Nullable NetworkRecord network, @Nullable UUID binder, @Nullable UUID playerId) {
+		if (playerId == null) {
+			return false;
 		}
-		Player player = context.getPlayer();
-		if (player == null) {
-			return InteractionResult.PASS;
-		}
-		Level level = context.getLevel();
-		BlockPos pos = context.getClickedPos();
-		if (!(level.getBlockState(pos).getBlock() instanceof StorageHubBlock)) {
-			return InteractionResult.PASS;
-		}
-		if (level.isClientSide()) {
-			return InteractionResult.SUCCESS;
-		}
-		if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
-			return InteractionResult.PASS;
-		}
-		if (!(level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub)) {
-			return InteractionResult.PASS;
-		}
-		DiskStore store = DiskStore.get(serverLevel);
-		UUID networkId = hub.ensureNetworkId();
-		store.getOrCreateNetwork(networkId, null);
-		StorageError access = validateAccess(store, networkId, serverPlayer.getUUID());
-		if (access != StorageError.NONE) {
-			return deny(serverPlayer, access);
-		}
-		NetworkRecord network = store.getNetwork(networkId);
 		if (network == null) {
-			return deny(serverPlayer, StorageError.DISCONNECTED);
+			return true;
 		}
-		bind(context.getItemInHand(), networkId, network.name());
-		serverPlayer.sendOverlayMessage(Component.translatable(BOUND_MESSAGE_KEY, network.displayName()));
-		return InteractionResult.SUCCESS;
+		return network.isOwnedBy(playerId) || playerId.equals(binder);
 	}
 
 	public static InteractionResult deny(Player player, StorageError error) {

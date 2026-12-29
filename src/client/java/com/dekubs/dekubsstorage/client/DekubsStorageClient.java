@@ -2,15 +2,18 @@ package com.dekubs.dekubsstorage.client;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
+import com.dekubs.dekubsstorage.client.screen.NetworkPickerScreen;
 import com.dekubs.dekubsstorage.client.screen.ShareManagementScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
-import com.dekubs.dekubsstorage.item.WirelessAccessPointItem;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.NetworkNamesPayload;
+import com.dekubs.dekubsstorage.network.NetworkPickerListPayload;
+import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
 import com.dekubs.dekubsstorage.network.OpenTerminalPayload;
+import com.dekubs.dekubsstorage.network.PickerResultPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
@@ -81,25 +84,43 @@ public class DekubsStorageClient implements ClientModInitializer {
 		});
 		ClientPlayNetworking.registerGlobalReceiver(NetworkNamesPayload.TYPE, (payload, context) -> {
 			NetworkNameCache.replace(payload);
+			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
+				screen.requestRefresh();
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(NetworkPickerListPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
+				screen.acceptList(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(PickerResultPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
+				screen.acceptResult(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(OpenNetworkPickerPayload.TYPE, (payload, context) -> {
+			context.client().setScreenAndShow(new NetworkPickerScreen(
+				payload.target(),
+				payload.pos(),
+				payload.slot(),
+				payload.boundNetwork(),
+				payload.boundName(),
+				null
+			));
 		});
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-			String keyPrefix;
-			if (stack.getItem() instanceof WirelessTerminalItem) {
-				keyPrefix = "tooltip.dekubs_storage.wireless_terminal";
-			} else if (stack.getItem() instanceof WirelessAccessPointItem) {
-				keyPrefix = "tooltip.dekubs_storage.wireless_access_point";
-			} else {
+			if (!(stack.getItem() instanceof WirelessTerminalItem)) {
 				return;
 			}
 			UUID boundNetwork = stack.get(ModComponents.BOUND_NETWORK);
 			if (boundNetwork == null) {
-				lines.add(Component.translatable(keyPrefix + ".unconnected").withStyle(ChatFormatting.GRAY));
-				lines.add(Component.translatable(keyPrefix + ".hint").withStyle(ChatFormatting.DARK_GRAY));
+				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.unconnected").withStyle(ChatFormatting.GRAY));
+				lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.hint").withStyle(ChatFormatting.DARK_GRAY));
 				return;
 			}
 			String cachedName = stack.get(ModComponents.BOUND_NETWORK_NAME);
 			Component networkName = NetworkNameCache.displayName(boundNetwork, cachedName);
-			lines.add(Component.translatable(keyPrefix + ".connected", networkName).withStyle(ChatFormatting.GRAY));
+			lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.connected", networkName).withStyle(ChatFormatting.GRAY));
 		});
 	}
 }

@@ -2,19 +2,14 @@ package com.dekubs.dekubsstorage.storage;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.SortedMap;
-import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 public final class NetworkRecord {
@@ -27,15 +22,13 @@ public final class NetworkRecord {
 		Codec.STRING.optionalFieldOf("name").forGetter(record -> Optional.ofNullable(record.name)),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, NetworkRole.CODEC)
 			.optionalFieldOf("access", Map.<UUID, NetworkRole>of())
-			.forGetter(NetworkRecord::access),
-		InstalledDisk.CODEC.listOf().optionalFieldOf("disks", List.<InstalledDisk>of()).forGetter(NetworkRecord::diskEntries)
+			.forGetter(NetworkRecord::access)
 	).apply(instance, NetworkRecord::fromCodec));
 
 	private final UUID id;
 	private final @Nullable UUID owner;
 	private @Nullable String name;
 	private final LinkedHashMap<UUID, NetworkRole> access = new LinkedHashMap<>();
-	private final TreeMap<Integer, ItemStack> disks = new TreeMap<>();
 
 	public NetworkRecord(UUID id, @Nullable UUID owner) {
 		this.id = Objects.requireNonNull(id, "Network id must not be null");
@@ -44,7 +37,7 @@ public final class NetworkRecord {
 	}
 
 	NetworkRecord(UUID id, @Nullable UUID owner, @Nullable String name, Map<UUID, NetworkRole> access) {
-		this.id = Objects.requireNonNull(id, "Network id must not be null");
+		this.id = id;
 		this.owner = owner;
 		this.name = name;
 		if (access != null) {
@@ -58,27 +51,9 @@ public final class NetworkRecord {
 		UUID id,
 		Optional<UUID> owner,
 		Optional<String> name,
-		Map<UUID, NetworkRole> access,
-		List<InstalledDisk> disks
+		Map<UUID, NetworkRole> access
 	) {
-		NetworkRecord record = new NetworkRecord(id, owner.orElse(null), name.orElse(null), access);
-		if (disks == null) {
-			return record;
-		}
-		for (InstalledDisk entry : disks) {
-			if (entry == null || entry.disk() == null || entry.disk().isEmpty()) {
-				continue;
-			}
-			if (entry.slot() < 0 || record.disks.containsKey(entry.slot())) {
-				continue;
-			}
-			ItemStack disk = entry.disk().copyWithCount(1);
-			if (!DiskTiers.isDiskItem(disk)) {
-				continue;
-			}
-			record.disks.put(entry.slot(), disk);
-		}
-		return record;
+		return new NetworkRecord(id, owner.orElse(null), name.orElse(null), access);
 	}
 
 	private void putAccess(@Nullable UUID playerId, @Nullable NetworkRole role) {
@@ -148,50 +123,5 @@ public final class NetworkRecord {
 
 	public Map<UUID, NetworkRole> access() {
 		return Collections.unmodifiableMap(new LinkedHashMap<>(this.access));
-	}
-
-	public List<InstalledDisk> diskEntries() {
-		if (this.disks.isEmpty()) {
-			return List.of();
-		}
-		List<InstalledDisk> entries = new ArrayList<>(this.disks.size());
-		for (Map.Entry<Integer, ItemStack> entry : this.disks.entrySet()) {
-			entries.add(new InstalledDisk(entry.getKey(), entry.getValue().copyWithCount(1)));
-		}
-		return List.copyOf(entries);
-	}
-
-	public List<ItemStack> installedDisks() {
-		if (this.disks.isEmpty()) {
-			return List.of();
-		}
-		List<ItemStack> result = new ArrayList<>(this.disks.size());
-		for (ItemStack disk : this.disks.values()) {
-			result.add(disk.copyWithCount(1));
-		}
-		return List.copyOf(result);
-	}
-
-	public SortedMap<Integer, ItemStack> installedDiskSlots() {
-		if (this.disks.isEmpty()) {
-			return Collections.emptySortedMap();
-		}
-		TreeMap<Integer, ItemStack> result = new TreeMap<>();
-		for (Map.Entry<Integer, ItemStack> entry : this.disks.entrySet()) {
-			result.put(entry.getKey(), entry.getValue().copyWithCount(1));
-		}
-		return Collections.unmodifiableSortedMap(result);
-	}
-
-	TreeMap<Integer, ItemStack> mutableDisks() {
-		return this.disks;
-	}
-
-	void putDisk(int slot, ItemStack disk) {
-		this.disks.put(slot, disk.copyWithCount(1));
-	}
-
-	@Nullable ItemStack removeDiskAt(int slot) {
-		return this.disks.remove(slot);
 	}
 }

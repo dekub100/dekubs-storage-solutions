@@ -38,6 +38,9 @@ class PayloadSizeTest {
 		}
 		return new StorageHubStatePayload(
 			UUID.randomUUID(),
+			UUID.randomUUID(),
+			null,
+			false,
 			42,
 			"some query",
 			StorageSort.COUNT_DESC,
@@ -48,6 +51,8 @@ class PayloadSizeTest {
 			99_999L,
 			1_000_000L,
 			false,
+			true,
+			true,
 			entries,
 			disks
 		);

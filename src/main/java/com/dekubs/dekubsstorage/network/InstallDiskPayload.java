@@ -8,14 +8,14 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-public record InstallDiskPayload(UUID networkId, int slot) implements CustomPacketPayload {
+public record InstallDiskPayload(UUID hubId, int slot) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<InstallDiskPayload> TYPE = new CustomPacketPayload.Type<>(
 		DekubsStorage.id("install_disk")
 	);
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, InstallDiskPayload> STREAM_CODEC = StreamCodec.composite(
 		UUIDUtil.STREAM_CODEC,
-		InstallDiskPayload::networkId,
+		InstallDiskPayload::hubId,
 		ByteBufCodecs.VAR_INT,
 		InstallDiskPayload::slot,
 		InstallDiskPayload::new

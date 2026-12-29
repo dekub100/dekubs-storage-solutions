@@ -16,6 +16,9 @@ public final class StorageHubLimits {
 	public static final int MAX_SHARE_NAME_LENGTH = 64;
 	public static final int MAX_NETWORK_NAME_LENGTH = 32;
 	public static final int MAX_SYNCED_NETWORK_NAMES = 512;
+	public static final int PICKER_PAGE_SIZE = 8;
+	public static final int MAX_ROLE_LENGTH = 16;
+	public static final int MAX_HUB_DISK_ENTRIES = DISK_BAY_PAGE_SIZE;
 	public static final int MAIN_INVENTORY_START = 9;
 	public static final int MAIN_INVENTORY_SIZE = 27;
 	public static final int MIN_TAKE_AMOUNT = 1;

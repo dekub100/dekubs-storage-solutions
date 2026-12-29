@@ -1,15 +1,17 @@
 package com.dekubs.dekubsstorage.network;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
+import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import org.jspecify.annotations.Nullable;
 
 public record StorageStateRequestPayload(
-	UUID networkId,
+	@Nullable UUID networkId,
+	@Nullable UUID hubId,
 	int requestId,
 	String query,
 	int gridPage,
@@ -20,20 +22,30 @@ public record StorageStateRequestPayload(
 		DekubsStorage.id("storage_state_request")
 	);
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, StorageStateRequestPayload> STREAM_CODEC = StreamCodec.composite(
-		UUIDUtil.STREAM_CODEC,
-		StorageStateRequestPayload::networkId,
-		ByteBufCodecs.VAR_INT,
-		StorageStateRequestPayload::requestId,
-		ByteBufCodecs.stringUtf8(StorageHubLimits.MAX_QUERY_LENGTH),
-		StorageStateRequestPayload::query,
-		ByteBufCodecs.VAR_INT,
-		StorageStateRequestPayload::gridPage,
-		ByteBufCodecs.VAR_INT,
-		StorageStateRequestPayload::diskPage,
-		StorageSort.STREAM_CODEC,
-		StorageStateRequestPayload::sort,
-		StorageStateRequestPayload::new
+	private static final StreamCodec<RegistryFriendlyByteBuf, String> QUERY_CODEC = StreamCodec.of(
+		(buffer, value) -> buffer.writeUtf(value, StorageHubLimits.MAX_QUERY_LENGTH),
+		buffer -> buffer.readUtf(StorageHubLimits.MAX_QUERY_LENGTH)
+	);
+
+	public static final StreamCodec<RegistryFriendlyByteBuf, StorageStateRequestPayload> STREAM_CODEC = StreamCodec.of(
+		(buffer, value) -> {
+			PayloadCodecs.OPTIONAL_UUID.encode(buffer, Optional.ofNullable(value.networkId()));
+			PayloadCodecs.OPTIONAL_UUID.encode(buffer, Optional.ofNullable(value.hubId()));
+			ByteBufCodecs.VAR_INT.encode(buffer, value.requestId());
+			QUERY_CODEC.encode(buffer, value.query() == null ? "" : value.query());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.gridPage());
+			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPage());
+			StorageSort.STREAM_CODEC.encode(buffer, value.sort() == null ? StorageHubLimits.DEFAULT_SORT : value.sort());
+		},
+		buffer -> new StorageStateRequestPayload(
+			PayloadCodecs.OPTIONAL_UUID.decode(buffer).orElse(null),
+			PayloadCodecs.OPTIONAL_UUID.decode(buffer).orElse(null),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			QUERY_CODEC.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			ByteBufCodecs.VAR_INT.decode(buffer),
+			StorageSort.STREAM_CODEC.decode(buffer)
+		)
 	);
 
 	@Override

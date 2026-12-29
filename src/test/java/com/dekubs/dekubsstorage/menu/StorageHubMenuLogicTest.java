@@ -251,6 +251,48 @@ class StorageHubMenuLogicTest {
 	}
 
 	@Test
+	void hubMenuValidityAndManagementFollowOwnerSharedAndBindingRules() {
+		DiskStore store = new DiskStore();
+		java.util.UUID owner = java.util.UUID.randomUUID();
+		java.util.UUID friend = java.util.UUID.randomUUID();
+		java.util.UUID stranger = java.util.UUID.randomUUID();
+		java.util.UUID firstNetwork = java.util.UUID.randomUUID();
+		java.util.UUID secondNetwork = java.util.UUID.randomUUID();
+		java.util.UUID hubId = java.util.UUID.randomUUID();
+		store.getOrCreateNetwork(firstNetwork, owner);
+		store.getOrCreateNetwork(secondNetwork, owner);
+		store.ensureHub(hubId);
+
+		assertTrue(StorageHubMenu.isValidState(store, hubId, null, stranger));
+		assertTrue(StorageHubMenu.canManageHub(store, hubId, stranger));
+
+		store.bindHub(hubId, firstNetwork);
+		assertTrue(StorageHubMenu.isValidState(store, hubId, firstNetwork, owner));
+		assertFalse(StorageHubMenu.isValidState(store, hubId, null, owner));
+		assertFalse(StorageHubMenu.isValidState(store, hubId, secondNetwork, owner));
+		assertFalse(StorageHubMenu.isValidState(store, hubId, firstNetwork, friend));
+		assertTrue(StorageHubMenu.canManageHub(store, hubId, owner));
+		assertFalse(StorageHubMenu.canManageHub(store, hubId, friend));
+		assertTrue(store.grantNetworkAccess(firstNetwork, friend, com.dekubs.dekubsstorage.storage.NetworkRole.FULL));
+		assertTrue(StorageHubMenu.isValidState(store, hubId, firstNetwork, friend));
+		assertFalse(StorageHubMenu.canManageHub(store, hubId, friend));
+
+		store.revokeNetworkAccess(firstNetwork, friend);
+		assertFalse(StorageHubMenu.isValidState(store, hubId, firstNetwork, friend));
+		assertTrue(StorageHubMenu.isValidState(store, hubId, firstNetwork, owner));
+
+		store.bindHub(hubId, secondNetwork);
+		assertFalse(StorageHubMenu.isValidState(store, hubId, firstNetwork, owner));
+		assertTrue(StorageHubMenu.isValidState(store, hubId, secondNetwork, owner));
+
+		store.removeNetwork(secondNetwork);
+		assertFalse(StorageHubMenu.isValidState(store, hubId, secondNetwork, owner));
+		assertTrue(StorageHubMenu.isValidState(store, hubId, null, stranger));
+		assertTrue(StorageHubMenu.canManageHub(store, hubId, stranger));
+		assertFalse(StorageHubMenu.isValidState(store, java.util.UUID.randomUUID(), null, owner));
+	}
+
+	@Test
 	void queryLengthAndInstallValidationHelpers() {
 		assertTrue(StorageHubMenu.isValidQuery("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH)));
 		assertFalse(StorageHubMenu.isValidQuery("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1)));
@@ -267,6 +309,7 @@ class StorageHubMenuLogicTest {
 		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SLOT_OCCUPIED));
 		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.SLOT_EMPTY));
 		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.INVALID_SLOT));
+		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.HUB_MISSING));
 		assertSame(StorageError.INVALID_REQUEST, StorageHubMenu.mapInstallError(DiskStore.InstallResult.NETWORK_MISSING));
 		assertEquals("gui.dekubs_storage.error.no_disks", StorageError.NO_DISKS.translationKey());
 		assertEquals("gui.dekubs_storage.error.recipe_not_found", StorageError.RECIPE_NOT_FOUND.translationKey());

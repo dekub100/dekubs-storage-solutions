@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.dekubs.dekubsstorage.storage.NetworkSummary;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,14 +20,17 @@ public final class WirelessAccessPointItemStorage extends SnapshotParticipant<Li
 	implements InsertionOnlyStorage<ItemVariant> {
 	private final Supplier<@Nullable DiskStore> storeSupplier;
 	private final Supplier<@Nullable UUID> networkSupplier;
+	private final Supplier<@Nullable UUID> binderSupplier;
 	private final List<PendingDeposit> pending = new ArrayList<>();
 
 	public WirelessAccessPointItemStorage(
 		Supplier<@Nullable DiskStore> storeSupplier,
-		Supplier<@Nullable UUID> networkSupplier
+		Supplier<@Nullable UUID> networkSupplier,
+		Supplier<@Nullable UUID> binderSupplier
 	) {
 		this.storeSupplier = storeSupplier;
 		this.networkSupplier = networkSupplier;
+		this.binderSupplier = binderSupplier;
 	}
 
 	@Override
@@ -42,7 +46,8 @@ public final class WirelessAccessPointItemStorage extends SnapshotParticipant<Li
 		}
 		DiskStore store = this.storeSupplier.get();
 		UUID networkId = this.networkSupplier.get();
-		if (store == null || networkId == null || store.getNetwork(networkId) == null) {
+		UUID binderId = this.binderSupplier.get();
+		if (store == null || !this.hasBinderAccess(store, networkId, binderId)) {
 			return 0L;
 		}
 		if (store.installedDisks(networkId).isEmpty()) {
@@ -60,6 +65,14 @@ public final class WirelessAccessPointItemStorage extends SnapshotParticipant<Li
 		this.updateSnapshots(transaction);
 		this.pending.add(new PendingDeposit(resource.toStack(1), (int) accepted));
 		return accepted;
+	}
+
+	private boolean hasBinderAccess(DiskStore store, @Nullable UUID networkId, @Nullable UUID binderId) {
+		if (networkId == null || binderId == null) {
+			return false;
+		}
+		NetworkRecord network = store.getNetwork(networkId);
+		return network != null && network.hasFullAccess(binderId);
 	}
 
 	@Override
@@ -80,7 +93,8 @@ public final class WirelessAccessPointItemStorage extends SnapshotParticipant<Li
 		}
 		DiskStore store = this.storeSupplier.get();
 		UUID networkId = this.networkSupplier.get();
-		if (store != null && networkId != null) {
+		UUID binderId = this.binderSupplier.get();
+		if (store != null && this.hasBinderAccess(store, networkId, binderId)) {
 			for (PendingDeposit deposit : this.pending) {
 				int remaining = deposit.amount();
 				while (remaining > 0) {

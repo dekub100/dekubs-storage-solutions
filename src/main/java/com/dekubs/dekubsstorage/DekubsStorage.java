@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage;
 
+import com.dekubs.dekubsstorage.block.EndpointBreakGuard;
 import com.dekubs.dekubsstorage.command.OrphanCommand;
 import com.dekubs.dekubsstorage.network.LiveRefresh;
 import com.dekubs.dekubsstorage.network.ModPayloads;
@@ -29,6 +30,7 @@ public class DekubsStorage implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		initializeContent();
+		EndpointBreakGuard.register();
 		OrphanCommand.register();
 		ServerTickEvents.END_SERVER_TICK.register(LiveRefresh::onServerTick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->

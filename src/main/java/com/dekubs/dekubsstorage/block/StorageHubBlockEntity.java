@@ -2,8 +2,12 @@ package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.HubRecord;
+import com.dekubs.dekubsstorage.storage.NetworkRecord;
+import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
@@ -22,7 +26,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuProvider<StorageHubOpenData> {
-	private @Nullable UUID networkId;
+	private @Nullable UUID hubId;
 
 	public StorageHubBlockEntity(BlockPos worldPosition, BlockState blockState) {
 		super(ModBlockEntities.STORAGE_HUB, worldPosition, blockState);
@@ -31,31 +35,38 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
-		this.networkId = input.read("network_id", UUIDUtil.CODEC).orElse(null);
+		this.hubId = input.read("hub_id", UUIDUtil.CODEC).orElse(null);
+		if (this.level instanceof ServerLevel serverLevel) {
+			this.ensureHubRecord(DiskStore.get(serverLevel));
+		}
 	}
 
 	@Override
 	protected void saveAdditional(ValueOutput output) {
 		super.saveAdditional(output);
-		output.storeNullable("network_id", UUIDUtil.CODEC, this.networkId);
+		output.storeNullable("hub_id", UUIDUtil.CODEC, this.hubId);
 	}
 
-	public @Nullable UUID getNetworkId() {
-		return this.networkId;
+	public @Nullable UUID getHubId() {
+		return this.hubId;
 	}
 
-	public UUID initializeForPlacement() {
-		this.networkId = UUID.randomUUID();
-		this.setChanged();
-		return this.networkId;
-	}
-
-	public UUID ensureNetworkId() {
-		if (this.networkId == null) {
-			this.networkId = UUID.randomUUID();
+	public UUID ensureHubId() {
+		if (this.hubId == null) {
+			this.hubId = UUID.randomUUID();
 			this.setChanged();
 		}
-		return this.networkId;
+		return this.hubId;
+	}
+
+	public UUID ensureHubRecord(DiskStore store) {
+		UUID id = this.ensureHubId();
+		HubRecord hub = store.ensureHub(id);
+		UUID boundNetwork = hub.boundNetwork();
+		if (boundNetwork != null && store.getNetwork(boundNetwork) == null) {
+			store.unbindHub(id);
+		}
+		return id;
 	}
 
 	@Override
@@ -70,14 +81,34 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 
 	@Override
 	public StorageHubOpenData getScreenOpeningData(ServerPlayer player) {
-		return new StorageHubOpenData(this.worldPosition, this.ensureNetworkId());
+		if (!(player.level() instanceof ServerLevel serverLevel)) {
+			return new StorageHubOpenData(this.worldPosition, this.ensureHubId(), null, null, true, List.of());
+		}
+		DiskStore store = DiskStore.get(serverLevel);
+		UUID id = this.ensureHubRecord(store);
+		HubRecord hub = store.getHub(id);
+		UUID networkId = hub == null ? null : hub.boundNetwork();
+		NetworkRecord network = store.getNetwork(networkId);
+		if (networkId != null && network == null) {
+			store.unbindHub(id);
+			networkId = null;
+		}
+		String networkName = network == null ? null : network.name();
+		boolean unbound = networkId == null;
+		List<com.dekubs.dekubsstorage.network.StorageHubStatePayload.DiskBayEntry> diskEntries = StorageHubMenu.buildDiskEntries(
+			store,
+			id,
+			0,
+			StorageHubLimits.DISK_BAY_PAGE_SIZE
+		);
+		return new StorageHubOpenData(this.worldPosition, id, networkId, networkName, unbound, diskEntries);
 	}
 
 	@Override
 	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-		if (this.level instanceof ServerLevel serverLevel && this.networkId != null) {
+		if (this.level instanceof ServerLevel serverLevel && this.hubId != null) {
 			DiskStore store = DiskStore.get(serverLevel);
-			for (ItemStack disk : store.removeNetwork(this.networkId)) {
+			for (ItemStack disk : store.removeHub(this.hubId)) {
 				Block.popResource(serverLevel, pos, disk);
 			}
 		}

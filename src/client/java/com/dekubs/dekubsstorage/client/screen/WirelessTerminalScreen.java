@@ -16,4 +16,9 @@ public class WirelessTerminalScreen extends AbstractStorageScreen<WirelessTermin
 	public WirelessTerminalScreen(WirelessTerminalMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT, TEXTURE);
 	}
+
+	@Override
+	protected int pickerSlot() {
+		return this.menu.openTerminalSlot();
+	}
 }
