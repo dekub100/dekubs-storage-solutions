@@ -29,6 +29,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-28 | CI/CD: GitHub Actions versions, Loom game tests, headless server smoke test and GitHub Releases | [2026-12-28-ci-cd-github-actions-26.3.md](2026-12-28-ci-cd-github-actions-26.3.md) |
 | 2026-12-29 | Per-hub disks, persistent networks, unbound endpoints, picker payloads and break guards on 26.3 | [2026-12-29-per-hub-disks-unbound-endpoints-26.3.md](2026-12-29-per-hub-disks-unbound-endpoints-26.3.md) |
 | 2026-12-29 | Network Manager block, network colors, paged manager rows and color sync on 26.3 | [2026-12-29-network-manager-colors-26.3.md](2026-12-29-network-manager-colors-26.3.md) |
+| 2026-12-29 | WAP ghost filter, filtered extraction, Transfer API views and recipe viewer drag APIs on 26.3 | [2026-12-29-wap-ghost-filter-26.3.md](2026-12-29-wap-ghost-filter-26.3.md) |
 
 ## Rules
 

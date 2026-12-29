@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.client.compat.jei;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
+import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
@@ -59,6 +60,7 @@ public class StorageHubJeiPlugin implements IModPlugin {
 	public void registerGuiHandlers(IGuiHandlerRegistration registration) {
 		registerGuiHandler(registration, StorageHubScreen.class);
 		registerGuiHandler(registration, WirelessTerminalScreen.class);
+		registration.addGhostIngredientHandler(WirelessAccessPointScreen.class, new AccessPointJeiGhostHandler());
 	}
 
 	private static <S extends AbstractStorageScreen<?>> void registerGuiHandler(IGuiHandlerRegistration registration, Class<S> screenClass) {

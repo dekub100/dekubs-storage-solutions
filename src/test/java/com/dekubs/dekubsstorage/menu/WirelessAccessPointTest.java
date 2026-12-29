@@ -247,7 +247,7 @@ class WirelessAccessPointTest {
 		WirelessAccessPointMenu clientMenu = new WirelessAccessPointMenu(
 			0,
 			inventory,
-			new WirelessAccessPointOpenData(BlockPos.ZERO, networkId, "Base Ops", true)
+			new WirelessAccessPointOpenData(BlockPos.ZERO, networkId, "Base Ops", true, ItemStack.EMPTY)
 		);
 		assertEquals(networkId, clientMenu.boundNetwork());
 		assertEquals("Base Ops", clientMenu.cachedNetworkName());
@@ -258,7 +258,7 @@ class WirelessAccessPointTest {
 		WirelessAccessPointMenu unboundClient = new WirelessAccessPointMenu(
 			0,
 			inventory,
-			new WirelessAccessPointOpenData(BlockPos.ZERO, null, null, true)
+			new WirelessAccessPointOpenData(BlockPos.ZERO, null, null, true, ItemStack.EMPTY)
 		);
 		assertFalse(unboundClient.isBound());
 		assertTrue(unboundClient.canManageBinding());
@@ -332,5 +332,97 @@ class WirelessAccessPointTest {
 			.parse(NbtOps.INSTANCE, ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, stack).getOrThrow())
 			.getOrThrow();
 		assertEquals(owned, NetworkBinding.boundNetwork(decodedNbt));
+	}
+
+	@Test
+	void blockEntityFilterPersistsNormalizedAndSurvivesBindingChanges() {
+		ItemStack named = new ItemStack(Items.STONE, 12);
+		named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Special Rock"));
+		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
+		accessPoint.setFilter(named);
+		ItemStack storedFilter = accessPoint.getFilter();
+		assertEquals(1, storedFilter.getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), storedFilter));
+		assertTrue(accessPoint.getInsertContainer().isEmpty());
+
+		UUID networkId = UUID.randomUUID();
+		accessPoint.setBinding(networkId, UUID.randomUUID());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), accessPoint.getFilter()));
+		accessPoint.clearBinding();
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), accessPoint.getFilter()));
+		accessPoint.setItem(WirelessAccessPointBlockEntity.INSERT_SLOT, new ItemStack(Items.DIRT, 4));
+		accessPoint.clearContent();
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), accessPoint.getFilter()));
+		assertTrue(accessPoint.isEmpty());
+
+		TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
+		accessPoint.saveCustomOnly(output);
+		CompoundTag tag = output.buildResult();
+		assertTrue(tag.contains("filter"));
+
+		WirelessAccessPointBlockEntity loaded = newBlockEntity();
+		loaded.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, TestBuffers.registryAccess(), tag));
+		assertEquals(1, loaded.getFilter().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), loaded.getFilter()));
+
+		CompoundTag legacyFilter = new CompoundTag();
+		WirelessAccessPointBlockEntity legacy = newBlockEntity();
+		legacy.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, TestBuffers.registryAccess(), legacyFilter));
+		assertTrue(legacy.getFilter().isEmpty());
+	}
+
+	@Test
+	void normalizeFilterClearsEmptyAndTrimsCount() {
+		assertTrue(WirelessAccessPointBlockEntity.normalizeFilter(null).isEmpty());
+		assertTrue(WirelessAccessPointBlockEntity.normalizeFilter(ItemStack.EMPTY).isEmpty());
+		ItemStack named = new ItemStack(Items.STONE, 42);
+		named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Rock"));
+		ItemStack normalized = WirelessAccessPointBlockEntity.normalizeFilter(named);
+		assertEquals(1, normalized.getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), normalized));
+	}
+
+	@Test
+	void localRevisionChangesOnFilterBindingAndClear() {
+		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
+		long initial = accessPoint.getLocalRevision();
+		accessPoint.setFilter(new ItemStack(Items.STONE));
+		long afterFilter = accessPoint.getLocalRevision();
+		assertTrue(afterFilter > initial);
+		accessPoint.setBinding(UUID.randomUUID(), UUID.randomUUID());
+		long afterBind = accessPoint.getLocalRevision();
+		assertTrue(afterBind > afterFilter);
+		accessPoint.clearBinding();
+		assertTrue(accessPoint.getLocalRevision() > afterBind);
+	}
+
+	@Test
+	void menuExposesServerAndClientFilterAndClientSyncUpdatesIt() {
+		WirelessAccessPointBlockEntity accessPoint = newBlockEntity();
+		ItemStack named = new ItemStack(Items.STONE, 8);
+		named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Special Rock"));
+		accessPoint.setFilter(named);
+		Inventory inventory = emptyInventory();
+		WirelessAccessPointMenu serverMenu = new WirelessAccessPointMenu(0, inventory, accessPoint);
+		assertEquals(1, serverMenu.filter().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), serverMenu.filter()));
+		accessPoint.setFilter(ItemStack.EMPTY);
+		assertTrue(serverMenu.filter().isEmpty());
+
+		WirelessAccessPointOpenData openData = new WirelessAccessPointOpenData(
+			BlockPos.ZERO,
+			null,
+			null,
+			true,
+			named
+		);
+		WirelessAccessPointMenu clientMenu = new WirelessAccessPointMenu(0, inventory, openData);
+		assertEquals(1, clientMenu.filter().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(named.copyWithCount(1), clientMenu.filter()));
+		clientMenu.setClientFilter(new ItemStack(Items.DIRT, 9));
+		assertEquals(1, clientMenu.filter().getCount());
+		assertTrue(clientMenu.filter().is(Items.DIRT));
+		clientMenu.setClientFilter(ItemStack.EMPTY);
+		assertTrue(clientMenu.filter().isEmpty());
 	}
 }

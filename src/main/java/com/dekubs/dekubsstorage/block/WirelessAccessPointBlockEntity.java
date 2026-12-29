@@ -32,6 +32,8 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 
 	private @Nullable UUID boundNetwork;
 	private @Nullable UUID binder;
+	private ItemStack filter = ItemStack.EMPTY;
+	private long localRevision;
 	private final SimpleContainer insertSlot = new SimpleContainer(CONTAINER_SIZE) {
 		@Override
 		public void setChanged() {
@@ -41,7 +43,9 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	private final WirelessAccessPointItemStorage itemStorage = new WirelessAccessPointItemStorage(
 		this::resolveStore,
 		this::getBoundNetwork,
-		this::getBinder
+		this::getBinder,
+		this::getFilter,
+		this::getLocalRevision
 	);
 
 	public WirelessAccessPointBlockEntity(BlockPos worldPosition, BlockState blockState) {
@@ -68,15 +72,38 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		return this.binder;
 	}
 
+	public ItemStack getFilter() {
+		return this.filter.copy();
+	}
+
+	public static ItemStack normalizeFilter(@Nullable ItemStack stack) {
+		if (stack == null || stack.isEmpty()) {
+			return ItemStack.EMPTY;
+		}
+		return stack.copyWithCount(1);
+	}
+
+	public void setFilter(ItemStack stack) {
+		this.filter = normalizeFilter(stack);
+		this.localRevision++;
+		this.setChanged();
+	}
+
+	public long getLocalRevision() {
+		return this.localRevision;
+	}
+
 	public void setBinding(UUID networkId, UUID binderId) {
 		this.boundNetwork = networkId;
 		this.binder = binderId;
+		this.localRevision++;
 		this.setChanged();
 	}
 
 	public void clearBinding() {
 		this.boundNetwork = null;
 		this.binder = null;
+		this.localRevision++;
 		this.setChanged();
 	}
 
@@ -95,6 +122,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		ItemStack loaded = input.read("insert_item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
 		ItemStack insert = loaded.isEmpty() ? ItemStack.EMPTY : loaded.copyWithCount(Math.min(loaded.getCount(), loaded.getMaxStackSize()));
 		this.insertSlot.items.set(INSERT_SLOT, insert);
+		this.filter = normalizeFilter(input.read("filter", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
 	}
 
 	@Override
@@ -105,6 +133,9 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		ItemStack insert = this.insertSlot.getItem(INSERT_SLOT);
 		if (!insert.isEmpty()) {
 			output.storeNullable("insert_item", ItemStack.OPTIONAL_CODEC, insert);
+		}
+		if (!this.filter.isEmpty()) {
+			output.storeNullable("filter", ItemStack.OPTIONAL_CODEC, this.filter);
 		}
 	}
 
@@ -121,7 +152,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	@Override
 	public WirelessAccessPointOpenData getScreenOpeningData(ServerPlayer player) {
 		if (!(player.level() instanceof ServerLevel serverLevel)) {
-			return new WirelessAccessPointOpenData(this.worldPosition, null, null, true);
+			return new WirelessAccessPointOpenData(this.worldPosition, null, null, true, ItemStack.EMPTY);
 		}
 		DiskStore store = DiskStore.get(serverLevel);
 		this.ensureValidBinding(store);
@@ -129,7 +160,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		NetworkRecord network = store.getNetwork(networkId);
 		String name = network == null ? null : network.name();
 		boolean canManage = networkId == null || this.canManageBinding(network, player);
-		return new WirelessAccessPointOpenData(this.worldPosition, networkId, name, canManage);
+		return new WirelessAccessPointOpenData(this.worldPosition, networkId, name, canManage, this.getFilter());
 	}
 
 	public boolean canManageBinding(@Nullable NetworkRecord network, Player player) {

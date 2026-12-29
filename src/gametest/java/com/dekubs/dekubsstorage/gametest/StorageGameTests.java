@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.gametest;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
+import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -262,6 +263,65 @@ public class StorageGameTests {
 			),
 			"Unbound access point can be broken by any player"
 		);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void breakingAccessPointDoesNotDropGhostFilter(GameTestHelper helper) {
+		Player player = helper.makeMockServerPlayer(GameType.SURVIVAL);
+		BlockPos wapPos = new BlockPos(3, 2, 2);
+		helper.placeAt(player, new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM), wapPos.below(), Direction.UP);
+		helper.assertBlockPresent(ModBlocks.WIRELESS_ACCESS_POINT, wapPos);
+		WirelessAccessPointBlockEntity accessPoint = helper.getBlockEntity(wapPos, WirelessAccessPointBlockEntity.class);
+		accessPoint.setFilter(new ItemStack(Items.DIRT));
+		accessPoint.setItem(WirelessAccessPointBlockEntity.INSERT_SLOT, new ItemStack(Items.STONE, 3));
+
+		BlockPos absoluteWapPos = helper.absolutePos(wapPos);
+		helper.getLevel().destroyBlock(absoluteWapPos, true, null);
+		helper.assertBlockNotPresent(ModBlocks.WIRELESS_ACCESS_POINT, wapPos);
+
+		List<ItemEntity> items = helper.getLevel().getEntities(
+			EntityTypes.ITEM,
+			new AABB(absoluteWapPos).inflate(3.0),
+			Entity::isAlive
+		);
+		boolean foundAccessPoint = false;
+		boolean foundInsertLeftover = false;
+		for (ItemEntity item : items) {
+			ItemStack stack = item.getItem();
+			helper.assertTrue(!stack.is(Items.DIRT), "Breaking an access point must not drop the ghost filter");
+			if (stack.is(ModBlocks.WIRELESS_ACCESS_POINT_ITEM)) {
+				foundAccessPoint = true;
+				helper.assertTrue(!stack.has(ModComponents.BOUND_NETWORK), "Dropped access point item is plain");
+			}
+			if (stack.is(Items.STONE)) {
+				foundInsertLeftover = true;
+			}
+		}
+		helper.assertTrue(foundAccessPoint, "Breaking an access point should drop its block item");
+		helper.assertTrue(foundInsertLeftover, "Breaking an access point should drop insert slot leftovers");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void shiftClickingPlayerStackSetsFilterWithoutMovingStack(GameTestHelper helper) {
+		Player player = helper.makeMockServerPlayer(GameType.SURVIVAL);
+		BlockPos wapPos = new BlockPos(3, 2, 2);
+		helper.placeAt(player, new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM), wapPos.below(), Direction.UP);
+		helper.assertBlockPresent(ModBlocks.WIRELESS_ACCESS_POINT, wapPos);
+		WirelessAccessPointBlockEntity accessPoint = helper.getBlockEntity(wapPos, WirelessAccessPointBlockEntity.class);
+		BlockPos absoluteWapPos = helper.absolutePos(wapPos);
+		player.setPos(absoluteWapPos.getX() + 0.5, absoluteWapPos.getY() + 0.5, absoluteWapPos.getZ() + 0.5);
+		accessPoint.setFilter(new ItemStack(Items.STONE));
+		player.getInventory().setItem(9, new ItemStack(Items.DIRT, 5));
+		WirelessAccessPointMenu menu = new WirelessAccessPointMenu(1, player.getInventory(), accessPoint, player);
+
+		ItemStack result = menu.quickMoveStack(player, WirelessAccessPointMenu.PLAYER_SLOT_START);
+		helper.assertTrue(result.isEmpty(), "Shift-click filter set returns no moved stack");
+		helper.assertTrue(accessPoint.getFilter().is(Items.DIRT), "Shift-clicking a player stack sets the ghost filter");
+		helper.assertValueEqual(accessPoint.getFilter().getCount(), 1, "Ghost filter is normalized to count 1");
+		helper.assertValueEqual(player.getInventory().getItem(9).getCount(), 5, "Shift-clicking leaves the player stack in place");
+		helper.assertTrue(accessPoint.getItem(WirelessAccessPointBlockEntity.INSERT_SLOT).isEmpty(), "Shift-clicking does not deposit into the insert slot");
 		helper.succeed();
 	}
 

@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
+import com.dekubs.dekubsstorage.network.AccessPointFilterService;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
@@ -38,6 +39,7 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 	private final @Nullable UUID boundNetwork;
 	private final @Nullable String cachedNetworkName;
 	private final boolean canManageBinding;
+	private ItemStack clientFilter = ItemStack.EMPTY;
 	private boolean depositing;
 
 	public WirelessAccessPointMenu(int containerId, Inventory inventory) {
@@ -49,7 +51,8 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 			BlockPos.ZERO,
 			null,
 			null,
-			true
+			true,
+			ItemStack.EMPTY
 		);
 	}
 
@@ -62,7 +65,8 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 			data.pos(),
 			data.boundNetwork(),
 			data.cachedNetworkName(),
-			data.canManageBinding()
+			data.canManageBinding(),
+			WirelessAccessPointBlockEntity.normalizeFilter(data.filter())
 		);
 	}
 
@@ -84,7 +88,8 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 			accessPoint.getBlockPos(),
 			accessPoint.getBoundNetwork(),
 			boundNetworkName(accessPoint),
-			canManageBinding(accessPoint, player)
+			canManageBinding(accessPoint, player),
+			ItemStack.EMPTY
 		);
 	}
 
@@ -115,7 +120,8 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 		BlockPos pos,
 		@Nullable UUID boundNetwork,
 		@Nullable String cachedNetworkName,
-		boolean canManageBinding
+		boolean canManageBinding,
+		ItemStack clientFilter
 	) {
 		super(ModMenus.WIRELESS_ACCESS_POINT, containerId);
 		checkContainerSize(container, CONTAINER_SIZE);
@@ -126,12 +132,23 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 		this.boundNetwork = boundNetwork;
 		this.cachedNetworkName = cachedNetworkName;
 		this.canManageBinding = canManageBinding;
+		this.clientFilter = WirelessAccessPointBlockEntity.normalizeFilter(clientFilter);
 		this.addSlot(new InsertSlot(container, INSERT_SLOT, INSERT_SLOT_X, INSERT_SLOT_Y));
 		this.addStandardInventorySlots(inventory, INVENTORY_LEFT, INVENTORY_TOP);
 	}
 
 	public @Nullable UUID boundNetwork() {
 		return this.boundNetwork;
+	}
+
+	public ItemStack filter() {
+		return this.accessPoint != null
+			? this.accessPoint.getFilter()
+			: WirelessAccessPointBlockEntity.normalizeFilter(this.clientFilter);
+	}
+
+	public void setClientFilter(ItemStack filter) {
+		this.clientFilter = WirelessAccessPointBlockEntity.normalizeFilter(filter);
 	}
 
 	private @Nullable UUID activeBoundNetwork() {
@@ -224,16 +241,8 @@ public class WirelessAccessPointMenu extends AbstractContainerMenu {
 			return ItemStack.EMPTY;
 		}
 		if (slotIndex >= PLAYER_SLOT_START && slotIndex < PLAYER_SLOT_END) {
-			if (!this.isBound()) {
-				return ItemStack.EMPTY;
-			}
-			if (this.moveItemStackTo(stack, INSERT_SLOT, INSERT_SLOT + 1, false)) {
-				if (stack.isEmpty()) {
-					slot.setByPlayer(ItemStack.EMPTY);
-				} else {
-					slot.setChanged();
-				}
-				this.depositFromInsertSlot();
+			if (this.accessPoint != null && player.level() instanceof ServerLevel serverLevel) {
+				AccessPointFilterService.applyFilter(serverLevel, this.accessPoint, stack);
 			}
 			return ItemStack.EMPTY;
 		}

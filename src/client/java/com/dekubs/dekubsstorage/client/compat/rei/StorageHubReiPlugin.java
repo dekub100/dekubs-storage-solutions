@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.client.compat.rei;
 
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
+import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.menu.AbstractStorageMenu;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
@@ -51,6 +52,7 @@ public class StorageHubReiPlugin implements REIClientPlugin {
 		});
 		registerScreen(registry, StorageHubScreen.class);
 		registerScreen(registry, WirelessTerminalScreen.class);
+		registry.registerDraggableStackVisitor(new AccessPointReiGhostHandler());
 	}
 
 	private static <S extends AbstractStorageScreen<?>> void registerScreen(ScreenRegistry registry, Class<S> screenClass) {

@@ -9,6 +9,7 @@ import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
+import com.dekubs.dekubsstorage.network.AccessPointFilterPayload;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.ManagerListPayload;
 import com.dekubs.dekubsstorage.network.ManagerResultPayload;
@@ -114,6 +115,11 @@ public class DekubsStorageClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ManagerResultPayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
 				screen.acceptResult(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(AccessPointFilterPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof WirelessAccessPointScreen screen) {
+				screen.acceptFilter(payload);
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(OpenNetworkPickerPayload.TYPE, (payload, context) -> {

@@ -108,11 +108,50 @@ class PayloadCodecTest {
 			new BlockPos(1, 2, 3),
 			UUID.randomUUID(),
 			"Base Ops",
-			true
+			true,
+			namedStone()
 		);
-		assertEquals(accessPoint, TestBuffers.roundTrip(WirelessAccessPointOpenData.STREAM_CODEC, accessPoint));
-		WirelessAccessPointOpenData unboundAccessPoint = new WirelessAccessPointOpenData(BlockPos.ZERO, null, null, true);
+		WirelessAccessPointOpenData decodedAccessPoint = TestBuffers.roundTrip(
+			WirelessAccessPointOpenData.STREAM_CODEC,
+			accessPoint
+		);
+		assertEquals(accessPoint.pos(), decodedAccessPoint.pos());
+		assertEquals(accessPoint.boundNetwork(), decodedAccessPoint.boundNetwork());
+		assertEquals(accessPoint.cachedNetworkName(), decodedAccessPoint.cachedNetworkName());
+		assertEquals(accessPoint.canManageBinding(), decodedAccessPoint.canManageBinding());
+		assertTrue(ItemStack.isSameItemSameComponents(accessPoint.filter(), decodedAccessPoint.filter()));
+		WirelessAccessPointOpenData unboundAccessPoint = new WirelessAccessPointOpenData(
+			BlockPos.ZERO,
+			null,
+			null,
+			true,
+			ItemStack.EMPTY
+		);
 		assertEquals(unboundAccessPoint, TestBuffers.roundTrip(WirelessAccessPointOpenData.STREAM_CODEC, unboundAccessPoint));
+	}
+
+	@Test
+	void accessPointFilterPayloadsRoundTrip() {
+		BlockPos pos = new BlockPos(-4, 70, 12);
+		ItemStack filter = namedStone().copyWithCount(1);
+		SetAccessPointFilterPayload set = new SetAccessPointFilterPayload(pos, filter);
+		SetAccessPointFilterPayload decodedSet = TestBuffers.roundTrip(SetAccessPointFilterPayload.STREAM_CODEC, set);
+		assertEquals(pos, decodedSet.pos());
+		assertEquals(1, decodedSet.filter().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(filter, decodedSet.filter()));
+		SetAccessPointFilterPayload clear = new SetAccessPointFilterPayload(pos, ItemStack.EMPTY);
+		SetAccessPointFilterPayload decodedClear = TestBuffers.roundTrip(SetAccessPointFilterPayload.STREAM_CODEC, clear);
+		assertEquals(pos, decodedClear.pos());
+		assertTrue(decodedClear.filter().isEmpty());
+
+		AccessPointFilterPayload sync = new AccessPointFilterPayload(pos, filter);
+		AccessPointFilterPayload decodedSync = TestBuffers.roundTrip(AccessPointFilterPayload.STREAM_CODEC, sync);
+		assertEquals(pos, decodedSync.pos());
+		assertEquals(1, decodedSync.filter().getCount());
+		assertTrue(ItemStack.isSameItemSameComponents(filter, decodedSync.filter()));
+		AccessPointFilterPayload syncClear = new AccessPointFilterPayload(pos, ItemStack.EMPTY);
+		AccessPointFilterPayload decodedSyncClear = TestBuffers.roundTrip(AccessPointFilterPayload.STREAM_CODEC, syncClear);
+		assertTrue(decodedSyncClear.filter().isEmpty());
 	}
 
 	@Test

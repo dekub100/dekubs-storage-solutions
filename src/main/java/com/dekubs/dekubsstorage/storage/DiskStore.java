@@ -78,6 +78,17 @@ public final class DiskStore extends SavedData {
 	private final HashMap<UUID, UUID> diskToHub = new HashMap<>();
 	private final TreeMap<UUID, TreeSet<UUID>> networkToHubs = new TreeMap<>();
 	private final transient LinkedHashSet<UUID> pendingChangedNetworks = new LinkedHashSet<>();
+	private transient long dataVersion;
+
+	@Override
+	public void setDirty(boolean dirty) {
+		this.dataVersion++;
+		super.setDirty(dirty);
+	}
+
+	public long version() {
+		return this.dataVersion;
+	}
 
 	public DiskStore() {
 	}
@@ -887,11 +898,22 @@ public final class DiskStore extends SavedData {
 		if (networkId == null || keyStack == null || keyStack.isEmpty()) {
 			return 0L;
 		}
-		ItemKey key = ItemKey.of(keyStack.copyWithCount(1));
+		if (!this.networks.containsKey(networkId)) {
+			return 0L;
+		}
+		ItemStack key = keyStack.copyWithCount(1);
 		long total = 0L;
-		for (AggregatedEntry entry : this.aggregate(networkId)) {
-			if (key.equals(ItemKey.of(entry.key()))) {
-				total += entry.count();
+		for (UUID hubId : this.boundHubIds(networkId)) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
+				continue;
+			}
+			for (ItemStack diskStack : hub.mutableDisks().values()) {
+				DiskRecord record = this.recordForHubDisk(hub, diskStack);
+				if (record == null) {
+					continue;
+				}
+				total += record.countOf(key);
 			}
 		}
 		return total;

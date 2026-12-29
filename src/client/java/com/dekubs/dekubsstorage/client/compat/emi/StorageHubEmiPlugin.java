@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.client.compat.emi;
 
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
+import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModItems;
@@ -23,6 +24,7 @@ public class StorageHubEmiPlugin implements EmiPlugin {
 		registry.addRecipeHandler(ModMenus.WIRELESS_TERMINAL, new StorageEmiRecipeHandler<>());
 		registerScreenBounds(registry, StorageHubScreen.class);
 		registerScreenBounds(registry, WirelessTerminalScreen.class);
+		registry.addDragDropHandler(WirelessAccessPointScreen.class, new AccessPointEmiGhostHandler());
 		registry.addGenericExclusionArea((screen, consumer) -> {
 			if (screen instanceof AbstractStorageScreen<?> storage) {
 				consumer.accept(new Bounds(storage.renderedX(), storage.renderedY(), storage.renderedWidth(), storage.renderedHeight()));

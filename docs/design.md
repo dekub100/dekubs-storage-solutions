@@ -35,7 +35,7 @@ DiskStore       one SavedData entry with disk records keyed by disk UUID, networ
                 keyed by network UUID and hub records keyed by hub UUID, plus derived
                 network-to-hubs and disk-to-hub lookups rebuilt on load
 HubBlockEntity  hub_id: UUID only
-Access point    block entity persists bound_network, binder UUID and one insert stack
+Access point    block entity persists bound_network, binder UUID, one insert stack and optional normalized count-1 ghost filter
 Terminal item   bound_network: optional UUID component, cached network name and color for tooltip
 Manager menu    no block entity or saved state; tied to block position and closes when the block is removed
 DiskSummary     derived component(capacity, stored) for tooltips
@@ -137,6 +137,7 @@ Client to server requests include:
 - Viewer item page requests with network ID, request ID and page number. The server returns bounded pages of all unfiltered aggregated items so viewers and the recipe book can preview recipes using network contents.
 - Open terminal requests with no fields, sent by the client key bind (default V, registered in category `dekubs_storage:main` with `KeyMappingContext.IN_GAME`) when the selected slot, offhand or main inventory holds a bound terminal. The server finds the same slot, validates access and opens the terminal menu through the item's normal open path.
 - Network picker requests: paged accessible network list requests, create network, disconnect endpoint, and select network for a hub block position, held terminal slot or access point block position. Every action is server-validated for bounds, endpoint identity, access to the target network, and owner or recorded-binder rules when changing a bound endpoint.
+- Access point filter requests with block position and optional item stack (empty clears). The stack uses the untrusted optional item codec, is normalized to count 1, and is checked against the level's enabled features. The server requires an open valid access point menu at that position, stores or clears the filter on the block entity, and syncs the current filter to every valid open access point viewer at that position.
 
 Shared storage, crafting and share requests serve both the hub and terminal menus. Disk bay requests are accepted only from the hub menu and target the hub ID.
 
@@ -150,6 +151,7 @@ Server to client messages include:
 - Network picker list pages with bounded name, role and color rows, picker action results, and an open-picker message for unbound terminals.
 - Bounded viewer item pages with request ID echo, page numbers, total pages, totals and at most 72 grid entries.
 - Action results with success flag, error code and optional network or hub target.
+- Access point filter state with block position and optional item stack for open access point screens and menus, including the initial state in access point opening data.
 
 Server checks for every request:
 
@@ -203,7 +205,7 @@ The long-term network direction is inspired by Flux Networks: a network is a per
 - Each `NetworkRecord` has `id` (network UUID), optional `owner`, optional custom `name` (absent means the translated default; renaming stores custom text here) and an `access` map from player UUID to role (empty by default, with full-use sharing stored as `FULL` entries and more roles possible without changing the save layout). Installed disks are no longer stored on the network.
 - Each `HubRecord` has `id` (hub UUID), optional `bound_network` and fixed sparse `(slot, disk stack)` entries with holes preserved. The full disk stack lives in the hub record so endpoints can render a hub's disk bay and drop its disks while the hub chunk is unloaded. Fields such as hub position, endpoint lists, colors or timestamps are not stored.
 - The hub block entity keeps only its hub ID. Normal placement creates an unbound hub record; command-placed hubs create theirs lazily on first server access. Breaking a hub removes its hub record and drops its own disks while other hubs and the network stay intact.
-- Endpoints resolve a network by UUID, not by block position, so bound terminals and access points work while hub chunks are unloaded and across dimensions. Endpoints are the Storage Hub (local disk bay and network anchor), the wireless terminal and the wireless access point, which also exposes the insert-only automation interface.
+- Endpoints resolve a network by UUID, not by block position, so bound terminals and access points work while hub chunks are unloaded and across dimensions. Endpoints are the Storage Hub (local disk bay and network anchor), the wireless terminal and the wireless access point, which also exposes the filtered automation interface.
 - `DiskStore` operations resolve a network's installed disks through its bound hubs in sorted hub UUID order, then disk slot order. Hub disk bay methods act on a hub ID and work while the hub is unbound.
 - Access checks read the network record (owner or shared `FULL` role) at use time. Unbound hubs and access points are open infrastructure. Multiple hubs can share one network; channels, passwords, public networks, chunk loading and network-to-network links remain out of scope.
 - Sharing add and remove are managed from the Share button on the hub and terminal screens. Network creation, rename, color and delete are managed at the Network Manager block, which lists accessible networks with live hub and disk counts and stored and total capacity.
@@ -221,14 +223,14 @@ The terminal screen is not the hub screen. It has the storage grid, search, sort
 
 ### Wireless access point
 
-A second placeable block that inserts items into a bound network from anywhere in any dimension:
+A second placeable block that inserts items into and extracts filtered items from a bound network from anywhere in any dimension:
 
 - The access point block item is a plain, stackable, unbound block item with no network tooltip state. Binding lives on the placed block. Shift-right-click hub binding is removed.
 - Any player can open an unbound access point. Its screen shows "Not connected", a connect action and a hint instead of the insert label; the insert slot is inactive until bound. Any player with access to a target network can bind it, and the acting player is recorded as the binder. A bound access point screen shows the network name, the insert area and a change-network action only for the network owner or recorded binder.
-- The block entity persists its bound network, binder UUID and insert-slot stack locally. It does not expose binding as implicit item components. Breaking it drops the plain unbound item through the loot table, and any leftover insert-slot stack drops separately. A WAP whose network no longer exists clears its binding on next open or interaction; automation returns 0 until then.
+- The block entity persists its bound network, binder UUID, insert-slot stack and optional normalized count-1 ghost filter locally. The filter keeps item components, is not part of the insert container, is never consumed and survives rebinding or disconnecting. It does not expose binding as implicit item components. Breaking it drops the plain unbound item through the loot table, and any leftover insert-slot stack drops separately; the ghost filter item is never dropped. A WAP whose network no longer exists clears its binding on next open or interaction; automation returns 0 until then.
 - Networking is addressed by UUID, with the network name used only for display. Coordinates and names are not lookup keys, so unloaded chunks, hub moves and rebuilds do not cause accidental rebinding.
-- The screen is insert-only for now: player inventory plus one insert slot in a 176 x 166 screen. Inserting a stack, clicking with a carried stack or shift-clicking from the player inventory deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the slot moves them back to the player inventory. The placed block also exposes the insert-only automation storage described below.
-- Access is checked against the network owner or a shared `FULL` user when opening and while the menu is open. A bound access point can only be broken by the owner or a shared `FULL` player in survival or adventure; unbound access points can be broken by any player. Creative-mode players and admin commands bypass the guard. Insertion automation validates that the recorded binder still has access to the bound network, so revoking a share stops that player's automation.
+- The screen is 176 x 166 with the player inventory, one insert slot and one ghost filter slot. Inserting a stack, clicking with a carried stack or shift-clicking into the insert slot deposits into the network, and any partial or full leftovers stay in the insert slot. Shift-clicking leftovers in the insert slot moves them back to the player inventory. Left click or right click the ghost filter slot with a carried stack to set the filter to that item, or with an empty cursor to clear it; shift-clicking a player inventory stack quick-sets the filter without moving the stack. Dragging a recipe ingredient from EMI, JEI or REI onto the filter slot sets it too. The slot draws the filtered item and a tooltip with its name and the clear hint. The placed block also exposes the filtered automation storage described below.
+- Access is checked against the network owner or a shared `FULL` user when opening and while the menu is open. Setting or clearing the filter is allowed whenever the access point menu is open and valid, including on an unbound access point. A bound access point can only be broken by the owner or a shared `FULL` player in survival or adventure; unbound access points can be broken by any player. Creative-mode players and admin commands bypass the guard. Automation validates that the recorded binder still has access to the bound network, so revoking a share stops that player's automation.
 - The recipe is shaped `IRI / CEC / IRI` with iron ingots, redstone dust, Storage Chips and an Eye of Ender.
 
 ### Network Manager and colors
@@ -241,7 +243,13 @@ A second placeable block that inserts items into a bound network from anywhere i
 
 ### Automation
 
-The Wireless Access Point is the only automation insert interface. It exposes an insert-only Fabric Transfer API `ItemStorage` on all sides so hoppers and pipes can insert items into its bound network. The storage is transactional and deposits on final commit; leftovers stay in the hopper or pipe. It validates that the access point is bound, the network exists and the recorded binder still has access to it, returning 0 otherwise. The Storage Hub has no automation storage and remains the main block and disk bay. Extraction is harder with virtual slots and can be added later with a filter slot or an extraction mode.
+The Wireless Access Point is the only automation interface. It exposes a Fabric Transfer API `Storage<ItemVariant>` on all sides, implementing both insertion and filtered extraction. The Storage Hub has no automation storage and remains the main block and disk bay.
+
+- Insertion is unfiltered and keeps the existing capacity accounting against the network summary and pending deposits. It stays transactional and deposits on final commit; leftovers stay in the hopper or pipe. It validates that the access point is bound, the network exists and the recorded binder still has access to it, returning 0 otherwise.
+- Extraction is allowed only when a ghost filter exists and the requested variant matches it exactly by item plus data components. An empty filter means extraction returns 0 and the storage exposes no view, so an untouched access point never drains a network.
+- Extraction is virtual and non-stocking, with no buffer or stock target. During a transaction it reserves against committed matching items minus pending extraction reservations; pending deposits in the same transaction are not extractable until commit. Final commit applies reservations through `DiskStore.take`, which marks the network changed so open storage screens refresh live, then applies pending deposits. Aborted transactions restore both reservations and deposits and leave storage unchanged.
+- Storage view iteration exposes one virtual `StorageView` with the filter variant as resource and available committed count minus pending reservations as amount only while the filter exists, the network and binder access are valid and a matching item is stored.
+- `DiskStore` keeps a transient version counter bumped on every saved-data mutation, and the access point block entity keeps a transient local revision bumped on filter and binding changes. The storage view version combines both so automation can observe filter, binding, access and stored-count changes. The version is never queried inside a transaction.
 
 ## Compatibility
 
