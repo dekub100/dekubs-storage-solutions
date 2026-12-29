@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.client;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.NetworkManagerScreen;
+import com.dekubs.dekubsstorage.client.sound.SoundCuePlayer;
 import com.dekubs.dekubsstorage.client.screen.NetworkPickerScreen;
 import com.dekubs.dekubsstorage.client.screen.ShareManagementScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
@@ -18,6 +19,7 @@ import com.dekubs.dekubsstorage.network.NetworkPickerListPayload;
 import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
 import com.dekubs.dekubsstorage.network.OpenTerminalPayload;
 import com.dekubs.dekubsstorage.network.PickerResultPayload;
+import com.dekubs.dekubsstorage.network.PlaySoundCuePayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
@@ -122,6 +124,9 @@ public class DekubsStorageClient implements ClientModInitializer {
 				screen.acceptFilter(payload);
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(PlaySoundCuePayload.TYPE, (payload, context) ->
+			SoundCuePlayer.play(context.client(), payload.cue())
+		);
 		ClientPlayNetworking.registerGlobalReceiver(OpenNetworkPickerPayload.TYPE, (payload, context) -> {
 			context.client().setScreenAndShow(new NetworkPickerScreen(
 				payload.target(),

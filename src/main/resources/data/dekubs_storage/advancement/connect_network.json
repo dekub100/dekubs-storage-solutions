@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:install_disk",
+  "criteria": {
+    "connected_network": {
+      "conditions": {},
+      "trigger": "dekubs_storage:network_connect"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.connect_network.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:network_manager"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.connect_network.title"
+    }
+  },
+  "requirements": [
+    [
+      "connected_network"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

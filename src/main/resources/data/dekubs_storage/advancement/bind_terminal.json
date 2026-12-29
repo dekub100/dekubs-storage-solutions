@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:craft_network",
+  "criteria": {
+    "bound_terminal": {
+      "conditions": {},
+      "trigger": "dekubs_storage:terminal_bind"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.bind_terminal.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:wireless_terminal"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.bind_terminal.title"
+    }
+  },
+  "requirements": [
+    [
+      "bound_terminal"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

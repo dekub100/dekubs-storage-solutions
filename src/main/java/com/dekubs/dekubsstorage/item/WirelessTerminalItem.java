@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.item;
 
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.menu.WirelessTerminalMenuProvider;
 import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
 import com.dekubs.dekubsstorage.network.PickerTarget;
@@ -69,6 +70,7 @@ public class WirelessTerminalItem extends Item {
 			return StorageError.NOT_OWNER;
 		}
 		player.openMenu(new WirelessTerminalMenuProvider(networkId, network.displayName(), terminalSlot));
+		ModCriteria.TERMINAL_USE.trigger(player);
 		return StorageError.NONE;
 	}
 

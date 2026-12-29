@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.client.screen;
 
+import com.dekubs.dekubsstorage.config.ClientConfig;
 import com.dekubs.dekubsstorage.config.ModConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -31,6 +32,7 @@ public class ConfigScreen extends Screen {
 	private Button rememberSortButton;
 	private boolean liveRefreshEnabled;
 	private boolean rememberSortMode;
+	private boolean soundsEnabled;
 	private @Nullable String errorText;
 
 	public ConfigScreen(Screen parent) {
@@ -39,6 +41,7 @@ public class ConfigScreen extends Screen {
 		ModConfig config = ModConfig.get();
 		this.liveRefreshEnabled = config.liveRefreshEnabled();
 		this.rememberSortMode = config.rememberSortMode();
+		this.soundsEnabled = ClientConfig.get().soundsEnabled();
 	}
 
 	@Override
@@ -98,6 +101,19 @@ public class ConfigScreen extends Screen {
 		).build());
 
 		this.addRenderableWidget(Button.builder(
+			this.toggleLabel(this.soundsEnabled),
+			button -> {
+				this.soundsEnabled = !this.soundsEnabled;
+				button.setMessage(this.toggleLabel(this.soundsEnabled));
+			}
+		).bounds(
+			this.panelLeft + CONTROL_X,
+			this.panelTop + FIRST_ROW_Y + 4 * ROW_HEIGHT,
+			CONTROL_WIDTH,
+			20
+		).build());
+
+		this.addRenderableWidget(Button.builder(
 			Component.translatable("gui.dekubs_storage.config.save"),
 			button -> this.saveAndClose()
 		).bounds(this.panelLeft + 56, this.panelTop + 158, 70, 20).build());
@@ -134,6 +150,9 @@ public class ConfigScreen extends Screen {
 		config.setLiveRefreshIntervalTicks(interval);
 		config.setRememberSortMode(this.rememberSortMode);
 		config.save();
+		ClientConfig clientConfig = ClientConfig.get();
+		clientConfig.setSoundsEnabled(this.soundsEnabled);
+		clientConfig.save();
 		this.onClose();
 	}
 
@@ -187,6 +206,14 @@ public class ConfigScreen extends Screen {
 			Component.translatable("gui.dekubs_storage.config.remember_sort"),
 			labelX,
 			firstLabelY + 3 * ROW_HEIGHT,
+			LABEL_COLOR,
+			false
+		);
+		graphics.text(
+			this.font,
+			Component.translatable("gui.dekubs_storage.config.sounds"),
+			labelX,
+			firstLabelY + 4 * ROW_HEIGHT,
 			LABEL_COLOR,
 			false
 		);

@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:connect_network",
+  "criteria": {
+    "crafted_from_network": {
+      "conditions": {},
+      "trigger": "dekubs_storage:network_craft"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.craft_network.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:storage_chip"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.craft_network.title"
+    }
+  },
+  "requirements": [
+    [
+      "crafted_from_network"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

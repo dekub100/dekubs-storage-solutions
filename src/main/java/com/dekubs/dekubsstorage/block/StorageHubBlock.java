@@ -3,7 +3,10 @@ package com.dekubs.dekubsstorage.block;
 import com.dekubs.dekubsstorage.item.NetworkBinding;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.sound.SoundCue;
+import com.dekubs.dekubsstorage.sound.SoundFeedback;
 import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
@@ -11,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -115,6 +119,10 @@ public class StorageHubBlock extends BaseEntityBlock {
 			return deny(player, mapInstallError(result));
 		}
 		itemStack.shrink(1);
+		if (player instanceof ServerPlayer serverPlayer) {
+			ModCriteria.DISK_INSTALL.trigger(serverPlayer);
+			SoundFeedback.play(serverPlayer, SoundCue.DISK_INSTALL);
+		}
 		return InteractionResult.SUCCESS;
 	}
 
@@ -147,6 +155,9 @@ public class StorageHubBlock extends BaseEntityBlock {
 				return deny(player, StorageError.NO_DISKS);
 			}
 			player.getInventory().placeItemBackInInventory(removed, true, Prediction.SERVER_ONLY);
+			if (player instanceof ServerPlayer serverPlayer) {
+				SoundFeedback.play(serverPlayer, SoundCue.DISK_REMOVE);
+			}
 			return InteractionResult.SUCCESS;
 		}
 		return openHub(level, pos, player);

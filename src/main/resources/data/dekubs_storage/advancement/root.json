@@ -1,0 +1,34 @@
+{
+  "criteria": {
+    "has_hub": {
+      "conditions": {
+        "items": [
+          {
+            "items": "dekubs_storage:storage_hub"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "description": {
+      "translate": "advancements.dekubs_storage.root.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:storage_hub"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.dekubs_storage.root.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_hub"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

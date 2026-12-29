@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage;
 
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.block.EndpointBreakGuard;
 import com.dekubs.dekubsstorage.command.OrphanCommand;
 import com.dekubs.dekubsstorage.network.LiveRefresh;
@@ -51,6 +52,7 @@ public class DekubsStorage implements ModInitializer {
 		ModMenus.register();
 		ModCreativeTabs.register();
 		ItemComponentTooltipProviderRegistry.addAfter(DataComponents.DAMAGE, ModComponents.DISK_SUMMARY);
+		ModCriteria.init();
 		ModPayloads.register();
 		contentInitialized = true;
 	}

@@ -56,6 +56,7 @@ public final class ModPayloads {
 		clientbound.register(ManagerListPayload.TYPE, ManagerListPayload.STREAM_CODEC);
 		clientbound.register(ManagerResultPayload.TYPE, ManagerResultPayload.STREAM_CODEC);
 		clientbound.register(AccessPointFilterPayload.TYPE, AccessPointFilterPayload.STREAM_CODEC);
+		clientbound.register(PlaySoundCuePayload.TYPE, PlaySoundCuePayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();

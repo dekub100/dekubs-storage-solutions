@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:bind_terminal",
+  "criteria": {
+    "used_terminal": {
+      "conditions": {},
+      "trigger": "dekubs_storage:terminal_use"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.use_terminal.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:wireless_terminal"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.use_terminal.title"
+    }
+  },
+  "requirements": [
+    [
+      "used_terminal"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

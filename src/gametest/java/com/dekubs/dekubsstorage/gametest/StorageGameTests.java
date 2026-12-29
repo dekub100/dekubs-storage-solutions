@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.gametest;
 
+import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
@@ -344,6 +345,32 @@ public class StorageGameTests {
 		helper.assertTrue(menu.stillValid(player), "Manager menu is valid while the block exists");
 		helper.setBlock(managerPos, Blocks.AIR);
 		helper.assertFalse(menu.stillValid(player), "Manager menu becomes invalid when the block is removed");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 20)
+	public void visibleAdvancementTreeLoads(GameTestHelper helper) {
+		var advancements = helper.getLevel().getServer().getAdvancements();
+		for (String path : List.of(
+			"root",
+			"place_hub",
+			"install_disk",
+			"connect_network",
+			"craft_network",
+			"bind_terminal",
+			"use_terminal",
+			"bind_access_point",
+			"share_network"
+		)) {
+			helper.assertTrue(
+				advancements.get(DekubsStorage.id(path)) != null,
+				"Advancement " + path + " should load"
+			);
+		}
+		helper.assertTrue(
+			advancements.get(DekubsStorage.id("recipes/disk_tier_1")) != null,
+			"Recipe unlock advancements should still load"
+		);
 		helper.succeed();
 	}
 

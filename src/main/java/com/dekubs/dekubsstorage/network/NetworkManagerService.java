@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.network;
 
 import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
@@ -64,6 +65,7 @@ public final class NetworkManagerService {
 		}
 		DiskStore store = DiskStore.get(level);
 		store.createNetwork(player.getUUID());
+		ModCriteria.NETWORK_CONNECT.trigger(player);
 		NetworkNameSync.broadcast(level.getServer());
 		broadcastRows(level.getServer());
 		sendResult(player, StorageError.NONE);

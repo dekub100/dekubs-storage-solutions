@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.menu;
 
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.config.ModConfig;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
@@ -86,6 +87,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	protected final Inventory inventory;
 	private List<StorageHubStatePayload.GridEntry> clientViewerEntries = List.of();
 	protected boolean suppressResultUpdate;
+	private boolean craftedFromNetwork;
 
 	protected int lastStateRequestId;
 	protected String currentQuery = "";
@@ -199,6 +201,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	public void removed(Player player) {
 		super.removed(player);
 		if (!player.level().isClientSide()) {
+			this.craftedFromNetwork = false;
 			this.suppressResultUpdate = true;
 			this.clearContainer(player, this.craftSlots);
 			this.resultSlots.clearContent();
@@ -211,6 +214,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		if (container != this.craftSlots || this.suppressResultUpdate) {
 			return;
 		}
+		this.craftedFromNetwork = false;
 		if (this.owner().level() instanceof ServerLevel serverLevel) {
 			this.updateCraftResult(serverLevel, null);
 		}
@@ -331,6 +335,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return StorageError.MISSING_INGREDIENTS;
 		}
 		this.suppressResultUpdate = true;
+		boolean usedNetwork = false;
 		try {
 			List<ItemStack> pulled = new ArrayList<>(plan.pulls().size());
 			for (CraftingFillPlanner.SourcePull pull : plan.pulls()) {
@@ -343,6 +348,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 						return this.restorePulledItems(player, pulled);
 					}
 					pulled.add(pull.stack().copyWithCount(pull.amount()));
+					usedNetwork = true;
 				} else {
 					ItemStack removed = player.getInventory().removeItem(pull.inventorySlot(), pull.amount());
 					if (removed.getCount() != pull.amount()) {
@@ -376,6 +382,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			for (int index = 0; index < newGrid.length; index++) {
 				this.craftSlots.setItem(index, newGrid[index]);
 			}
+			this.craftedFromNetwork = usedNetwork;
 			return StorageError.NONE;
 		} finally {
 			this.suppressResultUpdate = false;
@@ -492,6 +499,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendShareList(player, level, network, StorageError.SHARE_ALREADY_EXISTS);
 			return;
 		}
+		ModCriteria.NETWORK_SHARE.trigger(player);
 		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
@@ -918,8 +926,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 
 		@Override
 		public void onTake(Player player, ItemStack carried) {
-			this.checkTakeAchievements(carried);
 			AbstractStorageMenu menu = AbstractStorageMenu.this;
+			boolean usedNetwork = menu.craftedFromNetwork;
+			this.checkTakeAchievements(carried);
 			CraftingInput.Positioned positioned = menu.craftSlots.asPositionedCraftInput();
 			CraftingInput input = positioned.input();
 			NonNullList<ItemStack> remaining = this.remainingItems(input, player.level());
@@ -937,6 +946,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 				}
 			}
 			if (player instanceof ServerPlayer serverPlayer) {
+				if (usedNetwork) {
+					ModCriteria.NETWORK_CRAFT.trigger(serverPlayer);
+				}
 				menu.pushState(serverPlayer);
 			}
 		}

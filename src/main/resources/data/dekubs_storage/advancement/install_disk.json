@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:place_hub",
+  "criteria": {
+    "installed_disk": {
+      "conditions": {},
+      "trigger": "dekubs_storage:disk_install"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.install_disk.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:disk_tier_1"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.install_disk.title"
+    }
+  },
+  "requirements": [
+    [
+      "installed_disk"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

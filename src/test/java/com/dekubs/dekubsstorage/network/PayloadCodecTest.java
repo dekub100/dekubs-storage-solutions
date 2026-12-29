@@ -13,6 +13,7 @@ import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
 import com.dekubs.dekubsstorage.menu.WirelessTerminalOpenData;
 import com.dekubs.dekubsstorage.registry.ModComponents;
+import com.dekubs.dekubsstorage.sound.SoundCue;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import com.dekubs.dekubsstorage.storage.NetworkColor;
@@ -582,5 +583,13 @@ class PayloadCodecTest {
 		ItemStack decodedNamed = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, named);
 		assertTrue(ItemStack.isSameItemSameComponents(named, decodedNamed));
 		assertEquals("Special Rock", decodedNamed.getHoverName().getString());
+	}
+
+	@Test
+	void soundCuePayloadsRoundTrip() {
+		for (SoundCue cue : SoundCue.values()) {
+			PlaySoundCuePayload payload = new PlaySoundCuePayload(cue);
+			assertEquals(cue, TestBuffers.roundTrip(PlaySoundCuePayload.STREAM_CODEC, payload).cue());
+		}
 	}
 }

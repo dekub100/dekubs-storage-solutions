@@ -1,0 +1,26 @@
+{
+  "parent": "dekubs_storage:use_terminal",
+  "criteria": {
+    "bound_access_point": {
+      "conditions": {},
+      "trigger": "dekubs_storage:access_point_bind"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.bind_access_point.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:wireless_access_point"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.bind_access_point.title"
+    }
+  },
+  "requirements": [
+    [
+      "bound_access_point"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

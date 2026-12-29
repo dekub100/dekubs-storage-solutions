@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.network;
 
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
@@ -105,6 +106,7 @@ public final class NetworkPickerService {
 			return;
 		}
 		store.bindHub(hub.id(), target.id());
+		ModCriteria.NETWORK_CONNECT.trigger(player);
 		NetworkManagerService.broadcastRows(level.getServer());
 		openHub(player, level, pos);
 	}
@@ -121,6 +123,7 @@ public final class NetworkPickerService {
 		}
 		NetworkRecord created = store.createNetwork(player.getUUID());
 		store.bindHub(hub.id(), created.id());
+		ModCriteria.NETWORK_CONNECT.trigger(player);
 		NetworkNameSync.broadcast(level.getServer());
 		NetworkManagerService.broadcastRows(level.getServer());
 		openHub(player, level, pos);
@@ -198,6 +201,8 @@ public final class NetworkPickerService {
 		}
 		WirelessTerminalItem.bind(stack, target.id(), target.name(), target.color());
 		WirelessTerminalItem.syncInventory(player);
+		ModCriteria.NETWORK_CONNECT.trigger(player);
+		ModCriteria.TERMINAL_BIND.trigger(player);
 		NetworkNameSync.sendTo(player, level.getServer());
 		player.openMenu(new WirelessTerminalMenuProvider(target.id(), target.displayName(), slot));
 	}
@@ -211,6 +216,8 @@ public final class NetworkPickerService {
 		NetworkRecord created = store.createNetwork(player.getUUID());
 		WirelessTerminalItem.bind(stack, created.id(), created.name(), created.color());
 		WirelessTerminalItem.syncInventory(player);
+		ModCriteria.NETWORK_CONNECT.trigger(player);
+		ModCriteria.TERMINAL_BIND.trigger(player);
 		NetworkNameSync.broadcast(level.getServer());
 		NetworkManagerService.broadcastRows(level.getServer());
 		player.openMenu(new WirelessTerminalMenuProvider(created.id(), created.displayName(), slot));
@@ -270,6 +277,8 @@ public final class NetworkPickerService {
 			return;
 		}
 		accessPoint.setBinding(target.id(), player.getUUID());
+		ModCriteria.NETWORK_CONNECT.trigger(player);
+		ModCriteria.ACCESS_POINT_BIND.trigger(player);
 		player.openMenu(accessPoint);
 	}
 
@@ -285,6 +294,8 @@ public final class NetworkPickerService {
 		}
 		NetworkRecord created = store.createNetwork(player.getUUID());
 		accessPoint.setBinding(created.id(), player.getUUID());
+		ModCriteria.NETWORK_CONNECT.trigger(player);
+		ModCriteria.ACCESS_POINT_BIND.trigger(player);
 		NetworkNameSync.broadcast(level.getServer());
 		NetworkManagerService.broadcastRows(level.getServer());
 		player.openMenu(accessPoint);

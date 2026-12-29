@@ -63,9 +63,13 @@ The Wireless Access Point exposes a Fabric Transfer API `Storage` so hoppers and
 
 Read-only block overlays for Jade `26.3.5+fabric` and WTHIT `fabric-21.1.0` (WTHIT requires BadPackets `fabric-0.12.3` at runtime). Both integrations are compile-only and optional; the mod runs normally with neither installed. Each mod uses its own server data provider path, so the overlay reads live network state from `DiskStore` without syncing block entity fields to clients or letting the client read server storage. A bound Storage Hub shows the network swatch and name plus stored and total capacity, an unbound hub shows only `Not connected`; a bound Wireless Access Point shows the network swatch and name, an unbound one shows only `Not connected`, and the ghost filter is never shown. The Network Manager has no custom overlay lines beyond the normal block name. The plugins use isolated packages per mod, no third-party classes are bundled, and the overlays have no click actions. Implemented.
 
+### Sounds and advancements
+
+Subtle vanilla sound cues cover only disk install and disk remove. The server sends a small cue payload to the acting player only, and the client checks the `soundsEnabled` client config toggle, throttles per cue and plays the vanilla sound locally. Block placement uses the normal vanilla block sound. No sounds on deposit or withdraw (withdrawn after owner feedback), network bind or change, manager create or delete, rename, color, deny or error. A visible advancement tree, with no hidden advancements, covers obtaining and placing a Storage Hub, installing a disk, connecting a network, crafting using network storage, binding and using a Wireless Terminal, binding a Wireless Access Point and sharing a network. Vanilla triggers handle obtaining and placing the hub; custom triggers cover the mod actions, and recipe unlock advancements stay separate. Implemented.
+
 ### Quality of life
 
-Implemented: sorting options, deposit-all buttons, live refresh, the Network Manager block, network rename and colors, network names and color swatches shown in storage and access point screens, optional Jade and WTHIT overlays, an open-terminal key bind (default V), admin network deletion, block tool requirements, a mod icon, and a config file with an optional Mod Menu screen. Item pinning, sounds, particles and extra advancements remain possible later additions.
+Implemented: sorting options, deposit-all buttons, live refresh, the Network Manager block, network rename and colors, network names and color swatches shown in storage and access point screens, optional Jade and WTHIT overlays, an open-terminal key bind (default V), admin network deletion, block tool requirements, a mod icon, sounds, the advancement tree, and a config file with an optional Mod Menu screen. Item pinning, particles and more cosmetic advancements remain possible later additions.
 
 ### Multiple blocks
 

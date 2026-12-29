@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.menu;
 
+import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.network.InstallDiskPayload;
 import com.dekubs.dekubsstorage.network.NetworkManagerService;
@@ -18,6 +19,8 @@ import com.dekubs.dekubsstorage.storage.DiskTier;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
+import com.dekubs.dekubsstorage.sound.SoundCue;
+import com.dekubs.dekubsstorage.sound.SoundFeedback;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -257,6 +260,8 @@ public class StorageHubMenu extends AbstractStorageMenu {
 			ItemStack removed = swap.removedDisk();
 			this.setCarried(removed == null ? ItemStack.EMPTY : removed.copyWithCount(1));
 		}
+		ModCriteria.DISK_INSTALL.trigger(player);
+		SoundFeedback.play(player, SoundCue.DISK_INSTALL);
 		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
@@ -296,6 +301,7 @@ public class StorageHubMenu extends AbstractStorageMenu {
 		} else {
 			this.setCarried(removed.copyWithCount(1));
 		}
+		SoundFeedback.play(player, SoundCue.DISK_REMOVE);
 		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
@@ -327,6 +333,8 @@ public class StorageHubMenu extends AbstractStorageMenu {
 		if (result == DiskStore.InstallResult.SUCCESS) {
 			slot.remove(1);
 			slot.setChanged();
+			ModCriteria.DISK_INSTALL.trigger(player);
+			SoundFeedback.play(player, SoundCue.DISK_INSTALL);
 			NetworkManagerService.broadcastRows(player.level().getServer());
 			this.pushState(player);
 		} else {

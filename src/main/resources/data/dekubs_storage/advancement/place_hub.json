@@ -1,0 +1,31 @@
+{
+  "parent": "dekubs_storage:root",
+  "criteria": {
+    "placed_hub": {
+      "conditions": {
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "dekubs_storage:storage_hub"
+        }
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.dekubs_storage.place_hub.description"
+    },
+    "icon": {
+      "id": "dekubs_storage:storage_hub"
+    },
+    "title": {
+      "translate": "advancements.dekubs_storage.place_hub.title"
+    }
+  },
+  "requirements": [
+    [
+      "placed_hub"
+    ]
+  ],
+  "sends_telemetry_event": false
+}
