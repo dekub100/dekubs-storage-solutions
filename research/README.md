@@ -27,6 +27,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-28 | Storage Hub placement facing: horizontal front face toward the player on 26.3 | [2026-12-28-storage-hub-facing-26.3.md](2026-12-28-storage-hub-facing-26.3.md) |
 | 2026-12-28 | QOL round 2: key bind, pickaxe tags, mod icon, GUI network name and network delete command | [2026-12-28-qol-round-2-26.3.md](2026-12-28-qol-round-2-26.3.md) |
 | 2026-12-28 | CI/CD: GitHub Actions versions, Loom game tests, headless server smoke test and GitHub Releases | [2026-12-28-ci-cd-github-actions-26.3.md](2026-12-28-ci-cd-github-actions-26.3.md) |
+| 2026-12-29 | Per-hub disks, persistent networks, unbound endpoints, picker payloads and break guards on 26.3 | [2026-12-29-per-hub-disks-unbound-endpoints-26.3.md](2026-12-29-per-hub-disks-unbound-endpoints-26.3.md) |
 
 ## Rules
 

@@ -33,10 +33,10 @@ DiskStore       one SavedData entry with disk records keyed by disk UUID and net
                 keyed by network UUID, plus a derived reverse disk-to-network lookup
 HubBlockEntity  networkId: UUID only
 DiskSummary     derived component(capacity, stored) for tooltips
-Terminal item   bound_network: optional UUID component, cached network name for tooltip (Stage 6)
-Access point    block entity persists bound network, cached name and one insert stack (Stage 7)
+Terminal item   bound_network: optional UUID component, cached network name for tooltip
+Access point    block entity persists bound network, cached name and one insert stack
 GridPage        entries: (ItemStack count 1, total count), paging, query, totals
-Aggregate view  computed on demand across installed disks (Stage 2; server cache deferred)
+Aggregate view  computed on demand across installed disks (server cache deferred)
 ```
 
 ### Disks and tiers
@@ -144,7 +144,7 @@ Server checks for every request:
 
 The server never trusts client counts, item data or derived totals. Item keys from the client are normalized stacks with count 1, and the server re-derives the stored data. Search requests use a short 50 ms client debounce so filtering feels near instant while avoiding a packet for every keystroke in the same tick. Paged responses keep payload size bounded regardless of network size.
 
-Stage 2 recomputes aggregation and network summary from the installed disks on every state request and mutation sync, storing no server aggregate cache. The client keeps only the last bounded page snapshot. This is a deliberate Stage 2 shortcut to revisit if profiling shows scanning disk lists is noticeable; when a server aggregate cache is added, invalidate it on install, remove, deposit, take and load.
+The server recomputes aggregation and network summary from the installed disks on every state request and mutation sync, storing no server aggregate cache. The client keeps only the last bounded page snapshot. This is a deliberate shortcut to revisit if profiling shows scanning disk lists is noticeable; when a server aggregate cache is added, invalidate it on install, remove, deposit, take and load.
 
 ## Ownership and sharing
 
