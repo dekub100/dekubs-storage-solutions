@@ -28,13 +28,14 @@ On the first `runServer`, the server stops and creates `run/eula.txt`. Review th
 
 GitHub Actions runs the `CI` workflow on pull requests, pushes to `main` and manual dispatch. The `check` job runs the hygiene script, `./gradlew build` (unit tests and game tests), jar verification and the headless server smoke test. Test reports and logs are uploaded on failure, and the built jars are uploaded as workflow artifacts.
 
-Pushing a `v*` tag that matches `version` in `gradle.properties` runs the `Release` workflow. It reruns all checks, writes `SHA256SUMS` and creates a GitHub Release with the main jar, sources jar and checksum file. The `release` environment can be given protection rules in the repository settings.
+Pushing a `v*` tag that matches `version` in `gradle.properties` runs the `Release` workflow. It reruns all checks, generates release notes from Conventional Commits in `cliff.toml` with git-cliff, writes `SHA256SUMS` and creates a GitHub Release with the main jar, sources jar and checksum file. The `release` environment can be given protection rules in the repository settings.
 
 CI cannot run the Minecraft client. Screens, rendering, recipe viewers, key bindings and interaction behavior still need the owner client checklist recorded in the pull request. Configure the repository to require the `check` status on `main`.
 
 ## Project layout
 
 ```text
+cliff.toml             git-cliff release notes configuration
 src/main/java/         common mod code and registries
 src/main/resources/    fabric.mod.json, assets and data
 src/client/java/       client-only screens, widgets and viewer plugins

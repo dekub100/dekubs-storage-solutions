@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -55,6 +56,15 @@ jobs:
           version=$(sed -n 's/^version=//p' gradle.properties)
           (cd build/libs && sha256sum "dekubs-storage-${version}.jar" "dekubs-storage-${version}-sources.jar" > SHA256SUMS)
 
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          version: v2.14.2
+          args: --current --output build/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,4 +77,4 @@ jobs:
             "build/libs/SHA256SUMS" \
             --verify-tag \
             --title "v${version}" \
-            --generate-notes
+            --notes-file build/release-notes.md
