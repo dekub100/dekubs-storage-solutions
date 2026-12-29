@@ -54,6 +54,7 @@ The mod targets Minecraft 26.3 only. Backports to older Minecraft versions are n
 | [docs/design.md](docs/design.md) | Architecture, data model, networking and implemented post-V1 features |
 | [docs/development.md](docs/development.md) | Build and test commands, project layout and research workflow |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report issues, prepare changes and test them |
+| [AGENTS.md](AGENTS.md) | Guidance for coding agents working on the repository |
 | [research/](research/) | Dated notes with sources for API and version checks made before coding |
 
 ## Building

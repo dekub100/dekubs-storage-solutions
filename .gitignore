@@ -1,6 +1,5 @@
-# local working notes and agent instructions
+# local working notes
 /.local/
-/AGENTS.md
 
 # gradle
 .gradle/
