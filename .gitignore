@@ -1,5 +1,6 @@
-# local working notes
+# local working notes and machine-local OpenCode config
 /.local/
+/opencode.jsonc
 
 # gradle
 .gradle/
