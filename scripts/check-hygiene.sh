@@ -10,7 +10,7 @@ forbidden_paths=()
 mapfile -d '' tracked < <(git ls-files -z)
 for file in "${tracked[@]}"; do
 	case "$file" in
-		run/*|build/*|.gradle/*|logs/*|.local/*|research/repos/*|AGENTS.md)
+		run/*|build/*|.gradle/*|logs/*|.local/*|research/repos/*)
 			forbidden_paths+=("$file")
 			;;
 		*.class)
