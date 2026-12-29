@@ -20,6 +20,7 @@ public final class NetworkRecord {
 		UUIDUtil.CODEC.fieldOf("id").forGetter(NetworkRecord::id),
 		UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(record -> Optional.ofNullable(record.owner)),
 		Codec.STRING.optionalFieldOf("name").forGetter(record -> Optional.ofNullable(record.name)),
+		NetworkColor.CODEC.optionalFieldOf("color", NetworkColor.DEFAULT).forGetter(NetworkRecord::color),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, NetworkRole.CODEC)
 			.optionalFieldOf("access", Map.<UUID, NetworkRole>of())
 			.forGetter(NetworkRecord::access)
@@ -28,18 +29,21 @@ public final class NetworkRecord {
 	private final UUID id;
 	private final @Nullable UUID owner;
 	private @Nullable String name;
+	private NetworkColor color;
 	private final LinkedHashMap<UUID, NetworkRole> access = new LinkedHashMap<>();
 
 	public NetworkRecord(UUID id, @Nullable UUID owner) {
 		this.id = Objects.requireNonNull(id, "Network id must not be null");
 		this.owner = owner;
 		this.name = null;
+		this.color = NetworkColor.DEFAULT;
 	}
 
-	NetworkRecord(UUID id, @Nullable UUID owner, @Nullable String name, Map<UUID, NetworkRole> access) {
+	NetworkRecord(UUID id, @Nullable UUID owner, @Nullable String name, NetworkColor color, Map<UUID, NetworkRole> access) {
 		this.id = id;
 		this.owner = owner;
 		this.name = name;
+		this.color = color == null ? NetworkColor.DEFAULT : color;
 		if (access != null) {
 			for (Map.Entry<UUID, NetworkRole> entry : access.entrySet()) {
 				this.putAccess(entry.getKey(), entry.getValue());
@@ -51,9 +55,10 @@ public final class NetworkRecord {
 		UUID id,
 		Optional<UUID> owner,
 		Optional<String> name,
+		NetworkColor color,
 		Map<UUID, NetworkRole> access
 	) {
-		return new NetworkRecord(id, owner.orElse(null), name.orElse(null), access);
+		return new NetworkRecord(id, owner.orElse(null), name.orElse(null), color, access);
 	}
 
 	private void putAccess(@Nullable UUID playerId, @Nullable NetworkRole role) {
@@ -94,6 +99,19 @@ public final class NetworkRecord {
 
 	public @Nullable String name() {
 		return this.name;
+	}
+
+	public NetworkColor color() {
+		return this.color;
+	}
+
+	public boolean setColor(NetworkColor color) {
+		NetworkColor normalized = color == null ? NetworkColor.DEFAULT : color;
+		if (this.color == normalized) {
+			return false;
+		}
+		this.color = normalized;
+		return true;
 	}
 
 	public boolean rename(@Nullable String newName) {

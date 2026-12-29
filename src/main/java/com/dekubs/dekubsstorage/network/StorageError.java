@@ -26,7 +26,8 @@ public enum StorageError {
 	SHARE_ALREADY_EXISTS,
 	SHARE_NOT_FOUND,
 	SHARE_LIMIT_REACHED,
-	INVALID_NAME;
+	INVALID_NAME,
+	NETWORK_HAS_DISKS;
 
 	public static final StreamCodec<ByteBuf, StorageError> STREAM_CODEC = ByteBufCodecs.VAR_INT.map(
 		StorageError::fromId,

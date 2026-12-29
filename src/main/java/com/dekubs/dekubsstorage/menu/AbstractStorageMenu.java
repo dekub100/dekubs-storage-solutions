@@ -5,8 +5,7 @@ import com.dekubs.dekubsstorage.network.ActionResultPayload;
 import com.dekubs.dekubsstorage.network.DepositCarriedPayload;
 import com.dekubs.dekubsstorage.network.DepositInventoryPayload;
 import com.dekubs.dekubsstorage.network.FillRecipePayload;
-import com.dekubs.dekubsstorage.network.NetworkNameSync;
-import com.dekubs.dekubsstorage.network.RenameNetworkPayload;
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.ShareAddPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.ShareRemovePayload;
@@ -453,29 +452,6 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
 
-	public void handleRenameNetwork(ServerPlayer player, RenameNetworkPayload payload) {
-		if (this.networkId == null) {
-			return;
-		}
-		if (!(player.level() instanceof ServerLevel level)) {
-			return;
-		}
-		DiskStore store = DiskStore.get(level);
-		NetworkRecord network = store.getNetwork(this.networkId);
-		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
-			return;
-		}
-		String rawName = payload.name() == null ? "" : payload.name().trim();
-		if (rawName.length() > NetworkRecord.MAX_NAME_LENGTH) {
-			this.sendShareList(player, level, network, StorageError.INVALID_NAME);
-			return;
-		}
-		store.renameNetwork(this.networkId, rawName);
-		NetworkNameSync.broadcast(level.getServer());
-		this.sendShareList(player, level, network, StorageError.NONE);
-	}
-
 	public void handleShareAdd(ServerPlayer player, ShareAddPayload payload) {
 		if (this.networkId == null) {
 			return;
@@ -516,6 +492,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendShareList(player, level, network, StorageError.SHARE_ALREADY_EXISTS);
 			return;
 		}
+		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
 
@@ -541,6 +518,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendShareList(player, level, network, StorageError.SHARE_NOT_FOUND);
 			return;
 		}
+		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendShareList(player, level, network, StorageError.NONE);
 	}
 

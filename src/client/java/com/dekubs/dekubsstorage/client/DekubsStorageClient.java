@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.client;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
+import com.dekubs.dekubsstorage.client.screen.NetworkManagerScreen;
 import com.dekubs.dekubsstorage.client.screen.NetworkPickerScreen;
 import com.dekubs.dekubsstorage.client.screen.ShareManagementScreen;
 import com.dekubs.dekubsstorage.client.screen.StorageHubScreen;
@@ -9,6 +10,8 @@ import com.dekubs.dekubsstorage.client.screen.WirelessAccessPointScreen;
 import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.ManagerListPayload;
+import com.dekubs.dekubsstorage.network.ManagerResultPayload;
 import com.dekubs.dekubsstorage.network.NetworkNamesPayload;
 import com.dekubs.dekubsstorage.network.NetworkPickerListPayload;
 import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
@@ -19,6 +22,7 @@ import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.registry.ModMenus;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
@@ -42,6 +46,7 @@ public class DekubsStorageClient implements ClientModInitializer {
 		MenuScreens.register(ModMenus.STORAGE_HUB, StorageHubScreen::new);
 		MenuScreens.register(ModMenus.WIRELESS_TERMINAL, WirelessTerminalScreen::new);
 		MenuScreens.register(ModMenus.WIRELESS_ACCESS_POINT, WirelessAccessPointScreen::new);
+		MenuScreens.register(ModMenus.NETWORK_MANAGER, NetworkManagerScreen::new);
 		KeyMapping.Category keyCategory = KeyMapping.Category.register(DekubsStorage.id("main"));
 		openTerminalKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping(
@@ -87,6 +92,9 @@ public class DekubsStorageClient implements ClientModInitializer {
 			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
 				screen.requestRefresh();
 			}
+			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
+				screen.requestRefresh();
+			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(NetworkPickerListPayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
@@ -95,6 +103,16 @@ public class DekubsStorageClient implements ClientModInitializer {
 		});
 		ClientPlayNetworking.registerGlobalReceiver(PickerResultPayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
+				screen.acceptResult(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ManagerListPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
+				screen.acceptList(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ManagerResultPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
 				screen.acceptResult(payload);
 			}
 		});
@@ -119,8 +137,14 @@ public class DekubsStorageClient implements ClientModInitializer {
 				return;
 			}
 			String cachedName = stack.get(ModComponents.BOUND_NETWORK_NAME);
+			NetworkColor cachedColor = stack.get(ModComponents.BOUND_NETWORK_COLOR);
+			NetworkColor color = NetworkNameCache.color(boundNetwork, cachedColor);
 			Component networkName = NetworkNameCache.displayName(boundNetwork, cachedName);
-			lines.add(Component.translatable("tooltip.dekubs_storage.wireless_terminal.connected", networkName).withStyle(ChatFormatting.GRAY));
+			lines.add(Component.empty()
+				.append(NetworkNameCache.swatch(color))
+				.append(" ")
+				.append(Component.translatable("tooltip.dekubs_storage.wireless_terminal.connected", networkName))
+				.withStyle(ChatFormatting.GRAY));
 		});
 	}
 }

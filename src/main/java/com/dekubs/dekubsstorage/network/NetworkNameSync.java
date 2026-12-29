@@ -23,7 +23,7 @@ public final class NetworkNameSync {
 			UUID networkId = entry.getKey();
 			NetworkRecord network = entry.getValue();
 			String customName = network.name() == null ? "" : network.name();
-			entries.add(new NetworkNamesPayload.NetworkNameEntry(networkId, customName));
+			entries.add(new NetworkNamesPayload.NetworkNameEntry(networkId, customName, network.color()));
 		}
 		return new NetworkNamesPayload(entries);
 	}

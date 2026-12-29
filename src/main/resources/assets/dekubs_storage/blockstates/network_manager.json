@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "dekubs_storage:block/network_manager",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "dekubs_storage:block/network_manager"
+    },
+    "facing=south": {
+      "model": "dekubs_storage:block/network_manager",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dekubs_storage:block/network_manager",
+      "y": 270
+    }
+  }
+}

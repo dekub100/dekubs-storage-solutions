@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.network.InstallDiskPayload;
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.RemoveDiskPayload;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
@@ -256,6 +257,7 @@ public class StorageHubMenu extends AbstractStorageMenu {
 			ItemStack removed = swap.removedDisk();
 			this.setCarried(removed == null ? ItemStack.EMPTY : removed.copyWithCount(1));
 		}
+		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
 	}
@@ -294,6 +296,7 @@ public class StorageHubMenu extends AbstractStorageMenu {
 		} else {
 			this.setCarried(removed.copyWithCount(1));
 		}
+		NetworkManagerService.broadcastRows(level.getServer());
 		this.sendActionResult(player, true, StorageError.NONE);
 		this.pushState(player);
 	}
@@ -324,6 +327,7 @@ public class StorageHubMenu extends AbstractStorageMenu {
 		if (result == DiskStore.InstallResult.SUCCESS) {
 			slot.remove(1);
 			slot.setChanged();
+			NetworkManagerService.broadcastRows(player.level().getServer());
 			this.pushState(player);
 		} else {
 			this.sendActionResult(player, false, mapInstallError(result));

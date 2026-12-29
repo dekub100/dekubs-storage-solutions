@@ -2,23 +2,24 @@
 
 A simpler alternative to RS2 and AE2. One Storage Hub block holds removable storage disks and opens a searchable item grid, and you can share a network with friends, all without requiring power.
 
-**Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, persistent networks with per-hub disks, unbound hubs and endpoints, the wireless terminal, the wireless access point, sharing, access point hopper automation and quality of life features are implemented. Not yet released.
+**Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, persistent networks with per-hub disks, unbound hubs and endpoints, the wireless terminal, the wireless access point, the Network Manager block, network colors, sharing, access point hopper automation and quality of life features are implemented. Not yet released.
 
 ## Features
 
 - **Hub and disks:** the Storage Hub combines a local disk bay and the storage terminal. Each hub owns its own fixed-slot disks, and moving a hub to another network moves its disks with it. Disk items keep their stored items when removed from a hub.
 - **Open-ended disk tiers:** V1 starts with 1,000, 5,000, 25,000, 100,000 and 250,000 item capacities. Disks upgrade through crafting without losing their stored items, and more tiers can be added later without rewriting the storage logic.
-- **Recipes:** the Storage Hub, a Storage Chip part and all five disk tiers are craftable, with recipe book unlocks.
+- **Recipes:** the Storage Hub, Network Manager, a Storage Chip part and all five disk tiers are craftable, with recipe book unlocks.
 - **Persistent networks:** a network is a saved object with an owner, optional name and access list that outlives its hubs. Multiple hubs can bind to one network, and the network's storage is the combined capacity and contents of every bound hub's disks. Disks themselves are not owner-locked.
 - **Unbound endpoints and network picker:** placed hubs, placed access points and terminals choose their network from their own screen. Hub and access point block items are plain and unbound. An unbound hub opens a default screen with a working local disk bay and a prompt to connect storage; an unbound terminal opens the network picker. Players can create a network from any picker and become its owner.
 - **Searchable item grid:** search by item name, item ID or `@namespace` such as `@dekubs`, browse a paged grid with counts, and withdraw stacks or single items.
 - **Crafting grid:** manual 3x3 crafting grid and result slot in the hub screen. Ingredients fill from network storage first, then the player inventory, and crafting leftovers return to storage. Optional recipe viewer transfer fills the grid from EMI (through PF-EMI), JEI or REI.
 - **Wireless terminal:** a bindable item that opens a separate storage-only screen with search, sorting, paging, inventory and crafting from anywhere in any dimension, even while the hub chunk is unloaded. Terminals are bound and rebound from their own screen picker, start unbound, and have a Change network action. A rebindable key bind (default V) opens a bound terminal from your inventory.
 - **Wireless access point:** a plain placeable block that binds to a network from its own screen, opens a small insert-only screen and deposits items into the network from anywhere in any dimension. It also exposes an insert-only hopper and pipe interface for its bound network. A bound access point records its binder, so revoking that player's share stops their automation. Breaking it drops the plain unbound item and any insert-slot leftovers.
-- **Sharing and rename:** the owner can open a sharing screen from the hub or terminal, add friends by player name, remove them and rename the network. Shared players get full storage, crafting and access point use, while hub disk bays, hub network changes, hub breaking and sharing management are owner-only. Renaming updates bound terminal tooltips so terminals for different networks stay distinguishable.
+- **Network Manager and colors:** a dedicated craftable block lists every network you own or are shared on, with pages, bound hub and disk counts and stored capacity. Anyone can open it and create a network. Owners can rename, recolor from a fixed 16-color palette and delete empty networks, with live updates across manager screens, pickers, labels and tooltips. Colors appear as colored text, swatches and accents without adding per-color items or textures. Deleting a network with installed disks is refused, and deleting an empty one disconnects its endpoints.
+- **Sharing:** the owner can open a sharing screen from the hub or terminal to add friends by player name and remove them. Shared players get full storage, crafting and access point use, while hub disk bays, hub network changes, hub breaking, sharing management and network management are owner-only. Network rename and colors live on the Network Manager block, and changes update bound terminal tooltips so terminals for different networks stay distinguishable.
 - **Sorting and quality of life:** sort by name or count in either direction, optionally remember the sort mode, use the Deposit button to store main inventory stacks (hotbar and offhand stay untouched, and Inventory Profiles Next locked slots are skipped), watch open storage screens refresh live when a network changes, and see the current network name on the hub, terminal and access point screens.
 - **Server admin commands:** `/dekubs_storage orphans list` lists uninstalled disk records, `/dekubs_storage orphans delete <uuid>` removes one after confirmation by typing its UUID, `/dekubs_storage networks list` lists existing networks with owner, name, bound hub count and per-hub disk slots, and `/dekubs_storage networks delete <uuid>` removes a network and clears its hub bindings while keeping installed disks in their hubs.
-- **Tool requirements:** both blocks require an iron pickaxe or better to drop. The mod icon uses the Storage Hub front face.
+- **Tool requirements:** the Storage Hub, Wireless Access Point and Network Manager require an iron pickaxe or better to drop. The mod icon uses the Storage Hub front face.
 - **Config:** `config/dekubs_storage.json` tunes max shared players, live refresh toggle and interval, and remembered sort. An optional Mod Menu screen edits the same file.
 
 See [ROADMAP.md](ROADMAP.md) for feature status, remaining ideas and out-of-scope items.
@@ -37,7 +38,7 @@ This mod is currently purpose-built for one server. Do not expect updates or reg
 - Fabric Loader 0.20.1 or newer
 - Fabric API for 26.3 (tested with 0.170.0+26.3)
 - Java 25
-- Optional: Inventory Profiles Next. The Storage Hub and terminal screens opt out of its buttons, overlays and hotkeys, and the Deposit button skips slots locked in IPN. It is not required.
+- Optional: Inventory Profiles Next. The Storage Hub, terminal and Network Manager screens opt out of its buttons, overlays and hotkeys, and the Deposit button skips slots locked in IPN. It is not required.
 - Optional recipe viewers: EMI (through the PF-EMI community port), JEI or REI for recipe grid transfer. None is required at runtime.
 - Optional: Mod Menu for the config screen. It is not required; the JSON config file works without it.
 

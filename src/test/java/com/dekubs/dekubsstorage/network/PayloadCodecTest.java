@@ -15,6 +15,7 @@ import com.dekubs.dekubsstorage.menu.WirelessTerminalOpenData;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
@@ -290,15 +291,41 @@ class PayloadCodecTest {
 
 		List<NetworkPickerEntry> pickerEntries = new ArrayList<>();
 		for (int i = 0; i < StorageHubLimits.PICKER_PAGE_SIZE; i++) {
-			pickerEntries.add(new NetworkPickerEntry(UUID.randomUUID(), "Network " + i, i == 0 ? "owner" : "full"));
+			pickerEntries.add(new NetworkPickerEntry(
+				UUID.randomUUID(),
+				"Network " + i,
+				i == 0 ? "owner" : "full",
+				NetworkColor.values()[i % NetworkColor.values().length]
+			));
 		}
 		NetworkPickerListPayload pickerList = new NetworkPickerListPayload(1, 3, 22, pickerEntries);
 		assertEquals(pickerList, TestBuffers.roundTrip(NetworkPickerListPayload.STREAM_CODEC, pickerList));
 		NetworkNamesPayload names = new NetworkNamesPayload(List.of(
-			new NetworkNamesPayload.NetworkNameEntry(network, "Field Team"),
-			new NetworkNamesPayload.NetworkNameEntry(UUID.randomUUID(), "")
+			new NetworkNamesPayload.NetworkNameEntry(network, "Field Team", NetworkColor.CYAN),
+			new NetworkNamesPayload.NetworkNameEntry(UUID.randomUUID(), "", NetworkColor.DEFAULT)
 		));
 		assertEquals(names, TestBuffers.roundTrip(NetworkNamesPayload.STREAM_CODEC, names));
+
+		List<ManagerListPayload.ManagerEntry> managerEntries = new ArrayList<>();
+		for (int i = 0; i < StorageHubLimits.MANAGER_PAGE_SIZE; i++) {
+			managerEntries.add(new ManagerListPayload.ManagerEntry(
+				UUID.randomUUID(),
+				"Managed " + i,
+				NetworkColor.values()[i % NetworkColor.values().length],
+				i == 0 ? "owner" : "full",
+				i,
+				i * 2,
+				1_000L + i,
+				25_000L + i
+			));
+		}
+		ManagerListPayload managerList = new ManagerListPayload(1, 3, 22, managerEntries);
+		assertEquals(managerList, TestBuffers.roundTrip(ManagerListPayload.STREAM_CODEC, managerList));
+		assertEquals(new ManagerListRequestPayload(2), TestBuffers.roundTrip(ManagerListRequestPayload.STREAM_CODEC, new ManagerListRequestPayload(2)));
+		assertEquals(new ManagerColorPayload(network, NetworkColor.RED), TestBuffers.roundTrip(ManagerColorPayload.STREAM_CODEC, new ManagerColorPayload(network, NetworkColor.RED)));
+		assertEquals(new ManagerDeletePayload(network), TestBuffers.roundTrip(ManagerDeletePayload.STREAM_CODEC, new ManagerDeletePayload(network)));
+		assertEquals(new ManagerResultPayload(StorageError.NETWORK_HAS_DISKS), TestBuffers.roundTrip(ManagerResultPayload.STREAM_CODEC, new ManagerResultPayload(StorageError.NETWORK_HAS_DISKS)));
+		assertEquals(ManagerCreatePayload.INSTANCE, TestBuffers.roundTrip(ManagerCreatePayload.STREAM_CODEC, ManagerCreatePayload.INSTANCE));
 
 		StorageViewerPagePayload viewerPage = new StorageViewerPagePayload(
 			network,
@@ -385,10 +412,19 @@ class PayloadCodecTest {
 
 		List<NetworkPickerEntry> tooManyPicker = new ArrayList<>();
 		for (int i = 0; i < StorageHubLimits.PICKER_PAGE_SIZE + 1; i++) {
-			tooManyPicker.add(new NetworkPickerEntry(UUID.randomUUID(), "N" + i, "owner"));
+			tooManyPicker.add(new NetworkPickerEntry(UUID.randomUUID(), "N" + i, "owner", NetworkColor.DEFAULT));
 		}
 		NetworkPickerListPayload tooManyRows = new NetworkPickerListPayload(0, 2, 9, tooManyPicker);
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(NetworkPickerListPayload.STREAM_CODEC, tooManyRows));
+
+		List<ManagerListPayload.ManagerEntry> tooManyManager = new ArrayList<>();
+		for (int i = 0; i < StorageHubLimits.MANAGER_PAGE_SIZE + 1; i++) {
+			tooManyManager.add(new ManagerListPayload.ManagerEntry(
+				UUID.randomUUID(), "M" + i, NetworkColor.DEFAULT, "owner", 0, 0, 0L, 0L
+			));
+		}
+		ManagerListPayload tooManyManagerRows = new ManagerListPayload(0, 2, 9, tooManyManager);
+		assertThrows(EncoderException.class, () -> TestBuffers.encode(ManagerListPayload.STREAM_CODEC, tooManyManagerRows));
 	}
 
 	private static byte[] statePrefix(UUID hub, UUID network, int entryCount, int diskCount) {

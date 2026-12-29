@@ -38,6 +38,10 @@ public final class ModPayloads {
 		serverbound.register(PickerSelectPayload.TYPE, PickerSelectPayload.STREAM_CODEC);
 		serverbound.register(PickerCreatePayload.TYPE, PickerCreatePayload.STREAM_CODEC);
 		serverbound.register(PickerDisconnectPayload.TYPE, PickerDisconnectPayload.STREAM_CODEC);
+		serverbound.register(ManagerListRequestPayload.TYPE, ManagerListRequestPayload.STREAM_CODEC);
+		serverbound.register(ManagerCreatePayload.TYPE, ManagerCreatePayload.STREAM_CODEC);
+		serverbound.register(ManagerColorPayload.TYPE, ManagerColorPayload.STREAM_CODEC);
+		serverbound.register(ManagerDeletePayload.TYPE, ManagerDeletePayload.STREAM_CODEC);
 
 		PayloadTypeRegistry<RegistryFriendlyByteBuf> clientbound = PayloadTypeRegistry.clientboundPlay();
 		clientbound.register(StorageHubStatePayload.TYPE, StorageHubStatePayload.STREAM_CODEC);
@@ -48,6 +52,8 @@ public final class ModPayloads {
 		clientbound.register(OpenNetworkPickerPayload.TYPE, OpenNetworkPickerPayload.STREAM_CODEC);
 		clientbound.register(NetworkPickerListPayload.TYPE, NetworkPickerListPayload.STREAM_CODEC);
 		clientbound.register(PickerResultPayload.TYPE, PickerResultPayload.STREAM_CODEC);
+		clientbound.register(ManagerListPayload.TYPE, ManagerListPayload.STREAM_CODEC);
+		clientbound.register(ManagerResultPayload.TYPE, ManagerResultPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(StorageStateRequestPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -152,15 +158,9 @@ public final class ModPayloads {
 			}
 			menu.handleShareRemove(player, payload);
 		});
-		ServerPlayNetworking.registerGlobalReceiver(RenameNetworkPayload.TYPE, (payload, context) -> {
-			ServerPlayer player = context.player();
-			if (!(player.containerMenu instanceof AbstractStorageMenu menu)
-				|| !menu.matchesNetwork(payload.networkId())
-				|| !menu.stillValid(player)) {
-				return;
-			}
-			menu.handleRenameNetwork(player, payload);
-		});
+		ServerPlayNetworking.registerGlobalReceiver(RenameNetworkPayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleRename(context.player(), payload)
+		);
 		ServerPlayNetworking.registerGlobalReceiver(OpenTerminalPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			StorageError result = WirelessTerminalItem.openTerminalFromInventory(player);
@@ -179,6 +179,18 @@ public final class ModPayloads {
 		);
 		ServerPlayNetworking.registerGlobalReceiver(PickerDisconnectPayload.TYPE, (payload, context) ->
 			NetworkPickerService.handleDisconnect(context.player(), payload)
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ManagerListRequestPayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleList(context.player(), payload)
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ManagerCreatePayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleCreate(context.player())
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ManagerColorPayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleColor(context.player(), payload)
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ManagerDeletePayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleDelete(context.player(), payload)
 		);
 	}
 }

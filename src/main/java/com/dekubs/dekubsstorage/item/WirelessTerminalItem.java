@@ -5,6 +5,7 @@ import com.dekubs.dekubsstorage.network.OpenNetworkPickerPayload;
 import com.dekubs.dekubsstorage.network.PickerTarget;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.List;
 import java.util.UUID;
@@ -126,8 +127,12 @@ public class WirelessTerminalItem extends Item {
 			&& boundNetwork(stack) != null;
 	}
 
+	public static void bind(ItemStack stack, UUID networkId, @Nullable String displayName, NetworkColor color) {
+		NetworkBinding.bind(stack, networkId, displayName, color);
+	}
+
 	public static void bind(ItemStack stack, UUID networkId, @Nullable String displayName) {
-		NetworkBinding.bind(stack, networkId, displayName);
+		NetworkBinding.bind(stack, networkId, displayName, NetworkColor.DEFAULT);
 	}
 
 	public static void clearBinding(ItemStack stack) {
@@ -140,6 +145,10 @@ public class WirelessTerminalItem extends Item {
 
 	public static @Nullable String cachedNetworkName(@Nullable ItemStack stack) {
 		return NetworkBinding.cachedNetworkName(stack);
+	}
+
+	public static @Nullable NetworkColor cachedNetworkColor(@Nullable ItemStack stack) {
+		return NetworkBinding.cachedNetworkColor(stack);
 	}
 
 	public static boolean isBoundTo(@Nullable ItemStack stack, UUID networkId) {

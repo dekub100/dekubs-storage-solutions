@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.gametest;
 
 import com.dekubs.dekubsstorage.block.StorageHubBlockEntity;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlockEntity;
+import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
 import com.dekubs.dekubsstorage.registry.ModBlocks;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -260,6 +262,28 @@ public class StorageGameTests {
 			),
 			"Unbound access point can be broken by any player"
 		);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void networkManagerMenuClosesWhenBlockRemoved(GameTestHelper helper) {
+		BlockPos managerPos = new BlockPos(2, 2, 2);
+		helper.setBlock(managerPos, ModBlocks.NETWORK_MANAGER);
+		BlockPos absoluteManagerPos = helper.absolutePos(managerPos);
+		helper.assertTrue(
+			helper.getLevel().getBlockState(absoluteManagerPos).getMenuProvider(helper.getLevel(), absoluteManagerPos) != null,
+			"Network manager block provides a menu"
+		);
+		Player player = helper.makeMockServerPlayer(GameType.SURVIVAL);
+		player.setPos(absoluteManagerPos.getX() + 0.5, absoluteManagerPos.getY() + 0.5, absoluteManagerPos.getZ() + 0.5);
+		NetworkManagerMenu menu = new NetworkManagerMenu(
+			1,
+			player.getInventory(),
+			net.minecraft.world.inventory.ContainerLevelAccess.create(helper.getLevel(), absoluteManagerPos)
+		);
+		helper.assertTrue(menu.stillValid(player), "Manager menu is valid while the block exists");
+		helper.setBlock(managerPos, Blocks.AIR);
+		helper.assertFalse(menu.stillValid(player), "Manager menu becomes invalid when the block is removed");
 		helper.succeed();
 	}
 

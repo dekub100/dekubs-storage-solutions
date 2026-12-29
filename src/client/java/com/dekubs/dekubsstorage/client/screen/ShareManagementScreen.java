@@ -1,13 +1,11 @@
 package com.dekubs.dekubsstorage.client.screen;
 
-import com.dekubs.dekubsstorage.network.RenameNetworkPayload;
 import com.dekubs.dekubsstorage.network.ShareAddPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.ShareListRequestPayload;
 import com.dekubs.dekubsstorage.network.ShareRemovePayload;
 import com.dekubs.dekubsstorage.network.StorageError;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
-import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,8 +28,7 @@ public class ShareManagementScreen extends Screen {
 	private static final int ROW_BUTTON_WIDTH = 66;
 	private static final int ROW_BUTTON_HEIGHT = 16;
 	private static final int NAME_WIDTH = 140;
-	private static final int RENAME_Y = 26;
-	private static final int ADD_Y = 52;
+	private static final int ADD_Y = 30;
 	private static final int STATUS_Y = 182;
 	private static final int PAGE_LABEL_Y = 194;
 	private static final int NAV_Y = 206;
@@ -42,14 +39,10 @@ public class ShareManagementScreen extends Screen {
 	private int page;
 	private @Nullable StorageError statusError;
 	private String inputText = "";
-	private String renameText = "";
-	private boolean renameInitialized;
 	private @Nullable String pendingAddName;
-	private @Nullable String pendingRename;
 	private boolean requested;
 	private int panelLeft;
 	private int panelTop;
-	private EditBox renameField;
 	private EditBox nameField;
 	private Button prevButton;
 	private Button nextButton;
@@ -64,24 +57,6 @@ public class ShareManagementScreen extends Screen {
 	protected void init() {
 		this.panelLeft = (this.width - PANEL_WIDTH) / 2;
 		this.panelTop = (this.height - PANEL_HEIGHT) / 2;
-		this.renameField = new EditBox(
-			this.font,
-			this.panelLeft + 12,
-			this.panelTop + RENAME_Y,
-			146,
-			18,
-			Component.translatable("gui.dekubs_storage.share.rename")
-		);
-		this.renameField.setMaxLength(NetworkRecord.MAX_NAME_LENGTH);
-		this.renameField.setHint(Component.translatable("gui.dekubs_storage.share.rename_hint"));
-		this.renameField.setValue(this.renameText);
-		this.renameField.setResponder(value -> this.renameText = value);
-		this.addRenderableWidget(this.renameField);
-		this.addRenderableWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.share.rename_button"),
-			button -> this.sendRename()
-		).bounds(this.panelLeft + 162, this.panelTop + RENAME_Y - 1, 66, 20).build());
-
 		this.nameField = new EditBox(
 			this.font,
 			this.panelLeft + 12,
@@ -202,19 +177,10 @@ public class ShareManagementScreen extends Screen {
 			this.entries.addAll(payload.entries());
 		}
 		StorageError error = payload.error() == null ? StorageError.INVALID_REQUEST : payload.error();
-		String customName = payload.customName() == null ? "" : payload.customName();
-		if (!this.renameInitialized) {
-			this.renameText = customName;
-			this.renameInitialized = true;
-		}
 		if (this.pendingAddName != null && error == StorageError.NONE) {
 			this.inputText = "";
 		}
-		if (this.pendingRename != null && error == StorageError.NONE) {
-			this.renameText = customName;
-		}
 		this.pendingAddName = null;
-		this.pendingRename = null;
 		this.statusError = error == StorageError.NONE ? null : error;
 		this.page = Math.max(0, Math.min(this.page, this.totalPages() - 1));
 		this.rebuildWidgets();
@@ -241,24 +207,14 @@ public class ShareManagementScreen extends Screen {
 		}
 		this.inputText = name;
 		this.pendingAddName = name;
-		this.pendingRename = null;
 		this.statusError = null;
 		ClientPlayNetworking.send(new ShareAddPayload(this.networkId, name));
 	}
 
 	private void sendRemove(UUID playerId) {
 		this.pendingAddName = null;
-		this.pendingRename = null;
 		this.statusError = null;
 		ClientPlayNetworking.send(new ShareRemovePayload(this.networkId, playerId));
-	}
-
-	private void sendRename() {
-		String name = this.renameText == null ? "" : this.renameText.trim();
-		this.pendingRename = name;
-		this.pendingAddName = null;
-		this.statusError = null;
-		ClientPlayNetworking.send(new RenameNetworkPayload(this.networkId, name));
 	}
 
 	@Override

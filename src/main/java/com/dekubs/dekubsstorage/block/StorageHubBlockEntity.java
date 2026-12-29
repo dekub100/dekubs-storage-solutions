@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.menu.StorageHubOpenData;
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.storage.DiskStore;
@@ -111,6 +112,7 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 			for (ItemStack disk : store.removeHub(this.hubId)) {
 				Block.popResource(serverLevel, pos, disk);
 			}
+			NetworkManagerService.broadcastRows(serverLevel.getServer());
 		}
 		super.preRemoveSideEffects(pos, state);
 	}

@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.registry;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.mojang.serialization.Codec;
 import java.util.UUID;
 import net.minecraft.core.Registry;
@@ -15,6 +16,7 @@ public final class ModComponents {
 	public static DataComponentType<DiskSummary> DISK_SUMMARY;
 	public static DataComponentType<UUID> BOUND_NETWORK;
 	public static DataComponentType<String> BOUND_NETWORK_NAME;
+	public static DataComponentType<NetworkColor> BOUND_NETWORK_COLOR;
 
 	private static boolean registered;
 
@@ -56,6 +58,14 @@ public final class ModComponents {
 			DataComponentType.<String>builder()
 				.persistent(Codec.STRING)
 				.networkSynchronized(ByteBufCodecs.STRING_UTF8)
+				.build()
+		);
+		BOUND_NETWORK_COLOR = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			DekubsStorage.id("bound_network_color"),
+			DataComponentType.<NetworkColor>builder()
+				.persistent(NetworkColor.CODEC)
+				.networkSynchronized(NetworkColor.STREAM_CODEC)
 				.build()
 		);
 	}

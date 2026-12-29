@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.network;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
@@ -28,12 +29,14 @@ public record NetworkNamesPayload(List<NetworkNameEntry> entries) implements Cus
 		return TYPE;
 	}
 
-	public record NetworkNameEntry(UUID networkId, String customName) {
+	public record NetworkNameEntry(UUID networkId, String customName, NetworkColor color) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, NetworkNameEntry> STREAM_CODEC = StreamCodec.composite(
 			UUIDUtil.STREAM_CODEC,
 			NetworkNameEntry::networkId,
 			ByteBufCodecs.stringUtf8(StorageHubLimits.MAX_NETWORK_NAME_LENGTH),
 			NetworkNameEntry::customName,
+			NetworkColor.STREAM_CODEC,
+			NetworkNameEntry::color,
 			NetworkNameEntry::new
 		);
 	}

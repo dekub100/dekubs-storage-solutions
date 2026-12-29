@@ -125,7 +125,13 @@ public class NetworkPickerScreen extends Screen {
 				? "gui.dekubs_storage.picker.role.owner"
 				: "gui.dekubs_storage.picker.role.full"
 		);
-		return Component.empty().append(name).append(" (").append(role).append(")");
+		return Component.empty()
+			.append(NetworkNameCache.swatch(entry.color()))
+			.append(" ")
+			.append(name)
+			.append(" (")
+			.append(role)
+			.append(")");
 	}
 
 	public void acceptList(@Nullable NetworkPickerListPayload payload) {
@@ -204,10 +210,13 @@ public class NetworkPickerScreen extends Screen {
 		graphics.text(this.font, this.title, this.panelLeft + 12, this.panelTop + 10, 0xFF404040, false);
 		Component current = this.boundNetwork == null
 			? Component.translatable("gui.dekubs_storage.not_connected")
-			: Component.translatable(
-				"gui.dekubs_storage.network_name",
-				NetworkNameCache.displayName(this.boundNetwork, this.boundName)
-			);
+			: Component.empty()
+				.append(NetworkNameCache.swatch(NetworkNameCache.color(this.boundNetwork, null)))
+				.append(" ")
+				.append(Component.translatable(
+					"gui.dekubs_storage.network_name",
+					NetworkNameCache.displayName(this.boundNetwork, this.boundName)
+				));
 		graphics.text(this.font, current, this.panelLeft + 12, this.panelTop + 28, 0xFF404040, false);
 		if (this.entries.isEmpty()) {
 			graphics.centeredText(

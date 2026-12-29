@@ -72,10 +72,13 @@ public class WirelessAccessPointScreen extends AbstractContainerScreen<WirelessA
 		int labelWidth = IMAGE_WIDTH - 2 * 8 - (showButton ? NETWORK_BUTTON_WIDTH + 4 : 0);
 		Component networkText = this.menu.boundNetwork() == null
 			? Component.translatable("gui.dekubs_storage.not_connected")
-			: Component.translatable(
-				"gui.dekubs_storage.network_name",
-				NetworkNameCache.displayName(this.menu.boundNetwork(), this.menu.cachedNetworkName())
-			);
+			: Component.empty()
+				.append(NetworkNameCache.swatch(NetworkNameCache.color(this.menu.boundNetwork(), null)))
+				.append(" ")
+				.append(Component.translatable(
+					"gui.dekubs_storage.network_name",
+					NetworkNameCache.displayName(this.menu.boundNetwork(), this.menu.cachedNetworkName())
+				));
 		Component networkLabel = GuiText.fit(networkText, this.font, Math.max(20, labelWidth));
 		graphics.text(
 			this.font,

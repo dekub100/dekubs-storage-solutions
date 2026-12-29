@@ -1,6 +1,7 @@
 package com.dekubs.dekubsstorage.registry;
 
 import com.dekubs.dekubsstorage.DekubsStorage;
+import com.dekubs.dekubsstorage.block.NetworkManagerBlock;
 import com.dekubs.dekubsstorage.block.StorageHubBlock;
 import com.dekubs.dekubsstorage.block.WirelessAccessPointBlock;
 import net.minecraft.core.Registry;
@@ -18,6 +19,8 @@ public final class ModBlocks {
 	public static BlockItem STORAGE_HUB_ITEM;
 	public static Block WIRELESS_ACCESS_POINT;
 	public static BlockItem WIRELESS_ACCESS_POINT_ITEM;
+	public static Block NETWORK_MANAGER;
+	public static BlockItem NETWORK_MANAGER_ITEM;
 
 	private static boolean registered;
 
@@ -63,6 +66,24 @@ public final class ModBlocks {
 			accessPointItemKey,
 			new BlockItem(WIRELESS_ACCESS_POINT, new Item.Properties()
 				.setId(accessPointItemKey)
+				.useBlockDescriptionPrefix())
+		);
+		ResourceKey<Block> managerBlockKey = ResourceKey.create(Registries.BLOCK, DekubsStorage.id("network_manager"));
+		NETWORK_MANAGER = Registry.register(
+			BuiltInRegistries.BLOCK,
+			managerBlockKey,
+			new NetworkManagerBlock(BlockBehaviour.Properties.of()
+				.setId(managerBlockKey)
+				.strength(3.5F)
+				.requiresCorrectToolForDrops()
+				.sound(SoundType.METAL))
+		);
+		ResourceKey<Item> managerItemKey = ResourceKey.create(Registries.ITEM, DekubsStorage.id("network_manager"));
+		NETWORK_MANAGER_ITEM = Registry.register(
+			BuiltInRegistries.ITEM,
+			managerItemKey,
+			new BlockItem(NETWORK_MANAGER, new Item.Properties()
+				.setId(managerItemKey)
 				.useBlockDescriptionPrefix())
 		);
 	}

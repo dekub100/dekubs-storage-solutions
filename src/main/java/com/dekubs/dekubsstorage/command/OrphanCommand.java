@@ -1,5 +1,6 @@
 package com.dekubs.dekubsstorage.command;
 
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.NetworkNameSync;
 import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskRecord;
@@ -117,6 +118,7 @@ public final class OrphanCommand {
 		}
 		List<UUID> unbound = store.removeNetwork(networkId);
 		NetworkNameSync.broadcast(source.getServer());
+		NetworkManagerService.broadcastRows(source.getServer());
 		if (unbound.isEmpty()) {
 			source.sendSuccess(
 				() -> Component.translatable("commands.dekubs_storage.networks.delete.success", uuidComponent(networkId)),

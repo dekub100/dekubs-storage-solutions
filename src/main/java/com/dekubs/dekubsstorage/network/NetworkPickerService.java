@@ -40,7 +40,7 @@ public final class NetworkPickerService {
 		for (NetworkRecord network : accessible.subList(from, to)) {
 			String name = network.name() == null ? "" : network.name();
 			String role = network.isOwnedBy(player.getUUID()) ? "owner" : "full";
-			entries.add(new NetworkPickerEntry(network.id(), name, role));
+			entries.add(new NetworkPickerEntry(network.id(), name, role, network.color()));
 		}
 		ServerPlayNetworking.send(player, new NetworkPickerListPayload(page, totalPages, totalEntries, entries));
 	}
@@ -105,6 +105,7 @@ public final class NetworkPickerService {
 			return;
 		}
 		store.bindHub(hub.id(), target.id());
+		NetworkManagerService.broadcastRows(level.getServer());
 		openHub(player, level, pos);
 	}
 
@@ -121,6 +122,7 @@ public final class NetworkPickerService {
 		NetworkRecord created = store.createNetwork(player.getUUID());
 		store.bindHub(hub.id(), created.id());
 		NetworkNameSync.broadcast(level.getServer());
+		NetworkManagerService.broadcastRows(level.getServer());
 		openHub(player, level, pos);
 	}
 
@@ -140,6 +142,7 @@ public final class NetworkPickerService {
 			return;
 		}
 		store.unbindHub(hub.id());
+		NetworkManagerService.broadcastRows(level.getServer());
 		openHub(player, level, pos);
 	}
 
@@ -193,7 +196,7 @@ public final class NetworkPickerService {
 			sendError(player, StorageError.NOT_OWNER);
 			return;
 		}
-		WirelessTerminalItem.bind(stack, target.id(), target.name());
+		WirelessTerminalItem.bind(stack, target.id(), target.name(), target.color());
 		WirelessTerminalItem.syncInventory(player);
 		NetworkNameSync.sendTo(player, level.getServer());
 		player.openMenu(new WirelessTerminalMenuProvider(target.id(), target.displayName(), slot));
@@ -206,9 +209,10 @@ public final class NetworkPickerService {
 			return;
 		}
 		NetworkRecord created = store.createNetwork(player.getUUID());
-		WirelessTerminalItem.bind(stack, created.id(), created.name());
+		WirelessTerminalItem.bind(stack, created.id(), created.name(), created.color());
 		WirelessTerminalItem.syncInventory(player);
 		NetworkNameSync.broadcast(level.getServer());
+		NetworkManagerService.broadcastRows(level.getServer());
 		player.openMenu(new WirelessTerminalMenuProvider(created.id(), created.displayName(), slot));
 	}
 
@@ -282,6 +286,7 @@ public final class NetworkPickerService {
 		NetworkRecord created = store.createNetwork(player.getUUID());
 		accessPoint.setBinding(created.id(), player.getUUID());
 		NetworkNameSync.broadcast(level.getServer());
+		NetworkManagerService.broadcastRows(level.getServer());
 		player.openMenu(accessPoint);
 	}
 

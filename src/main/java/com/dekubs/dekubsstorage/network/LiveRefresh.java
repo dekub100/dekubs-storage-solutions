@@ -26,6 +26,7 @@ public final class LiveRefresh {
 		if (!config.liveRefreshEnabled()) {
 			return;
 		}
+		NetworkManagerService.broadcastRows(server);
 		long now = server.getTickCount();
 		long interval = config.liveRefreshIntervalTicks();
 		for (UUID networkId : changedNetworks) {

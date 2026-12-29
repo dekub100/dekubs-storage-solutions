@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "dekubs_storage:block/network_manager_side",
+    "down": "dekubs_storage:block/network_manager_side",
+    "up": "dekubs_storage:block/network_manager_side",
+    "north": "dekubs_storage:block/network_manager_front",
+    "east": "dekubs_storage:block/network_manager_side",
+    "south": "dekubs_storage:block/network_manager_side",
+    "west": "dekubs_storage:block/network_manager_side"
+  }
+}

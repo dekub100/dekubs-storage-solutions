@@ -97,6 +97,7 @@ public final class DiskStore extends SavedData {
 			if (decoded.name() != null) {
 				this.networks.get(decoded.id()).rename(decoded.name());
 			}
+			this.networks.get(decoded.id()).setColor(decoded.color());
 			for (Map.Entry<UUID, NetworkRole> accessEntry : decoded.access().entrySet()) {
 				this.networks.get(decoded.id()).grantAccess(accessEntry.getKey(), accessEntry.getValue());
 			}
@@ -400,6 +401,17 @@ public final class DiskStore extends SavedData {
 		return true;
 	}
 
+	public boolean setNetworkColor(UUID networkId, NetworkColor color) {
+		NetworkRecord network = this.getNetwork(networkId);
+		if (network == null) {
+			return false;
+		}
+		if (network.setColor(color)) {
+			this.setDirty();
+		}
+		return true;
+	}
+
 	public boolean grantNetworkAccess(UUID networkId, UUID playerId, NetworkRole role) {
 		NetworkRecord network = this.getNetwork(networkId);
 		if (network == null || !network.grantAccess(playerId, role)) {
@@ -416,6 +428,25 @@ public final class DiskStore extends SavedData {
 		}
 		this.setDirty();
 		return true;
+	}
+
+	public int installedDiskCount(UUID networkId) {
+		if (networkId == null || !this.networks.containsKey(networkId)) {
+			return 0;
+		}
+		int count = 0;
+		for (UUID hubId : this.boundHubIds(networkId)) {
+			HubRecord hub = this.hubs.get(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork())) {
+				continue;
+			}
+			for (ItemStack disk : hub.mutableDisks().values()) {
+				if (disk != null && !disk.isEmpty()) {
+					count++;
+				}
+			}
+		}
+		return count;
 	}
 
 	public List<ItemStack> installedDisks(UUID networkId) {

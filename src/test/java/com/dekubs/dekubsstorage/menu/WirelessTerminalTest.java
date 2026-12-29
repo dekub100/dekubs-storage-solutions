@@ -17,6 +17,7 @@ import com.dekubs.dekubsstorage.registry.ModItems;
 import com.dekubs.dekubsstorage.registry.ModMenus;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.NetworkColor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -46,18 +47,21 @@ class WirelessTerminalTest {
 		assertEquals(1, stack.getMaxStackSize());
 		assertNull(WirelessTerminalItem.boundNetwork(stack));
 		assertNull(WirelessTerminalItem.cachedNetworkName(stack));
+		assertNull(WirelessTerminalItem.cachedNetworkColor(stack));
 
 		UUID first = UUID.randomUUID();
 		UUID second = UUID.randomUUID();
-		WirelessTerminalItem.bind(stack, first, "Base Ops");
+		WirelessTerminalItem.bind(stack, first, "Base Ops", NetworkColor.CYAN);
 		assertEquals(first, WirelessTerminalItem.boundNetwork(stack));
 		assertEquals("Base Ops", WirelessTerminalItem.cachedNetworkName(stack));
+		assertEquals(NetworkColor.CYAN, WirelessTerminalItem.cachedNetworkColor(stack));
 		assertTrue(WirelessTerminalItem.isBoundTo(stack, first));
 		assertFalse(WirelessTerminalItem.isBoundTo(stack, second));
 
-		WirelessTerminalItem.bind(stack, second, "Field Team");
+		WirelessTerminalItem.bind(stack, second, "Field Team", NetworkColor.RED);
 		assertEquals(second, stack.get(ModComponents.BOUND_NETWORK));
 		assertEquals("Field Team", stack.get(ModComponents.BOUND_NETWORK_NAME));
+		assertEquals(NetworkColor.RED, stack.get(ModComponents.BOUND_NETWORK_COLOR));
 		assertFalse(WirelessTerminalItem.isBoundTo(stack, first));
 		assertTrue(WirelessTerminalItem.isBoundTo(stack, second));
 
@@ -67,23 +71,28 @@ class WirelessTerminalTest {
 		assertTrue(ItemStack.isSameItemSameComponents(stack, decodedNbt));
 		assertEquals(second, WirelessTerminalItem.boundNetwork(decodedNbt));
 		assertEquals("Field Team", WirelessTerminalItem.cachedNetworkName(decodedNbt));
+		assertEquals(NetworkColor.RED, WirelessTerminalItem.cachedNetworkColor(decodedNbt));
 
 		ItemStack decodedStream = TestBuffers.roundTrip(ItemStack.STREAM_CODEC, stack);
 		assertTrue(ItemStack.isSameItemSameComponents(stack, decodedStream));
 		assertEquals(second, WirelessTerminalItem.boundNetwork(decodedStream));
 		assertEquals("Field Team", WirelessTerminalItem.cachedNetworkName(decodedStream));
+		assertEquals(NetworkColor.RED, WirelessTerminalItem.cachedNetworkColor(decodedStream));
 
 		WirelessTerminalItem.bind(stack, first, null);
 		assertEquals(first, WirelessTerminalItem.boundNetwork(stack));
 		assertNull(WirelessTerminalItem.cachedNetworkName(stack));
+		assertEquals(NetworkColor.DEFAULT, WirelessTerminalItem.cachedNetworkColor(stack));
 		assertTrue(WirelessTerminalItem.isBoundTo(stack, first));
 
 		WirelessTerminalItem.clearBinding(stack);
 		assertNull(WirelessTerminalItem.boundNetwork(stack));
 		assertNull(WirelessTerminalItem.cachedNetworkName(stack));
+		assertNull(WirelessTerminalItem.cachedNetworkColor(stack));
 		assertFalse(WirelessTerminalItem.isBoundTerminal(stack));
 		assertFalse(stack.has(ModComponents.BOUND_NETWORK));
 		assertFalse(stack.has(ModComponents.BOUND_NETWORK_NAME));
+		assertFalse(stack.has(ModComponents.BOUND_NETWORK_COLOR));
 	}
 
 	@Test
