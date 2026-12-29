@@ -68,6 +68,29 @@ The mod targets Minecraft 26.3 only. Backports to older Minecraft versions are n
 
 The mod jar is written to `build/libs/dekubs-storage-<version>.jar`. GitHub Actions runs the same headless checks on pull requests and publishes tagged releases. See [docs/development.md](docs/development.md) for the first-run EULA step, project layout, CI checks and development workflow.
 
+## Inspirations and credits
+
+This mod is not a port or fork of any other mod. These projects are credited for the ideas, behavior references, API compatibility work and design inspiration that went into it. Reference mods were checked as documented in [research/](research/); the implementation was written for this project.
+
+### Design inspiration
+
+- [Refined Storage 2](https://github.com/refinedmods/refinedstorage2): storage disks, drives, grid search and network storage concepts, and the main comparison point for a simpler powered-storage alternative.
+- [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energistics-2): storage cells and drives as high-level concepts, and the types-per-cell limit this mod deliberately avoids.
+- [Tom's Simple Storage](https://github.com/tom5454/Toms-Storage): the no-power terminal grid, crafting grid and Fabric 26.3 screen and sync patterns used as a primary reference.
+- [Sophisticated Backpacks](https://github.com/P3pp3rF1y/SophisticatedBackpacks) and [Sophisticated Core](https://github.com/P3pp3rF1y/SophisticatedCore): tier upgrades that preserve stored contents and the recipe and component patterns used as reference for `disk_upgrade`.
+- [Flux Networks](https://modrinth.com/mod/flux-networks): the persistent named network model with endpoints bound by UUID and player access instead of power mechanics.
+- [Create](https://github.com/Creators-of-Create/Create): in-game admin editing of server config from the client config menu, used as inspiration for the planned config screen behavior.
+
+### Optional integrations and compatibility references
+
+- [EMI](https://modrinth.com/mod/emi) and [EMI - Port Forward (PF-EMI)](https://modrinth.com/mod/pf-emi): recipe viewer transfer and crafting station integration.
+- [JEI](https://modrinth.com/mod/jei) and [REI](https://modrinth.com/mod/rei): optional recipe viewer transfer and crafting station integration.
+- [Mod Menu](https://modrinth.com/mod/modmenu): optional config screen entry point.
+- [Inventory Profiles Next](https://modrinth.com/mod/inventory-profiles-next): screen exclusion and locked-slot handling for Deposit.
+- [Jade](https://modrinth.com/mod/jade) and [WTHIT](https://modrinth.com/mod/wthit): planned optional block overlays.
+- [Fabric API](https://github.com/FabricMC/fabric): required platform API for networking, menus, transfer API and client integration.
+- [Fabric Example Mod](https://github.com/FabricMC/fabric-example-mod): build, registration and toolchain template reference for Fabric 26.3.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
