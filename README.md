@@ -4,6 +4,8 @@ A simpler alternative to RS2 and AE2. One Storage Hub block holds removable stor
 
 **Status:** Feature complete and tested in a development server and client. Crafting grid, recipe viewer support, persistent networks with per-hub disks, unbound hubs and endpoints, the wireless terminal, the wireless access point, the Network Manager block, network colors, sharing, access point hopper automation and quality of life features are implemented. Not yet released.
 
+*the mod wont be released on platforms like modrinth or curseforge because fully ai generated code (which this mod is) is banned on modrinth and i cba to deal with curseforge*
+
 ## Features
 
 - **Hub and disks:** the Storage Hub combines a local disk bay and the storage terminal. Each hub owns its own fixed-slot disks, and moving a hub to another network moves its disks with it. Disk items keep their stored items when removed from a hub.
