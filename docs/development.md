@@ -50,15 +50,17 @@ Reference repositories cloned for reading are kept out of git, for example in `r
 
 ## Research before coding
 
-Verify API names, versions and behavior against 26.3 sources before implementing. Do not guess from older tutorials: Minecraft 26.3 uses official Mojang names and changed APIs such as screen rendering, text input focus and data components.
+Verify 26.3 API names, versions and behavior against 26.3 docs and sources before relying on them. Do not guess from older tutorials: Minecraft 26.3 uses official Mojang names and changed APIs such as screen rendering, text input focus and data components.
+
+Write or update a dated note under `research/` when the API, version, build setting or behavior is new to the project or not already recorded, when the finding took real digging or would be annoying to rediscover, or when adding a mixin. Changes that only use already-verified APIs, such as docs, text, refactors, tests or tuning an existing constant, need no new note. Write the note before or alongside the change.
 
 A practical order:
 
 1. Check the versioned Fabric docs at `https://docs.fabricmc.net/26.3/...` and the 26.3 Fabric API source.
 2. Read the relevant Minecraft 26.3 source available through Loom to confirm exact class and method names.
 3. Inspect open-source mods for 26.3 patterns when needed. Use them for architecture and API usage only, respect their licenses and do not copy code.
-4. Write a dated note under `research/` before implementing. Record the question, source URLs with branch, commit or date checked, verified findings with exact class and method names, decisions and open items.
-5. Do not implement from an open item. Verify it first or record it for later.
+4. Record the finding in a dated note under `research/`. Include the question, source URLs with branch, commit or date checked, verified findings with exact class and method names, decisions and open items.
+5. Do not implement from an open item. Verify it first or record it later.
 6. Re-verify and update the note, including its `Last verified` date, when the toolchain or Minecraft version changes.
 
 If something fails for a non-obvious reason, check docs and source before guessing, then record the lesson and its source.

@@ -11,8 +11,8 @@ Thanks for taking a look. This is a personal project shared as-is, so issues and
 ## Before you code
 
 - Read [docs/development.md](docs/development.md) and [docs/design.md](docs/design.md) first.
-- Verify API names, versions and behavior against 26.3 docs and sources before implementing. Do not guess from older tutorials.
-- Record findings in a dated note under [research/](research/) before implementing a feature. See [research/README.md](research/README.md) for the note format.
+- Verify 26.3 API names, versions and behavior against 26.3 docs and sources before relying on them. Do not guess from older tutorials.
+- Record findings in a dated note under [research/](research/) when they are new, took real digging or change an earlier note. See [research/README.md](research/README.md). Changes that only use already-verified APIs need no new note.
 - Follow the style of the surrounding code: Java 25, tabs, short focused commits and short imperative commit subjects.
 - Keep the mod self-contained. Fabric API is the only required dependency, and recipe viewer integrations (EMI, JEI, REI) stay optional and isolated.
 - The server is the source of truth for storage actions. Never trust client counts, item data or slot indexes.

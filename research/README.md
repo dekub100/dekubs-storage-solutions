@@ -43,6 +43,8 @@ Dated notes recording the API, version and behavior checks made before implement
 ## Rules
 
 - One file per topic, named `YYYY-MM-DD-topic.md`.
+- Write or update a note when an API, version, build setting or behavior is new to the project or not already recorded, when the finding took real digging or would be annoying to rediscover, or when adding a mixin. Changes that only use already-verified APIs, such as docs, text, refactors, tests or tuning an existing constant, need no new note.
+- Prefer updating an existing note over adding a near-duplicate. Existing notes remain valid as written; do not rewrite old notes to match new wording.
 - Every note lists source URLs for external docs, repositories and metadata, or the Minecraft version and source class names checked through Loom. Include the branch, commit or page date checked, and a `Last verified` date.
 - Mark anything not yet verified under Open items. Do not implement from an open item.
 - Re-verify notes when the toolchain or Minecraft version changes, and update the `Last verified` date.

@@ -15,8 +15,8 @@ Guidance for coding agents and contributors working on dekub's storage solutions
 ## Before changing code
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md), [docs/development.md](docs/development.md) and [docs/design.md](docs/design.md).
-- Verify API names, versions and behavior against 26.3 docs and sources before implementing. Do not guess from older tutorials; Minecraft 26.3 uses official Mojang names.
-- Record verified findings in a dated note under [research/](research/) before implementing a feature. See [research/README.md](research/README.md) for the note format.
+- Verify 26.3 API names, versions and behavior against 26.3 docs and sources before relying on them. Do not guess from older tutorials; Minecraft 26.3 uses official Mojang names.
+- Record a finding in a dated note under [research/](research/) when it is new to the project, took real digging, or changes an earlier note. See [research/README.md](research/README.md). Changes that only use already-verified APIs need no new note.
 - Update the README, ROADMAP, docs/features.md, docs and research notes when behavior or rules change.
 
 ## Hard rules
