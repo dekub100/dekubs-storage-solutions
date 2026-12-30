@@ -7,8 +7,10 @@ import com.dekubs.dekubsstorage.advancement.ModCriteria;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
 import com.dekubs.dekubsstorage.sound.SoundCue;
 import com.dekubs.dekubsstorage.sound.SoundFeedback;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
 import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -73,7 +75,12 @@ public class StorageHubBlock extends BaseEntityBlock {
 		if (level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub) {
 			UUID hubId = hub.ensureHubId();
 			if (level instanceof ServerLevel serverLevel) {
-				DiskStore.get(serverLevel).ensureHub(hubId);
+				DiskStore store = DiskStore.get(serverLevel);
+				store.ensureHub(hubId);
+				EndpointLocation location = new EndpointLocation(serverLevel.dimension().identifier(), pos);
+				if (store.updateHubLocation(hubId, location)) {
+					NetworkManagerService.broadcastRows(serverLevel.getServer());
+				}
 			}
 		}
 	}

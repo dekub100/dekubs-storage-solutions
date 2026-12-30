@@ -16,6 +16,8 @@ import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.sound.SoundCue;
 import com.dekubs.dekubsstorage.storage.DiskSummary;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
+import com.dekubs.dekubsstorage.storage.EndpointType;
 import com.dekubs.dekubsstorage.storage.NetworkColor;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -378,6 +380,26 @@ class PayloadCodecTest {
 		ManagerListPayload managerList = new ManagerListPayload(1, 3, 22, managerEntries);
 		assertEquals(managerList, TestBuffers.roundTrip(ManagerListPayload.STREAM_CODEC, managerList));
 		assertEquals(new ManagerListRequestPayload(2), TestBuffers.roundTrip(ManagerListRequestPayload.STREAM_CODEC, new ManagerListRequestPayload(2)));
+		List<ManagerEndpointsPayload.ManagerEndpointEntry> endpointEntries = List.of(
+			new ManagerEndpointsPayload.ManagerEndpointEntry(
+				EndpointType.STORAGE_HUB,
+				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(12, 64, -30))
+			),
+			new ManagerEndpointsPayload.ManagerEndpointEntry(
+				EndpointType.WIRELESS_ACCESS_POINT,
+				new EndpointLocation(Identifier.fromNamespaceAndPath("example", "sky"), new BlockPos(-4, 100, 7))
+			)
+		);
+		ManagerEndpointsPayload endpoints = new ManagerEndpointsPayload(
+			network, 1, 2, 7, endpointEntries, StorageError.NONE
+		);
+		assertEquals(endpoints, TestBuffers.roundTrip(ManagerEndpointsPayload.STREAM_CODEC, endpoints));
+		assertEquals(
+			new ManagerEndpointsRequestPayload(network, 1),
+			TestBuffers.roundTrip(ManagerEndpointsRequestPayload.STREAM_CODEC, new ManagerEndpointsRequestPayload(network, 1))
+		);
+		assertEquals(EndpointType.STORAGE_HUB, EndpointType.fromId(-1));
+		assertEquals(EndpointType.WIRELESS_ACCESS_POINT, EndpointType.fromId(EndpointType.WIRELESS_ACCESS_POINT.id()));
 		assertEquals(new ManagerColorPayload(network, NetworkColor.RED), TestBuffers.roundTrip(ManagerColorPayload.STREAM_CODEC, new ManagerColorPayload(network, NetworkColor.RED)));
 		assertEquals(new ManagerDeletePayload(network), TestBuffers.roundTrip(ManagerDeletePayload.STREAM_CODEC, new ManagerDeletePayload(network)));
 		assertEquals(new ManagerResultPayload(StorageError.NETWORK_HAS_DISKS), TestBuffers.roundTrip(ManagerResultPayload.STREAM_CODEC, new ManagerResultPayload(StorageError.NETWORK_HAS_DISKS)));
@@ -476,6 +498,18 @@ class PayloadCodecTest {
 		}
 		ManagerListPayload tooManyManagerRows = new ManagerListPayload(0, 2, 9, tooManyManager);
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(ManagerListPayload.STREAM_CODEC, tooManyManagerRows));
+
+		List<ManagerEndpointsPayload.ManagerEndpointEntry> tooManyEndpoints = new ArrayList<>();
+		for (int i = 0; i < StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE + 1; i++) {
+			tooManyEndpoints.add(new ManagerEndpointsPayload.ManagerEndpointEntry(
+				EndpointType.STORAGE_HUB,
+				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(i, 64, 0))
+			));
+		}
+		ManagerEndpointsPayload tooManyEndpointRows = new ManagerEndpointsPayload(
+			network, 0, 2, 9, tooManyEndpoints, StorageError.NONE
+		);
+		assertThrows(EncoderException.class, () -> TestBuffers.encode(ManagerEndpointsPayload.STREAM_CODEC, tooManyEndpointRows));
 	}
 
 	private static byte[] statePrefix(UUID hub, UUID network, int diskCount) {

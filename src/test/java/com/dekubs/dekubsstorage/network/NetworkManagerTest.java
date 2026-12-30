@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dekubs.dekubsstorage.TestSetup;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
+import com.dekubs.dekubsstorage.storage.EndpointType;
 import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRole;
@@ -15,7 +17,9 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -128,5 +132,88 @@ class NetworkManagerTest {
 		assertEquals(List.of(hub), store.removeNetwork(first));
 		assertEquals(0, store.installedDiskCount(first));
 		assertEquals(null, store.getNetwork(first));
+	}
+
+	@Test
+	void managerEndpointsPageSortsClampsAndClearsWithNetwork() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID network = store.createNetwork(owner).id();
+		Identifier overworld = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+		Identifier nether = Identifier.fromNamespaceAndPath("minecraft", "the_nether");
+
+		UUID hubA = UUID.randomUUID();
+		store.ensureHub(hubA);
+		store.bindHub(hubA, network);
+		store.updateHubLocation(hubA, new EndpointLocation(overworld, new BlockPos(10, 64, 5)));
+		UUID hubB = UUID.randomUUID();
+		store.ensureHub(hubB);
+		store.bindHub(hubB, network);
+		store.updateHubLocation(hubB, new EndpointLocation(overworld, new BlockPos(-3, 70, 2)));
+		UUID hubWithoutLocation = UUID.randomUUID();
+		store.ensureHub(hubWithoutLocation);
+		store.bindHub(hubWithoutLocation, network);
+
+		EndpointLocation apNether = new EndpointLocation(nether, new BlockPos(1, 2, 3));
+		EndpointLocation apOverworldA = new EndpointLocation(overworld, new BlockPos(10, 64, 4));
+		EndpointLocation apOverworldB = new EndpointLocation(overworld, new BlockPos(4, 64, 4));
+		assertTrue(store.setAccessPointBinding(apNether, network));
+		assertTrue(store.setAccessPointBinding(apOverworldA, network));
+		assertTrue(store.setAccessPointBinding(apOverworldB, network));
+
+		ManagerEndpointsPayload pageZero = NetworkManagerService.buildEndpointsPage(store, network, 0);
+		assertEquals(network, pageZero.networkId());
+		assertEquals(StorageError.NONE, pageZero.error());
+		assertEquals(0, pageZero.page());
+		assertEquals(1, pageZero.totalPages());
+		assertEquals(5, pageZero.totalEntries());
+		assertEquals(5, pageZero.entries().size());
+		assertEquals(
+			List.of(
+				new ManagerEndpointsPayload.ManagerEndpointEntry(
+					EndpointType.STORAGE_HUB,
+					new EndpointLocation(overworld, new BlockPos(-3, 70, 2))
+				),
+				new ManagerEndpointsPayload.ManagerEndpointEntry(
+					EndpointType.WIRELESS_ACCESS_POINT,
+					apOverworldB
+				),
+				new ManagerEndpointsPayload.ManagerEndpointEntry(
+					EndpointType.WIRELESS_ACCESS_POINT,
+					apOverworldA
+				),
+				new ManagerEndpointsPayload.ManagerEndpointEntry(
+					EndpointType.STORAGE_HUB,
+					new EndpointLocation(overworld, new BlockPos(10, 64, 5))
+				),
+				new ManagerEndpointsPayload.ManagerEndpointEntry(
+					EndpointType.WIRELESS_ACCESS_POINT,
+					apNether
+				)
+			),
+			pageZero.entries()
+		);
+
+		UUID extraHub = UUID.randomUUID();
+		store.ensureHub(extraHub);
+		store.bindHub(extraHub, network);
+		store.updateHubLocation(extraHub, new EndpointLocation(nether, new BlockPos(5, 80, 0)));
+		ManagerEndpointsPayload secondPage = NetworkManagerService.buildEndpointsPage(store, network, 99);
+		assertEquals(1, secondPage.page());
+		assertEquals(2, secondPage.totalPages());
+		assertEquals(6, secondPage.totalEntries());
+		assertEquals(1, secondPage.entries().size());
+		assertEquals(EndpointType.STORAGE_HUB, secondPage.entries().get(0).type());
+		assertEquals(new EndpointLocation(nether, new BlockPos(5, 80, 0)), secondPage.entries().get(0).location());
+
+		assertTrue(store.removeAccessPoint(apOverworldB));
+		assertFalse(store.removeAccessPoint(apOverworldB));
+		assertTrue(store.setAccessPointBinding(apOverworldB, network));
+
+		store.removeNetwork(network);
+		assertFalse(store.setAccessPointBinding(apOverworldB, network));
+		store.getOrCreateNetwork(network, owner);
+		assertTrue(store.accessPointsForNetwork(network).isEmpty());
+		assertEquals(StorageError.DISCONNECTED, NetworkManagerService.buildEndpointsPage(store, UUID.randomUUID(), 0).error());
 	}
 }

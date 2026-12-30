@@ -18,10 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -130,8 +132,77 @@ class DiskStoreCodecTest {
 		HubRecord nbtDecoded = roundTrip(HubRecord.CODEC, decoded);
 		assertEquals(decoded.id(), nbtDecoded.id());
 		assertEquals(decoded.boundNetwork(), nbtDecoded.boundNetwork());
+		assertNull(nbtDecoded.location());
 		assertEquals(1, nbtDecoded.diskEntries().size());
 		assertEquals(3, nbtDecoded.diskEntries().get(0).slot());
+
+		EndpointLocation location = new EndpointLocation(
+			Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+			new BlockPos(12, 64, -30)
+		);
+		HubRecord withLocation = new HubRecord(id, networkId, location);
+		HubRecord decodedLocation = roundTrip(HubRecord.CODEC, withLocation);
+		assertEquals(location, decodedLocation.location());
+	}
+
+	@Test
+	void accessPointLocationRecordsRoundTripAndSanitize() {
+		DiskStore store = new DiskStore();
+		UUID owner = UUID.randomUUID();
+		UUID network = store.createNetwork(owner).id();
+		UUID otherNetwork = store.createNetwork(owner).id();
+		UUID hub = UUID.randomUUID();
+		store.ensureHub(hub);
+		store.bindHub(hub, network);
+		EndpointLocation hubLocation = new EndpointLocation(
+			Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+			new BlockPos(10, 64, -20)
+		);
+		assertTrue(store.updateHubLocation(hub, hubLocation));
+		assertFalse(store.updateHubLocation(hub, hubLocation));
+		EndpointLocation accessPointLocation = new EndpointLocation(
+			Identifier.fromNamespaceAndPath("minecraft", "the_nether"),
+			new BlockPos(1, 2, 3)
+		);
+		assertTrue(store.setAccessPointBinding(accessPointLocation, network));
+		assertFalse(store.setAccessPointBinding(accessPointLocation, network));
+		assertEquals(
+			List.of(new AccessPointRecord(accessPointLocation, network)),
+			store.accessPointsForNetwork(network)
+		);
+
+		DiskStore decoded = roundTrip(DiskStore.CODEC, store);
+		assertEquals(hubLocation, decoded.getHub(hub).location());
+		assertEquals(
+			List.of(new AccessPointRecord(accessPointLocation, network)),
+			decoded.accessPointsForNetwork(network)
+		);
+
+		JsonObject root = DiskStore.CODEC.encodeStart(JsonOps.INSTANCE, store).getOrThrow().getAsJsonObject();
+		JsonArray accessPoints = new JsonArray();
+		accessPoints.add(AccessPointRecord.CODEC.encodeStart(
+			JsonOps.INSTANCE,
+			new AccessPointRecord(accessPointLocation, network)
+		).getOrThrow());
+		accessPoints.add(AccessPointRecord.CODEC.encodeStart(
+			JsonOps.INSTANCE,
+			new AccessPointRecord(accessPointLocation, otherNetwork)
+		).getOrThrow());
+		EndpointLocation staleLocation = new EndpointLocation(
+			Identifier.fromNamespaceAndPath("minecraft", "the_end"),
+			new BlockPos(4, 5, 6)
+		);
+		accessPoints.add(AccessPointRecord.CODEC.encodeStart(
+			JsonOps.INSTANCE,
+			new AccessPointRecord(staleLocation, UUID.randomUUID())
+		).getOrThrow());
+		root.add("access_points", accessPoints);
+		DiskStore sanitized = DiskStore.CODEC.parse(JsonOps.INSTANCE, root).getOrThrow();
+		assertEquals(
+			List.of(new AccessPointRecord(accessPointLocation, network)),
+			sanitized.accessPointsForNetwork(network)
+		);
+		assertTrue(sanitized.accessPointsForNetwork(otherNetwork).isEmpty());
 	}
 
 	@Test
@@ -374,6 +445,7 @@ class DiskStoreCodecTest {
 
 		assertEquals(3, decoded.networkCount());
 		assertEquals(4, decoded.hubCount());
+		assertTrue(decoded.boundHubIds(network).contains(networkHub));
 		assertEquals(owner, decoded.getNetwork(network).owner());
 		assertNull(decoded.getNetwork(network).name());
 		assertEquals(List.of(0, 1), List.copyOf(decoded.installedDiskSlots(networkHub).keySet()));

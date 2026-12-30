@@ -2,8 +2,10 @@ package com.dekubs.dekubsstorage.block;
 
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointMenu;
 import com.dekubs.dekubsstorage.menu.WirelessAccessPointOpenData;
+import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.UUID;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
@@ -19,6 +21,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -98,6 +101,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		this.binder = binderId;
 		this.localRevision++;
 		this.setChanged();
+		this.syncEndpointIndex();
 	}
 
 	public void clearBinding() {
@@ -105,6 +109,7 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 		this.binder = null;
 		this.localRevision++;
 		this.setChanged();
+		this.syncEndpointIndex();
 	}
 
 	public boolean ensureValidBinding(DiskStore store) {
@@ -112,6 +117,29 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 			this.clearBinding();
 		}
 		return this.boundNetwork != null;
+	}
+
+	@Override
+	public void setLevel(Level level) {
+		super.setLevel(level);
+		this.syncEndpointIndex();
+	}
+
+	private void syncEndpointIndex() {
+		if (!(this.level instanceof ServerLevel serverLevel)) {
+			return;
+		}
+		DiskStore store = DiskStore.get(serverLevel);
+		EndpointLocation location = new EndpointLocation(serverLevel.dimension().identifier(), this.worldPosition);
+		boolean changed;
+		if (this.boundNetwork != null && store.getNetwork(this.boundNetwork) != null) {
+			changed = store.setAccessPointBinding(location, this.boundNetwork);
+		} else {
+			changed = store.removeAccessPoint(location);
+		}
+		if (changed) {
+			NetworkManagerService.broadcastRows(serverLevel.getServer());
+		}
 	}
 
 	@Override
@@ -201,6 +229,11 @@ public class WirelessAccessPointBlockEntity extends BlockEntity implements Exten
 	@Override
 	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
 		if (this.level instanceof ServerLevel serverLevel) {
+			DiskStore store = DiskStore.get(serverLevel);
+			EndpointLocation location = new EndpointLocation(serverLevel.dimension().identifier(), pos);
+			if (store.removeAccessPoint(location)) {
+				NetworkManagerService.broadcastRows(serverLevel.getServer());
+			}
 			ItemStack leftover = this.insertSlot.removeItemNoUpdate(INSERT_SLOT);
 			if (!leftover.isEmpty()) {
 				Block.popResource(serverLevel, pos, leftover);

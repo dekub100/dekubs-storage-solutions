@@ -55,11 +55,19 @@ public final class DiskStore extends SavedData {
 		).apply(instance, DiskEntry::new));
 	}
 
-	private record StoreData(List<DiskEntry> disks, List<NetworkRecord> networks, List<HubRecord> hubs) {
+	private record StoreData(
+		List<DiskEntry> disks,
+		List<NetworkRecord> networks,
+		List<HubRecord> hubs,
+		List<AccessPointRecord> accessPoints
+	) {
 		static final Codec<StoreData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			DiskEntry.CODEC.listOf().optionalFieldOf("disks", List.of()).forGetter(StoreData::disks),
 			NetworkRecord.CODEC.listOf().optionalFieldOf("networks", List.of()).forGetter(StoreData::networks),
-			HubRecord.CODEC.listOf().optionalFieldOf("hubs", List.of()).forGetter(StoreData::hubs)
+			HubRecord.CODEC.listOf().optionalFieldOf("hubs", List.of()).forGetter(StoreData::hubs),
+			AccessPointRecord.CODEC.listOf()
+				.optionalFieldOf("access_points", List.of())
+				.forGetter(StoreData::accessPoints)
 		).apply(instance, StoreData::new));
 	}
 
@@ -75,6 +83,7 @@ public final class DiskStore extends SavedData {
 	private final LinkedHashMap<UUID, DiskRecord> records = new LinkedHashMap<>();
 	private final LinkedHashMap<UUID, NetworkRecord> networks = new LinkedHashMap<>();
 	private final LinkedHashMap<UUID, HubRecord> hubs = new LinkedHashMap<>();
+	private final LinkedHashMap<EndpointLocation, AccessPointRecord> accessPoints = new LinkedHashMap<>();
 	private final HashMap<UUID, UUID> diskToHub = new HashMap<>();
 	private final TreeMap<UUID, TreeSet<UUID>> networkToHubs = new TreeMap<>();
 	private final transient LinkedHashSet<UUID> pendingChangedNetworks = new LinkedHashSet<>();
@@ -121,7 +130,7 @@ public final class DiskStore extends SavedData {
 			if (boundNetwork != null && !this.networks.containsKey(boundNetwork)) {
 				boundNetwork = null;
 			}
-			HubRecord hub = new HubRecord(decoded.id(), boundNetwork);
+			HubRecord hub = new HubRecord(decoded.id(), boundNetwork, decoded.location());
 			for (var entry : decoded.diskEntries()) {
 				int slot = entry.slot();
 				ItemStack stored = entry.disk();
@@ -148,6 +157,15 @@ public final class DiskStore extends SavedData {
 			}
 			this.hubs.put(hub.id(), hub);
 		}
+		for (AccessPointRecord decoded : data.accessPoints()) {
+			if (decoded == null || decoded.location() == null || decoded.boundNetwork() == null) {
+				continue;
+			}
+			if (!this.networks.containsKey(decoded.boundNetwork())) {
+				continue;
+			}
+			this.accessPoints.putIfAbsent(decoded.location(), decoded);
+		}
 		this.rebuildIndices();
 	}
 
@@ -172,7 +190,12 @@ public final class DiskStore extends SavedData {
 		for (Map.Entry<UUID, DiskRecord> entry : this.records.entrySet()) {
 			diskEntries.add(new DiskEntry(entry.getKey(), entry.getValue()));
 		}
-		return new StoreData(diskEntries, List.copyOf(this.networks.values()), List.copyOf(this.hubs.values()));
+		return new StoreData(
+			diskEntries,
+			List.copyOf(this.networks.values()),
+			List.copyOf(this.hubs.values()),
+			List.copyOf(this.accessPoints.values())
+		);
 	}
 
 	public static DiskStore get(MinecraftServer server) {
@@ -256,6 +279,54 @@ public final class DiskStore extends SavedData {
 		this.hubs.put(hubId, created);
 		this.setDirty();
 		return created;
+	}
+
+	public boolean updateHubLocation(UUID hubId, @Nullable EndpointLocation location) {
+		HubRecord hub = this.getHub(hubId);
+		if (hub == null || location == null || location.equals(hub.location())) {
+			return false;
+		}
+		hub.setLocation(location);
+		this.setDirty();
+		return true;
+	}
+
+	public boolean setAccessPointBinding(EndpointLocation location, UUID networkId) {
+		if (location == null || networkId == null || !this.networks.containsKey(networkId)) {
+			return false;
+		}
+		AccessPointRecord existing = this.accessPoints.get(location);
+		if (existing != null && networkId.equals(existing.boundNetwork())) {
+			return false;
+		}
+		this.accessPoints.put(location, new AccessPointRecord(location, networkId));
+		this.setDirty();
+		return true;
+	}
+
+	public boolean removeAccessPoint(EndpointLocation location) {
+		if (location == null) {
+			return false;
+		}
+		AccessPointRecord removed = this.accessPoints.remove(location);
+		if (removed == null) {
+			return false;
+		}
+		this.setDirty();
+		return true;
+	}
+
+	public List<AccessPointRecord> accessPointsForNetwork(UUID networkId) {
+		if (networkId == null || !this.networks.containsKey(networkId)) {
+			return List.of();
+		}
+		List<AccessPointRecord> result = new ArrayList<>();
+		for (AccessPointRecord record : this.accessPoints.values()) {
+			if (networkId.equals(record.boundNetwork())) {
+				result.add(record);
+			}
+		}
+		return List.copyOf(result);
 	}
 
 	public NetworkRecord getOrCreateNetwork(UUID networkId, @Nullable UUID owner) {
@@ -717,6 +788,7 @@ public final class DiskStore extends SavedData {
 				unbound.add(hub.id());
 			}
 		}
+		this.accessPoints.values().removeIf(record -> networkId.equals(record.boundNetwork()));
 		Collections.sort(unbound);
 		this.setDirty();
 		return List.copyOf(unbound);

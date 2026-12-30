@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.client;
 import com.dekubs.dekubsstorage.DekubsStorage;
 import com.dekubs.dekubsstorage.client.screen.AbstractStorageScreen;
 import com.dekubs.dekubsstorage.client.screen.ConfigScreen;
+import com.dekubs.dekubsstorage.client.screen.NetworkEndpointsScreen;
 import com.dekubs.dekubsstorage.client.screen.NetworkManagerScreen;
 import com.dekubs.dekubsstorage.client.sound.SoundCuePlayer;
 import com.dekubs.dekubsstorage.client.screen.NetworkPickerScreen;
@@ -13,6 +14,7 @@ import com.dekubs.dekubsstorage.client.screen.WirelessTerminalScreen;
 import com.dekubs.dekubsstorage.item.WirelessTerminalItem;
 import com.dekubs.dekubsstorage.network.AccessPointFilterPayload;
 import com.dekubs.dekubsstorage.network.ActionResultPayload;
+import com.dekubs.dekubsstorage.network.ManagerEndpointsPayload;
 import com.dekubs.dekubsstorage.network.ManagerListPayload;
 import com.dekubs.dekubsstorage.network.ManagerResultPayload;
 import com.dekubs.dekubsstorage.network.NetworkNamesPayload;
@@ -121,6 +123,13 @@ public class DekubsStorageClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ManagerListPayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
 				screen.acceptList(payload);
+			} else if (context.client().gui.screen() instanceof NetworkEndpointsScreen screen) {
+				screen.requestRefresh();
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ManagerEndpointsPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof NetworkEndpointsScreen screen) {
+				screen.acceptEndpoints(payload);
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ManagerResultPayload.TYPE, (payload, context) -> {

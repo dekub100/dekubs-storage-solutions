@@ -41,6 +41,7 @@ public final class ModPayloads {
 		serverbound.register(PickerCreatePayload.TYPE, PickerCreatePayload.STREAM_CODEC);
 		serverbound.register(PickerDisconnectPayload.TYPE, PickerDisconnectPayload.STREAM_CODEC);
 		serverbound.register(ManagerListRequestPayload.TYPE, ManagerListRequestPayload.STREAM_CODEC);
+		serverbound.register(ManagerEndpointsRequestPayload.TYPE, ManagerEndpointsRequestPayload.STREAM_CODEC);
 		serverbound.register(ManagerCreatePayload.TYPE, ManagerCreatePayload.STREAM_CODEC);
 		serverbound.register(ManagerColorPayload.TYPE, ManagerColorPayload.STREAM_CODEC);
 		serverbound.register(ManagerDeletePayload.TYPE, ManagerDeletePayload.STREAM_CODEC);
@@ -59,6 +60,7 @@ public final class ModPayloads {
 		clientbound.register(NetworkPickerListPayload.TYPE, NetworkPickerListPayload.STREAM_CODEC);
 		clientbound.register(PickerResultPayload.TYPE, PickerResultPayload.STREAM_CODEC);
 		clientbound.register(ManagerListPayload.TYPE, ManagerListPayload.STREAM_CODEC);
+		clientbound.register(ManagerEndpointsPayload.TYPE, ManagerEndpointsPayload.STREAM_CODEC);
 		clientbound.register(ManagerResultPayload.TYPE, ManagerResultPayload.STREAM_CODEC);
 		clientbound.register(AccessPointFilterPayload.TYPE, AccessPointFilterPayload.STREAM_CODEC);
 		clientbound.register(PlaySoundCuePayload.TYPE, PlaySoundCuePayload.STREAM_CODEC);
@@ -206,6 +208,9 @@ public final class ModPayloads {
 		);
 		ServerPlayNetworking.registerGlobalReceiver(ManagerListRequestPayload.TYPE, (payload, context) ->
 			NetworkManagerService.handleList(context.player(), payload)
+		);
+		ServerPlayNetworking.registerGlobalReceiver(ManagerEndpointsRequestPayload.TYPE, (payload, context) ->
+			NetworkManagerService.handleEndpoints(context.player(), payload)
 		);
 		ServerPlayNetworking.registerGlobalReceiver(ManagerCreatePayload.TYPE, (payload, context) ->
 			NetworkManagerService.handleCreate(context.player())

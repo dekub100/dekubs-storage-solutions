@@ -2,11 +2,16 @@ package com.dekubs.dekubsstorage.network;
 
 import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
 import com.dekubs.dekubsstorage.advancement.ModCriteria;
+import com.dekubs.dekubsstorage.storage.AccessPointRecord;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
+import com.dekubs.dekubsstorage.storage.EndpointType;
+import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkColor;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.dekubs.dekubsstorage.storage.NetworkSummary;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -42,6 +47,76 @@ public final class NetworkManagerService {
 			));
 		}
 		return new ManagerListPayload(page, totalPages, totalEntries, entries);
+	}
+
+	public static ManagerEndpointsPayload buildEndpointsPage(DiskStore store, UUID networkId, int requestedPage) {
+		if (networkId == null) {
+			return new ManagerEndpointsPayload(null, 0, 1, 0, List.of(), StorageError.INVALID_REQUEST);
+		}
+		if (store.getNetwork(networkId) == null) {
+			return new ManagerEndpointsPayload(networkId, 0, 1, 0, List.of(), StorageError.DISCONNECTED);
+		}
+		List<ManagerEndpointsPayload.ManagerEndpointEntry> all = new ArrayList<>();
+		for (UUID hubId : store.boundHubIds(networkId)) {
+			HubRecord hub = store.getHub(hubId);
+			if (hub == null || !networkId.equals(hub.boundNetwork()) || hub.location() == null) {
+				continue;
+			}
+			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(EndpointType.STORAGE_HUB, hub.location()));
+		}
+		for (AccessPointRecord record : store.accessPointsForNetwork(networkId)) {
+			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(EndpointType.WIRELESS_ACCESS_POINT, record.location()));
+		}
+		all.sort(Comparator
+			.comparing((ManagerEndpointsPayload.ManagerEndpointEntry entry) -> entry.location().dimension().toString())
+			.thenComparingInt(entry -> entry.location().pos().getX())
+			.thenComparingInt(entry -> entry.location().pos().getY())
+			.thenComparingInt(entry -> entry.location().pos().getZ())
+			.thenComparingInt(entry -> entry.type().id()));
+		int totalEntries = all.size();
+		int totalPages = Math.max(
+			1,
+			(totalEntries + StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE - 1) / StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE
+		);
+		int page = Math.max(0, Math.min(requestedPage, totalPages - 1));
+		int from = page * StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE;
+		int to = Math.min(from + StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE, totalEntries);
+		List<ManagerEndpointsPayload.ManagerEndpointEntry> entries = List.copyOf(all.subList(from, to));
+		return new ManagerEndpointsPayload(networkId, page, totalPages, totalEntries, entries, StorageError.NONE);
+	}
+
+	public static void handleEndpoints(ServerPlayer player, ManagerEndpointsRequestPayload payload) {
+		if (!(player.containerMenu instanceof NetworkManagerMenu menu) || !menu.stillValid(player)) {
+			return;
+		}
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		DiskStore store = DiskStore.get(level);
+		UUID networkId = payload.networkId();
+		if (networkId == null) {
+			ServerPlayNetworking.send(
+				player,
+				new ManagerEndpointsPayload(null, 0, 1, 0, List.of(), StorageError.INVALID_REQUEST)
+			);
+			return;
+		}
+		NetworkRecord network = store.getNetwork(networkId);
+		if (network == null) {
+			ServerPlayNetworking.send(
+				player,
+				new ManagerEndpointsPayload(networkId, 0, 1, 0, List.of(), StorageError.DISCONNECTED)
+			);
+			return;
+		}
+		if (!network.hasFullAccess(player.getUUID())) {
+			ServerPlayNetworking.send(
+				player,
+				new ManagerEndpointsPayload(networkId, 0, 1, 0, List.of(), StorageError.NOT_OWNER)
+			);
+			return;
+		}
+		ServerPlayNetworking.send(player, buildEndpointsPage(store, networkId, payload.page()));
 	}
 
 	public static void handleList(ServerPlayer player, ManagerListRequestPayload payload) {

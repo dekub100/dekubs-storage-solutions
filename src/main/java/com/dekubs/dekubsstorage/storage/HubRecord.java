@@ -18,20 +18,32 @@ public final class HubRecord {
 	public static final Codec<HubRecord> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 		UUIDUtil.CODEC.fieldOf("id").forGetter(HubRecord::id),
 		UUIDUtil.CODEC.optionalFieldOf("bound_network").forGetter(record -> Optional.ofNullable(record.boundNetwork)),
+		EndpointLocation.CODEC.optionalFieldOf("location").forGetter(record -> Optional.ofNullable(record.location)),
 		InstalledDisk.CODEC.listOf().optionalFieldOf("disks", List.<InstalledDisk>of()).forGetter(HubRecord::diskEntries)
 	).apply(instance, HubRecord::fromCodec));
 
 	private final UUID id;
 	private @Nullable UUID boundNetwork;
+	private @Nullable EndpointLocation location;
 	private final TreeMap<Integer, ItemStack> disks = new TreeMap<>();
 
 	public HubRecord(UUID id, @Nullable UUID boundNetwork) {
-		this.id = Objects.requireNonNull(id, "Hub id must not be null");
-		this.boundNetwork = boundNetwork;
+		this(id, boundNetwork, null);
 	}
 
-	private HubRecord(UUID id, @Nullable UUID boundNetwork, List<InstalledDisk> disks) {
-		this(id, boundNetwork);
+	public HubRecord(UUID id, @Nullable UUID boundNetwork, @Nullable EndpointLocation location) {
+		this.id = Objects.requireNonNull(id, "Hub id must not be null");
+		this.boundNetwork = boundNetwork;
+		this.location = location;
+	}
+
+	private HubRecord(
+		UUID id,
+		@Nullable UUID boundNetwork,
+		@Nullable EndpointLocation location,
+		List<InstalledDisk> disks
+	) {
+		this(id, boundNetwork, location);
 		if (disks == null) {
 			return;
 		}
@@ -50,8 +62,13 @@ public final class HubRecord {
 		}
 	}
 
-	private static HubRecord fromCodec(UUID id, Optional<UUID> boundNetwork, List<InstalledDisk> disks) {
-		return new HubRecord(id, boundNetwork.orElse(null), disks);
+	private static HubRecord fromCodec(
+		UUID id,
+		Optional<UUID> boundNetwork,
+		Optional<EndpointLocation> location,
+		List<InstalledDisk> disks
+	) {
+		return new HubRecord(id, boundNetwork.orElse(null), location.orElse(null), disks);
 	}
 
 	public UUID id() {
@@ -62,8 +79,16 @@ public final class HubRecord {
 		return this.boundNetwork;
 	}
 
+	public @Nullable EndpointLocation location() {
+		return this.location;
+	}
+
 	void setBoundNetwork(@Nullable UUID networkId) {
 		this.boundNetwork = networkId;
+	}
+
+	void setLocation(@Nullable EndpointLocation location) {
+		this.location = location;
 	}
 
 	public List<InstalledDisk> diskEntries() {

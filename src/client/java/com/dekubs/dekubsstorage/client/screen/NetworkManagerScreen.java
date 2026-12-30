@@ -53,6 +53,7 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 	private static final int RENAME_BUTTON_WIDTH = 46;
 	private static final int COLOR_BUTTON_WIDTH = 42;
 	private static final int DELETE_BUTTON_WIDTH = 46;
+	private static final int BLOCKS_BUTTON_WIDTH = 46;
 	private static final int ACTION_GAP = 4;
 	private static final int ROW_LEFT_PADDING = 14;
 	private static final int ROW_RIGHT_PADDING = 14;
@@ -119,8 +120,9 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 		}
 	}
 
-	private int actionAreaWidth() {
-		return SHARE_BUTTON_WIDTH + RENAME_BUTTON_WIDTH + COLOR_BUTTON_WIDTH + DELETE_BUTTON_WIDTH + 3 * ACTION_GAP;
+	private int ownerActionAreaWidth() {
+		return SHARE_BUTTON_WIDTH + RENAME_BUTTON_WIDTH + COLOR_BUTTON_WIDTH + DELETE_BUTTON_WIDTH
+			+ BLOCKS_BUTTON_WIDTH + 4 * ACTION_GAP;
 	}
 
 	private void addNormalWidgets() {
@@ -137,46 +139,53 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 		int to = Math.min(this.entries.size(), StorageHubLimits.MANAGER_PAGE_SIZE);
 		for (int index = 0; index < to; index++) {
 			ManagerListPayload.ManagerEntry entry = this.entries.get(index);
-			if (!"owner".equals(entry.role())) {
-				continue;
-			}
 			int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
 			int actionY = rowY + 3;
-			int buttonX = rightEdge - this.actionAreaWidth();
+			if ("owner".equals(entry.role())) {
+				int buttonX = rightEdge - this.ownerActionAreaWidth();
+				this.addWidget(new UiButton(
+					buttonX,
+					actionY,
+					SHARE_BUTTON_WIDTH,
+					ACTION_BUTTON_HEIGHT,
+					Component.translatable("gui.dekubs_storage.manager.share"),
+					button -> this.openShare(entry)
+				));
+				buttonX += SHARE_BUTTON_WIDTH + ACTION_GAP;
+				this.addWidget(new UiButton(
+					buttonX,
+					actionY,
+					RENAME_BUTTON_WIDTH,
+					ACTION_BUTTON_HEIGHT,
+					Component.translatable("gui.dekubs_storage.manager.rename"),
+					button -> this.openRename(entry)
+				));
+				buttonX += RENAME_BUTTON_WIDTH + ACTION_GAP;
+				this.addWidget(new UiButton(
+					buttonX,
+					actionY,
+					COLOR_BUTTON_WIDTH,
+					ACTION_BUTTON_HEIGHT,
+					Component.translatable("gui.dekubs_storage.manager.color"),
+					button -> this.openColor(entry)
+				));
+				buttonX += COLOR_BUTTON_WIDTH + ACTION_GAP;
+				this.addWidget(new UiButton(
+					buttonX,
+					actionY,
+					DELETE_BUTTON_WIDTH,
+					ACTION_BUTTON_HEIGHT,
+					Component.translatable("gui.dekubs_storage.manager.delete"),
+					button -> this.openDelete(entry)
+				));
+			}
 			this.addWidget(new UiButton(
-				buttonX,
+				rightEdge - BLOCKS_BUTTON_WIDTH,
 				actionY,
-				SHARE_BUTTON_WIDTH,
+				BLOCKS_BUTTON_WIDTH,
 				ACTION_BUTTON_HEIGHT,
-				Component.translatable("gui.dekubs_storage.manager.share"),
-				button -> this.openShare(entry)
-			));
-			buttonX += SHARE_BUTTON_WIDTH + ACTION_GAP;
-			this.addWidget(new UiButton(
-				buttonX,
-				actionY,
-				RENAME_BUTTON_WIDTH,
-				ACTION_BUTTON_HEIGHT,
-				Component.translatable("gui.dekubs_storage.manager.rename"),
-				button -> this.openRename(entry)
-			));
-			buttonX += RENAME_BUTTON_WIDTH + ACTION_GAP;
-			this.addWidget(new UiButton(
-				buttonX,
-				actionY,
-				COLOR_BUTTON_WIDTH,
-				ACTION_BUTTON_HEIGHT,
-				Component.translatable("gui.dekubs_storage.manager.color"),
-				button -> this.openColor(entry)
-			));
-			buttonX += COLOR_BUTTON_WIDTH + ACTION_GAP;
-			this.addWidget(new UiButton(
-				buttonX,
-				actionY,
-				DELETE_BUTTON_WIDTH,
-				ACTION_BUTTON_HEIGHT,
-				Component.translatable("gui.dekubs_storage.manager.delete"),
-				button -> this.openDelete(entry)
+				Component.translatable("gui.dekubs_storage.manager.blocks"),
+				button -> this.openBlocks(entry)
 			));
 		}
 
@@ -370,6 +379,13 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 		this.setScreen(new ShareManagementScreen(this, entry.networkId()));
 	}
 
+	private void openBlocks(ManagerListPayload.ManagerEntry entry) {
+		if (this.minecraft == null) {
+			return;
+		}
+		this.setScreen(new NetworkEndpointsScreen(this, entry.networkId()));
+	}
+
 	private void setScreen(Screen screen) {
 		if (this.minecraft != null) {
 			this.minecraft.gui.setScreen(screen);
@@ -526,12 +542,13 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 		int to = Math.min(this.entries.size(), StorageHubLimits.MANAGER_PAGE_SIZE);
 		int rowLeft = this.panelLeft + ROW_LEFT_PADDING;
 		int rowRight = this.panelLeft + PANEL_WIDTH - ROW_RIGHT_PADDING;
-		int actionStart = rowRight - this.actionAreaWidth();
 		int textLeft = rowLeft + ROW_TEXT_LEFT_OFFSET;
-		int textRight = actionStart - 6;
-		int textWidth = Math.max(20, textRight - textLeft);
 		for (int index = 0; index < to; index++) {
 			ManagerListPayload.ManagerEntry entry = this.entries.get(index);
+			int reservedWidth = "owner".equals(entry.role()) ? this.ownerActionAreaWidth() : BLOCKS_BUTTON_WIDTH;
+			int actionStart = rowRight - reservedWidth;
+			int textRight = actionStart - 6;
+			int textWidth = Math.max(20, textRight - textLeft);
 			int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
 			Component capacityText = Component.translatable(
 				"gui.dekubs_storage.manager.capacity",

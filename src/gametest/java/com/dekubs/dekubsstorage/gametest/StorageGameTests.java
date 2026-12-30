@@ -10,6 +10,7 @@ import com.dekubs.dekubsstorage.registry.ModComponents;
 import com.dekubs.dekubsstorage.storage.DiskStore;
 import com.dekubs.dekubsstorage.storage.DiskTier;
 import com.dekubs.dekubsstorage.storage.DiskTiers;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
 import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRole;
 import java.util.List;
@@ -58,6 +59,11 @@ public class StorageGameTests {
 		HubRecord hubRecord = store.getHub(hubId);
 		helper.assertTrue(hubRecord != null, "Placing a hub should create a hub record");
 		helper.assertTrue(hubRecord.boundNetwork() == null, "Placed hubs start unbound");
+		EndpointLocation expectedLocation = new EndpointLocation(
+			helper.getLevel().dimension().identifier(),
+			helper.absolutePos(HUB_POS)
+		);
+		helper.assertValueEqual(hubRecord.location(), expectedLocation, "Placed hubs should record their dimension and position");
 		helper.succeed();
 	}
 
@@ -264,6 +270,34 @@ public class StorageGameTests {
 			),
 			"Unbound access point can be broken by any player"
 		);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void boundAccessPointLocationIsTrackedUntilBreak(GameTestHelper helper) {
+		Player player = helper.makeMockServerPlayer(GameType.SURVIVAL);
+		BlockPos wapPos = new BlockPos(3, 2, 2);
+		helper.placeAt(player, new ItemStack(ModBlocks.WIRELESS_ACCESS_POINT_ITEM), wapPos.below(), Direction.UP);
+		helper.assertBlockPresent(ModBlocks.WIRELESS_ACCESS_POINT, wapPos);
+		WirelessAccessPointBlockEntity accessPoint = helper.getBlockEntity(wapPos, WirelessAccessPointBlockEntity.class);
+		DiskStore store = DiskStore.get(helper.getLevel());
+		UUID networkId = UUID.randomUUID();
+		store.getOrCreateNetwork(networkId, player.getUUID());
+		accessPoint.setBinding(networkId, player.getUUID());
+		EndpointLocation expectedLocation = new EndpointLocation(
+			helper.getLevel().dimension().identifier(),
+			helper.absolutePos(wapPos)
+		);
+		helper.assertValueEqual(store.accessPointsForNetwork(networkId).size(), 1, "Bound access point should register one location");
+		helper.assertValueEqual(
+			store.accessPointsForNetwork(networkId).getFirst().location(),
+			expectedLocation,
+			"Access point location should match its dimension and coordinates"
+		);
+
+		BlockPos absoluteWapPos = helper.absolutePos(wapPos);
+		helper.getLevel().destroyBlock(absoluteWapPos, true, null);
+		helper.assertTrue(store.accessPointsForNetwork(networkId).isEmpty(), "Breaking an access point should remove its location record");
 		helper.succeed();
 	}
 

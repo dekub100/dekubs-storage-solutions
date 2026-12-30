@@ -6,6 +6,7 @@ import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.registry.ModBlockEntities;
 import com.dekubs.dekubsstorage.storage.DiskStore;
+import com.dekubs.dekubsstorage.storage.EndpointLocation;
 import com.dekubs.dekubsstorage.storage.HubRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import java.util.List;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,6 +41,22 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 		this.hubId = input.read("hub_id", UUIDUtil.CODEC).orElse(null);
 		if (this.level instanceof ServerLevel serverLevel) {
 			this.ensureHubRecord(DiskStore.get(serverLevel));
+		}
+	}
+
+	@Override
+	public void setLevel(Level level) {
+		super.setLevel(level);
+		if (!(level instanceof ServerLevel serverLevel) || this.hubId == null) {
+			return;
+		}
+		DiskStore store = DiskStore.get(serverLevel);
+		if (store.getHub(this.hubId) == null) {
+			return;
+		}
+		EndpointLocation location = new EndpointLocation(serverLevel.dimension().identifier(), this.worldPosition);
+		if (store.updateHubLocation(this.hubId, location)) {
+			NetworkManagerService.broadcastRows(serverLevel.getServer());
 		}
 	}
 
@@ -66,6 +84,12 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 		UUID boundNetwork = hub.boundNetwork();
 		if (boundNetwork != null && store.getNetwork(boundNetwork) == null) {
 			store.unbindHub(id);
+		}
+		if (this.level instanceof ServerLevel serverLevel) {
+			EndpointLocation location = new EndpointLocation(serverLevel.dimension().identifier(), this.worldPosition);
+			if (store.updateHubLocation(id, location)) {
+				NetworkManagerService.broadcastRows(serverLevel.getServer());
+			}
 		}
 		return id;
 	}
