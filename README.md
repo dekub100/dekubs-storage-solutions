@@ -47,11 +47,11 @@ Optional integrations listed [below.](#inspirations-and-credits)
 
 The mod jar is written to `build/libs/dekubs-storage-<version>.jar`. GitHub Actions runs the headless checks on pull requests and publishes tagged releases. See [docs/development.md](docs/development.md) for setup and workflow details.
 
-## AI-generated and personal project
+## AI-generated
 
-This project was written entirely by AI ([OpenCode](https://github.com/anomalyco/opencode) with DeepSeek V4.1 Flash) and tested by the maintainer. The approach is not the best; issues and PRs are welcome to fix my (unarguably lazy) approach.
+This project's code was written entirely by AI ([OpenCode](https://github.com/anomalyco/opencode) with DeepSeek V4.1 Flash) and tested by the maintainer. The approach is not the best _or even good_; issues and PRs are welcome to fix my (unarguably lazy) approach.
 
-_i did make all of the assets tho_
+_I did make all of the assets_
 
 ## Inspirations and credits
 
