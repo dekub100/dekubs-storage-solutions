@@ -1091,13 +1091,18 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 			this.gridScroll.setTopRow(0);
 		}
 		this.gridScroll.setTotalEntries(this.totalEntries, true);
-		if (datasetChanged || this.unbound || this.menu.networkId() == null) {
+		if (this.unbound || this.menu.networkId() == null) {
 			this.gridCache.reset();
 			this.gridRequestPending = false;
 			this.pendingGridRequestId = 0;
 			this.pendingGridStart = -1;
 		} else {
 			this.gridCache.markAllStale();
+			if (datasetChanged) {
+				this.gridRequestPending = false;
+				this.pendingGridRequestId = 0;
+				this.pendingGridStart = -1;
+			}
 		}
 		boolean storageChanged = this.lastViewerUsedCapacity != this.usedCapacity
 			|| this.lastViewerTotalCapacity != this.totalCapacity
@@ -1378,7 +1383,6 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 		if (datasetChanged) {
 			this.gridScroll.setTopRow(0);
 		}
-		this.gridCache.reset();
 		this.gridRequestPending = false;
 		this.pendingGridRequestId = 0;
 		this.pendingGridStart = -1;

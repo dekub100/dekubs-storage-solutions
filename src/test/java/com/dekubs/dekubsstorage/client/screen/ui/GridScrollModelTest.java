@@ -89,6 +89,8 @@ class GridScrollModelTest {
 		cache.markAllStale();
 		assertTrue(cache.isStale(0));
 		assertTrue(cache.isStale(StorageHubLimits.GRID_CHUNK_SIZE));
+		assertEquals(1L, cache.entryAt(0).count());
+		assertEquals(7L, cache.entryAt(StorageHubLimits.GRID_CHUNK_SIZE).count());
 		cache.put(0, entries);
 		assertFalse(cache.isStale(0));
 		assertTrue(cache.isStale(StorageHubLimits.GRID_CHUNK_SIZE));
