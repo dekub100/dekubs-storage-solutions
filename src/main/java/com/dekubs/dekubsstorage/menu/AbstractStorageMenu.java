@@ -24,7 +24,6 @@ import com.dekubs.dekubsstorage.network.TakeItemPayload;
 import com.dekubs.dekubsstorage.network.TakeMode;
 import com.dekubs.dekubsstorage.storage.AggregatedEntry;
 import com.dekubs.dekubsstorage.storage.DiskStore;
-import com.dekubs.dekubsstorage.storage.ItemKey;
 import com.dekubs.dekubsstorage.storage.NetworkRecord;
 import com.dekubs.dekubsstorage.storage.NetworkRole;
 import com.dekubs.dekubsstorage.storage.NetworkSummary;
@@ -94,6 +93,10 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	protected final @Nullable UUID networkId;
 	protected final Inventory inventory;
 	private List<StorageHubStatePayload.GridEntry> clientViewerEntries = List.of();
+	private long cachedViewVersion = -1L;
+	private String cachedViewQuery = "";
+	private StorageSort cachedViewSort = StorageHubLimits.DEFAULT_SORT;
+	private List<AggregatedEntry> cachedViewEntries = List.of();
 	protected boolean suppressResultUpdate;
 	private boolean craftedFromNetwork;
 
@@ -425,11 +428,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return;
 		}
 		DiskStore store = DiskStore.get(level);
-		List<AggregatedEntry> sorted = filterAndSort(
-			store.aggregate(this.networkId),
-			"",
-			StorageSort.NAME_ASC
-		);
+		List<AggregatedEntry> sorted = this.menuView(store, "", StorageSort.NAME_ASC);
 		int totalEntries = sorted.size();
 		int totalPages = totalPages(totalEntries, StorageHubLimits.GRID_PAGE_SIZE);
 		if (page >= totalPages) {
@@ -524,7 +523,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return;
 		}
 		StorageSort sort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
-		List<AggregatedEntry> sorted = filterAndSort(DiskStore.get(level).aggregate(this.networkId), query, sort);
+		List<AggregatedEntry> sorted = this.menuView(DiskStore.get(level), query, sort);
 		int totalEntries = sorted.size();
 		int from = Math.min(payload.startIndex(), totalEntries);
 		int to = Math.min(from + StorageHubLimits.GRID_CHUNK_SIZE, totalEntries);
@@ -556,9 +555,9 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.pushState(player);
 			return;
 		}
-		ItemKey requestItemKey;
+		ItemStack requestItemKey;
 		try {
-			requestItemKey = ItemKey.of(normalizeKey(requestKey));
+			requestItemKey = normalizeKey(requestKey);
 		} catch (IllegalArgumentException exception) {
 			this.sendActionResult(player, false, StorageError.INVALID_REQUEST);
 			this.pushState(player);
@@ -567,7 +566,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		DiskStore store = DiskStore.get(level);
 		AggregatedEntry match = null;
 		for (AggregatedEntry entry : store.aggregate(this.networkId)) {
-			if (requestItemKey.equals(ItemKey.of(entry.key()))) {
+			if (ItemStack.isSameItemSameComponents(requestItemKey, entry.key())) {
 				match = entry;
 				break;
 			}
@@ -630,7 +629,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return;
 		}
 		DiskStore store = DiskStore.get(level);
-		if (store.installedDisks(this.networkId).isEmpty()) {
+		if (store.installedDiskCount(this.networkId) <= 0) {
 			this.sendActionResult(player, false, StorageError.NO_DISKS);
 			return;
 		}
@@ -693,7 +692,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			return;
 		}
 		DiskStore store = DiskStore.get(level);
-		if (store.installedDisks(this.networkId).isEmpty()) {
+		if (store.installedDiskCount(this.networkId) <= 0) {
 			this.sendActionResult(player, false, StorageError.NO_DISKS);
 			return;
 		}
@@ -749,7 +748,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.sendActionResult(serverPlayer, false, StorageError.NOT_BOUND);
 			return ItemStack.EMPTY;
 		}
-		if (store.installedDisks(this.networkId).isEmpty()) {
+		if (store.installedDiskCount(this.networkId) <= 0) {
 			this.sendActionResult(serverPlayer, false, StorageError.NO_DISKS);
 			return ItemStack.EMPTY;
 		}
@@ -822,7 +821,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		}
 		DiskStore store = DiskStore.get(level);
 		boolean movedAny = false;
-		if (!store.installedDisks(this.networkId).isEmpty()) {
+		if (store.installedDiskCount(this.networkId) > 0) {
 			int accepted = store.deposit(this.networkId, slotStack, slotStack.getCount());
 			if (accepted > 0) {
 				slot.remove(accepted);
@@ -922,11 +921,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	private StorageHubStatePayload buildState(DiskStore store, UUID viewerId) {
-		List<AggregatedEntry> filtered = filterAndSort(
-			this.networkId == null ? List.of() : store.aggregate(this.networkId),
-			this.currentQuery,
-			this.currentSort
-		);
+		List<AggregatedEntry> filtered = this.menuView(store, this.currentQuery, this.currentSort);
 		NetworkSummary summary = this.networkId == null ? new NetworkSummary(0, 0) : store.summary(this.networkId);
 		int totalEntries = filtered.size();
 		int diskPages = Math.max(1, this.diskPageCount(store));
@@ -1036,23 +1031,55 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		return Math.max(0, Math.min(requestedPage, maxPage));
 	}
 
+	private List<AggregatedEntry> menuView(DiskStore store, String query, StorageSort sort) {
+		if (this.networkId == null || store.getNetwork(this.networkId) == null) {
+			return List.of();
+		}
+		String effectiveQuery = query == null ? "" : query;
+		StorageSort effectiveSort = sort == null ? StorageHubLimits.DEFAULT_SORT : sort;
+		long version = store.networkContentVersion(this.networkId);
+		if (this.cachedViewVersion == version
+			&& this.cachedViewQuery.equals(effectiveQuery)
+			&& this.cachedViewSort == effectiveSort) {
+			return this.cachedViewEntries;
+		}
+		List<AggregatedEntry> view = filterAndSort(store.aggregate(this.networkId), effectiveQuery, effectiveSort);
+		this.cachedViewVersion = version;
+		this.cachedViewQuery = effectiveQuery;
+		this.cachedViewSort = effectiveSort;
+		this.cachedViewEntries = view;
+		return view;
+	}
+
 	static boolean matchesQuery(ItemStack key, String query) {
 		String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
 		if (normalized.isEmpty()) {
 			return true;
 		}
-		String id = itemId(key).toLowerCase(Locale.ROOT);
-		if (normalized.startsWith("@")) {
-			String namespaceQuery = normalized.substring(1);
+		String lowercaseId = itemId(key).toLowerCase(Locale.ROOT);
+		String lowercaseName = key.getHoverName().getString().toLowerCase(Locale.ROOT);
+		return matchesNormalizedQuery(lowercaseName, lowercaseId, normalized);
+	}
+
+	static boolean matchesQuery(AggregatedEntry entry, String query) {
+		String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+		if (normalized.isEmpty()) {
+			return true;
+		}
+		return matchesNormalizedQuery(entry.lowercaseDisplayName(), entry.lowercaseItemId(), normalized);
+	}
+
+	private static boolean matchesNormalizedQuery(String lowercaseName, String lowercaseId, String normalizedQuery) {
+		if (normalizedQuery.startsWith("@")) {
+			String namespaceQuery = normalizedQuery.substring(1);
 			if (namespaceQuery.isEmpty()) {
 				return false;
 			}
-			int colon = id.indexOf(':');
-			String namespace = colon >= 0 ? id.substring(0, colon) : id;
+			int colon = lowercaseId.indexOf(':');
+			String namespace = colon >= 0 ? lowercaseId.substring(0, colon) : lowercaseId;
 			return namespace.contains(namespaceQuery);
 		}
-		String name = key.getHoverName().getString().toLowerCase(Locale.ROOT);
-		return name.contains(normalized) || id.contains(normalized);
+		return lowercaseName.contains(normalizedQuery) || lowercaseId.contains(normalizedQuery);
 	}
 
 	public static boolean isSameCursorKey(ItemStack carried, ItemStack entryKey) {
@@ -1067,41 +1094,38 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		StorageSort effectiveSort = sort == null ? StorageHubLimits.DEFAULT_SORT : sort;
 		Comparator<AggregatedEntry> comparator = comparator(effectiveSort);
 		return entries.stream()
-			.filter(entry -> matchesQuery(entry.key(), query))
+			.filter(entry -> matchesQuery(entry, query))
 			.sorted(comparator)
 			.collect(Collectors.toCollection(ArrayList::new));
 	}
 
 	static Comparator<AggregatedEntry> comparator(StorageSort sort) {
 		Comparator<AggregatedEntry> byName = Comparator
-			.comparing((AggregatedEntry entry) -> entry.key().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
-			.thenComparing(entry -> itemId(entry.key()))
-			.thenComparing(entry -> componentTieBreaker(entry.key()))
+			.comparing(AggregatedEntry::displayName, String.CASE_INSENSITIVE_ORDER)
+			.thenComparing(AggregatedEntry::itemId)
+			.thenComparing(AggregatedEntry::componentTieBreaker)
 			.thenComparing(entry -> entry.count(), Comparator.reverseOrder());
 		if (sort == StorageSort.COUNT_DESC) {
 			return Comparator
 				.comparingLong(AggregatedEntry::count)
 				.reversed()
-				.thenComparing(entry -> entry.key().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
-				.thenComparing(entry -> itemId(entry.key()))
-				.thenComparing(entry -> componentTieBreaker(entry.key()));
+				.thenComparing(AggregatedEntry::displayName, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(AggregatedEntry::itemId)
+				.thenComparing(AggregatedEntry::componentTieBreaker);
 		}
 		if (sort == StorageSort.NAME_DESC) {
 			return Comparator
-				.comparing(
-					(AggregatedEntry entry) -> entry.key().getHoverName().getString(),
-					String.CASE_INSENSITIVE_ORDER.reversed()
-				)
-				.thenComparing(entry -> itemId(entry.key()))
-				.thenComparing(entry -> componentTieBreaker(entry.key()))
+				.comparing(AggregatedEntry::displayName, String.CASE_INSENSITIVE_ORDER.reversed())
+				.thenComparing(AggregatedEntry::itemId)
+				.thenComparing(AggregatedEntry::componentTieBreaker)
 				.thenComparing(entry -> entry.count(), Comparator.reverseOrder());
 		}
 		if (sort == StorageSort.COUNT_ASC) {
 			return Comparator
 				.comparingLong(AggregatedEntry::count)
-				.thenComparing(entry -> entry.key().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
-				.thenComparing(entry -> itemId(entry.key()))
-				.thenComparing(entry -> componentTieBreaker(entry.key()));
+				.thenComparing(AggregatedEntry::displayName, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(AggregatedEntry::itemId)
+				.thenComparing(AggregatedEntry::componentTieBreaker);
 		}
 		return byName;
 	}
@@ -1109,12 +1133,5 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	private static String itemId(ItemStack key) {
 		Identifier id = BuiltInRegistries.ITEM.getKey(key.getItem());
 		return id == null ? "" : id.toString();
-	}
-
-	private static String componentTieBreaker(ItemStack key) {
-		return key.getComponents().stream()
-			.map(Object::toString)
-			.sorted()
-			.collect(Collectors.joining(","));
 	}
 }

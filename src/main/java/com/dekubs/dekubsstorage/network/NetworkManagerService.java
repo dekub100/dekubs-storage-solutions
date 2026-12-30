@@ -241,6 +241,7 @@ public final class NetworkManagerService {
 		if (server == null) {
 			return;
 		}
+		LiveRefresh.recordManagerBroadcast(server);
 		DiskStore store = DiskStore.get(server);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (!(player.containerMenu instanceof NetworkManagerMenu menu) || !menu.stillValid(player)) {

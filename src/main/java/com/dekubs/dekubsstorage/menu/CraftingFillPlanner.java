@@ -2,6 +2,7 @@ package com.dekubs.dekubsstorage.menu;
 
 import com.dekubs.dekubsstorage.storage.AggregatedEntry;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.recipebook.PlaceRecipeHelper;
 import net.minecraft.world.entity.player.Inventory;
@@ -27,9 +28,6 @@ public final class CraftingFillPlanner {
 	}
 
 	private record Requirement(int gridIndex, Ingredient ingredient) {
-	}
-
-	private record NetworkSlot(ItemStack key, long remaining) {
 	}
 
 	private record ChosenSource(boolean fromNetwork, int networkIndex, int gridIndex, ItemStack stack, int inventorySlot) {
@@ -71,7 +69,9 @@ public final class CraftingFillPlanner {
 		if (requirements.isEmpty()) {
 			return null;
 		}
-		List<NetworkSlot> network = new ArrayList<>(networkEntries.size());
+		List<ItemStack> networkKeys = new ArrayList<>(networkEntries.size());
+		long[] networkRemaining = new long[networkEntries.size()];
+		int networkCount = 0;
 		for (AggregatedEntry entry : networkEntries) {
 			if (entry == null || entry.key() == null || entry.key().isEmpty() || entry.count() <= 0) {
 				continue;
@@ -79,7 +79,23 @@ public final class CraftingFillPlanner {
 			if (!Inventory.isUsableForCrafting(entry.key())) {
 				continue;
 			}
-			network.add(new NetworkSlot(entry.key().copyWithCount(1), entry.count()));
+			networkKeys.add(entry.key().copyWithCount(1));
+			networkRemaining[networkCount] = entry.count();
+			networkCount++;
+		}
+		int[][] networkCandidates = new int[requirements.size()][];
+		for (int requirementIndex = 0; requirementIndex < requirements.size(); requirementIndex++) {
+			Ingredient ingredient = requirements.get(requirementIndex).ingredient();
+			int[] candidates = new int[networkKeys.size()];
+			int candidateCount = 0;
+			for (int networkIndex = 0; networkIndex < networkKeys.size(); networkIndex++) {
+				if (ingredient.test(networkKeys.get(networkIndex))) {
+					candidates[candidateCount++] = networkIndex;
+				}
+			}
+			networkCandidates[requirementIndex] = candidateCount == candidates.length
+				? candidates
+				: Arrays.copyOf(candidates, candidateCount);
 		}
 		int[] playerRemaining = new int[playerItems.size()];
 		for (int index = 0; index < playerItems.size(); index++) {
@@ -94,21 +110,18 @@ public final class CraftingFillPlanner {
 		int craftLimit = maxCraft ? MAX_CRAFT_COUNT : 1;
 		int craftsDone = 0;
 		while (craftsDone < craftLimit) {
-			long[] tentativeNetwork = new long[network.size()];
-			for (int index = 0; index < network.size(); index++) {
-				tentativeNetwork[index] = network.get(index).remaining();
-			}
-			int[] tentativePlayer = playerRemaining.clone();
 			List<ChosenSource> chosen = new ArrayList<>(requirements.size());
 			boolean success = true;
-			for (Requirement requirement : requirements) {
+			for (int requirementIndex = 0; requirementIndex < requirements.size(); requirementIndex++) {
+				Requirement requirement = requirements.get(requirementIndex);
 				ChosenSource source = findSource(
 					requirement,
+					networkCandidates[requirementIndex],
 					gridStacks,
-					network,
-					tentativeNetwork,
+					networkKeys,
+					networkRemaining,
 					playerItems,
-					tentativePlayer
+					playerRemaining
 				);
 				if (source == null) {
 					success = false;
@@ -116,12 +129,19 @@ public final class CraftingFillPlanner {
 				}
 				chosen.add(source);
 				if (source.fromNetwork()) {
-					tentativeNetwork[source.networkIndex()]--;
+					networkRemaining[source.networkIndex()]--;
 				} else {
-					tentativePlayer[source.inventorySlot()]--;
+					playerRemaining[source.inventorySlot()]--;
 				}
 			}
 			if (!success) {
+				for (ChosenSource source : chosen) {
+					if (source.fromNetwork()) {
+						networkRemaining[source.networkIndex()]++;
+					} else {
+						playerRemaining[source.inventorySlot()]++;
+					}
+				}
 				break;
 			}
 			for (ChosenSource source : chosen) {
@@ -131,14 +151,6 @@ public final class CraftingFillPlanner {
 					: existing.copyWithCount(existing.getCount() + 1);
 				addPull(pulls, source);
 			}
-			for (int index = 0; index < network.size(); index++) {
-				long used = network.get(index).remaining() - tentativeNetwork[index];
-				if (used > 0) {
-					NetworkSlot slot = network.get(index);
-					network.set(index, new NetworkSlot(slot.key(), slot.remaining() - used));
-				}
-			}
-			System.arraycopy(tentativePlayer, 0, playerRemaining, 0, playerRemaining.length);
 			craftsDone++;
 		}
 		if (craftsDone == 0) {
@@ -153,19 +165,20 @@ public final class CraftingFillPlanner {
 
 	private static @Nullable ChosenSource findSource(
 		Requirement requirement,
+		int[] networkCandidates,
 		ItemStack[] gridStacks,
-		List<NetworkSlot> network,
+		List<ItemStack> networkKeys,
 		long[] networkRemaining,
 		List<ItemStack> playerItems,
 		int[] playerRemaining
 	) {
 		ItemStack existing = gridStacks[requirement.gridIndex()];
-		for (int index = 0; index < network.size(); index++) {
+		for (int index : networkCandidates) {
 			if (networkRemaining[index] <= 0) {
 				continue;
 			}
-			ItemStack key = network.get(index).key();
-			if (!requirement.ingredient().test(key) || !canMerge(existing, key)) {
+			ItemStack key = networkKeys.get(index);
+			if (!canMerge(existing, key)) {
 				continue;
 			}
 			return new ChosenSource(true, index, requirement.gridIndex(), key.copyWithCount(1), -1);

@@ -87,16 +87,29 @@ public final class DiskStore extends SavedData {
 	private final HashMap<UUID, UUID> diskToHub = new HashMap<>();
 	private final TreeMap<UUID, TreeSet<UUID>> networkToHubs = new TreeMap<>();
 	private final transient LinkedHashSet<UUID> pendingChangedNetworks = new LinkedHashSet<>();
+	private final transient HashMap<UUID, Long> networkContentVersions = new HashMap<>();
+	private final transient HashMap<UUID, List<AggregatedEntry>> aggregateCache = new HashMap<>();
 	private transient long dataVersion;
+	private transient long nextNetworkContentVersion;
 
 	@Override
 	public void setDirty(boolean dirty) {
-		this.dataVersion++;
+		if (dirty) {
+			this.dataVersion++;
+		}
 		super.setDirty(dirty);
 	}
 
 	public long version() {
 		return this.dataVersion;
+	}
+
+	public long networkContentVersion(@Nullable UUID networkId) {
+		if (networkId == null) {
+			return 0L;
+		}
+		Long version = this.networkContentVersions.get(networkId);
+		return version == null ? 0L : version;
 	}
 
 	public DiskStore() {
@@ -365,8 +378,8 @@ public final class DiskStore extends SavedData {
 		}
 		hub.setBoundNetwork(networkId);
 		this.networkToHubs.computeIfAbsent(networkId, id -> new TreeSet<>()).add(hubId);
-		this.markNetworkChanged(previous);
-		this.markNetworkChanged(networkId);
+		this.markNetworkContentChanged(previous);
+		this.markNetworkContentChanged(networkId);
 		this.setDirty();
 		return true;
 	}
@@ -379,7 +392,7 @@ public final class DiskStore extends SavedData {
 		UUID previous = hub.boundNetwork();
 		this.removeHubFromNetworkIndex(previous, hubId);
 		hub.setBoundNetwork(null);
-		this.markNetworkChanged(previous);
+		this.markNetworkContentChanged(previous);
 		this.setDirty();
 		return true;
 	}
@@ -418,7 +431,7 @@ public final class DiskStore extends SavedData {
 		UUID oldNetwork = hub.boundNetwork();
 		if (oldNetwork != null) {
 			this.removeHubFromNetworkIndex(oldNetwork, hubId);
-			this.markNetworkChanged(oldNetwork);
+			this.markNetworkContentChanged(oldNetwork);
 		}
 		List<ItemStack> dropped = new ArrayList<>(hub.mutableDisks().size());
 		for (ItemStack stored : hub.mutableDisks().values()) {
@@ -457,6 +470,15 @@ public final class DiskStore extends SavedData {
 		if (networkId != null) {
 			this.pendingChangedNetworks.add(networkId);
 		}
+	}
+
+	private void markNetworkContentChanged(@Nullable UUID networkId) {
+		if (networkId == null) {
+			return;
+		}
+		this.markNetworkChanged(networkId);
+		this.aggregateCache.remove(networkId);
+		this.networkContentVersions.put(networkId, ++this.nextNetworkContentVersion);
 	}
 
 	public Set<UUID> drainChangedNetworks() {
@@ -621,7 +643,7 @@ public final class DiskStore extends SavedData {
 		this.records.put(diskId, record.withCapacity(capacity));
 		UUID hubId = this.diskToHub.get(diskId);
 		HubRecord hub = hubId == null ? null : this.hubs.get(hubId);
-		this.markNetworkChanged(hub == null ? null : hub.boundNetwork());
+		this.markNetworkContentChanged(hub == null ? null : hub.boundNetwork());
 		this.setDirty();
 		return true;
 	}
@@ -659,7 +681,7 @@ public final class DiskStore extends SavedData {
 		this.refreshSummary(diskStack);
 		this.diskToHub.put(diskId, hubId);
 		hub.putDisk(slot, diskStack);
-		this.markNetworkChanged(hub.boundNetwork());
+		this.markNetworkContentChanged(hub.boundNetwork());
 		this.setDirty();
 		return InstallResult.SUCCESS;
 	}
@@ -716,7 +738,7 @@ public final class DiskStore extends SavedData {
 		if (!oldDisk.isEmpty()) {
 			this.refreshSummary(oldDisk);
 		}
-		this.markNetworkChanged(hub.boundNetwork());
+		this.markNetworkContentChanged(hub.boundNetwork());
 		this.setDirty();
 		return new SwapResult(InstallResult.SUCCESS, oldDisk.isEmpty() ? null : oldDisk);
 	}
@@ -770,7 +792,7 @@ public final class DiskStore extends SavedData {
 		if (network == null) {
 			return List.of();
 		}
-		this.markNetworkChanged(networkId);
+		this.markNetworkContentChanged(networkId);
 		TreeSet<UUID> bound = this.networkToHubs.remove(networkId);
 		List<UUID> unbound = new ArrayList<>();
 		if (bound != null) {
@@ -811,7 +833,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		this.refreshSummary(removed);
-		this.markNetworkChanged(hub.boundNetwork());
+		this.markNetworkContentChanged(hub.boundNetwork());
 		this.setDirty();
 		return removed;
 	}
@@ -838,6 +860,7 @@ public final class DiskStore extends SavedData {
 		if (!this.networks.containsKey(networkId)) {
 			return 0;
 		}
+		ItemKey key = ItemKey.of(keyStack);
 		int remaining = amount;
 		int accepted = 0;
 		for (UUID hubId : this.boundHubIds(networkId)) {
@@ -860,7 +883,7 @@ public final class DiskStore extends SavedData {
 				if (fit <= 0) {
 					continue;
 				}
-				int added = record.deposit(keyStack, fit);
+				int added = record.deposit(key, fit);
 				if (added > 0) {
 					accepted += added;
 					remaining -= added;
@@ -869,7 +892,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		if (accepted > 0) {
-			this.markNetworkChanged(networkId);
+			this.markNetworkContentChanged(networkId);
 			this.setDirty();
 		}
 		return accepted;
@@ -882,6 +905,7 @@ public final class DiskStore extends SavedData {
 		if (!this.networks.containsKey(networkId)) {
 			return 0;
 		}
+		ItemKey key = ItemKey.of(keyStack);
 		int remaining = amount;
 		int taken = 0;
 		for (UUID hubId : this.boundHubIds(networkId)) {
@@ -900,7 +924,7 @@ public final class DiskStore extends SavedData {
 				if (record == null) {
 					continue;
 				}
-				int removed = record.take(keyStack, remaining);
+				int removed = record.take(key, remaining);
 				if (removed > 0) {
 					taken += removed;
 					remaining -= removed;
@@ -909,7 +933,7 @@ public final class DiskStore extends SavedData {
 			}
 		}
 		if (taken > 0) {
-			this.markNetworkChanged(networkId);
+			this.markNetworkContentChanged(networkId);
 			this.setDirty();
 		}
 		return taken;
@@ -918,6 +942,10 @@ public final class DiskStore extends SavedData {
 	public List<AggregatedEntry> aggregate(UUID networkId) {
 		if (networkId == null || !this.networks.containsKey(networkId)) {
 			return List.of();
+		}
+		List<AggregatedEntry> cached = this.aggregateCache.get(networkId);
+		if (cached != null) {
+			return cached;
 		}
 		LinkedHashMap<ItemKey, Long> totals = new LinkedHashMap<>();
 		for (UUID hubId : this.boundHubIds(networkId)) {
@@ -930,9 +958,8 @@ public final class DiskStore extends SavedData {
 				if (record == null) {
 					continue;
 				}
-				for (StoredItem item : record.items()) {
-					ItemKey key = ItemKey.of(item.key());
-					totals.merge(key, (long) item.count(), Long::sum);
+				for (Map.Entry<ItemKey, Integer> item : record.itemCounts().entrySet()) {
+					totals.merge(item.getKey(), (long) item.getValue(), Long::sum);
 				}
 			}
 		}
@@ -940,7 +967,9 @@ public final class DiskStore extends SavedData {
 		for (Map.Entry<ItemKey, Long> entry : totals.entrySet()) {
 			result.add(new AggregatedEntry(entry.getKey().stack(), entry.getValue()));
 		}
-		return result;
+		List<AggregatedEntry> immutable = List.copyOf(result);
+		this.aggregateCache.put(networkId, immutable);
+		return immutable;
 	}
 
 	public NetworkSummary summary(UUID networkId) {
@@ -973,7 +1002,7 @@ public final class DiskStore extends SavedData {
 		if (!this.networks.containsKey(networkId)) {
 			return 0L;
 		}
-		ItemStack key = keyStack.copyWithCount(1);
+		ItemKey key = ItemKey.of(keyStack);
 		long total = 0L;
 		for (UUID hubId : this.boundHubIds(networkId)) {
 			HubRecord hub = this.hubs.get(hubId);

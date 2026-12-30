@@ -334,15 +334,24 @@ public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAcces
 		if (payload == null) {
 			return;
 		}
-		this.entries.clear();
-		if (payload.entries() != null) {
-			this.entries.addAll(payload.entries());
-		}
-		this.page = Math.max(0, payload.page());
-		this.totalPages = Math.max(1, payload.totalPages());
-		this.totalEntries = Math.max(0, payload.totalEntries());
-		this.menu.setPage(this.page);
+		List<ManagerListPayload.ManagerEntry> incoming = payload.entries() == null ? List.of() : payload.entries();
+		int newPage = Math.max(0, payload.page());
+		int newTotalPages = Math.max(1, payload.totalPages());
+		int newTotalEntries = Math.max(0, payload.totalEntries());
 		this.statusError = null;
+		if (this.page == newPage
+			&& this.totalPages == newTotalPages
+			&& this.totalEntries == newTotalEntries
+			&& this.entries.equals(incoming)) {
+			this.menu.setPage(this.page);
+			return;
+		}
+		this.entries.clear();
+		this.entries.addAll(incoming);
+		this.page = newPage;
+		this.totalPages = newTotalPages;
+		this.totalEntries = newTotalEntries;
+		this.menu.setPage(this.page);
 		if (this.mode != Mode.NONE && this.activeNetworkId != null
 			&& this.entries.stream().noneMatch(entry -> this.activeNetworkId.equals(entry.networkId()))) {
 			this.mode = Mode.NONE;

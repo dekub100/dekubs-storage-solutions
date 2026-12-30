@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class LiveRefresh {
 	private static final Map<UUID, Long> LAST_FLUSH_TICKS = new HashMap<>();
+	private static final ManagerRefreshScheduler MANAGER_REFRESH = new ManagerRefreshScheduler();
 
 	private LiveRefresh() {
 	}
@@ -19,16 +20,21 @@ public final class LiveRefresh {
 	public static void onServerTick(MinecraftServer server) {
 		DiskStore store = DiskStore.get(server);
 		Set<UUID> changedNetworks = store.drainChangedNetworks();
-		if (changedNetworks.isEmpty()) {
-			return;
-		}
 		ServerConfig config = ServerConfig.get();
 		if (!config.liveRefreshEnabled()) {
 			return;
 		}
-		NetworkManagerService.broadcastRows(server);
 		long now = server.getTickCount();
 		long interval = config.liveRefreshIntervalTicks();
+		if (!changedNetworks.isEmpty()) {
+			MANAGER_REFRESH.markChanged();
+		}
+		if (MANAGER_REFRESH.shouldFlush(now, interval)) {
+			NetworkManagerService.broadcastRows(server);
+		}
+		if (changedNetworks.isEmpty()) {
+			return;
+		}
 		for (UUID networkId : changedNetworks) {
 			if (store.getNetwork(networkId) == null) {
 				LAST_FLUSH_TICKS.remove(networkId);
@@ -54,6 +60,12 @@ public final class LiveRefresh {
 			} else {
 				LAST_FLUSH_TICKS.remove(networkId);
 			}
+		}
+	}
+
+	static void recordManagerBroadcast(MinecraftServer server) {
+		if (server != null) {
+			MANAGER_REFRESH.recordBroadcast(server.getTickCount());
 		}
 	}
 }

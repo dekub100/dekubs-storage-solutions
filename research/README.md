@@ -36,6 +36,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-29 | git-cliff release notes: git-cliff 2.14.2, git-cliff-action v4.9.1, configuration and v0.1.1 regeneration | [2026-12-29-git-cliff-release-notes.md](2026-12-29-git-cliff-release-notes.md) |
 | 2026-12-30 | GUI rework widgets, nine-slice sprites and free-scrolling storage grid on 26.3 | [2026-12-30-gui-rework-and-storage-scroll-26.3.md](2026-12-30-gui-rework-and-storage-scroll-26.3.md) |
 | 2026-12-30 | Network Manager connected block listing, endpoint locations and coordinates on 26.3 | [2026-12-30-network-manager-connected-blocks-26.3.md](2026-12-30-network-manager-connected-blocks-26.3.md) |
+| 2026-12-30 | Storage performance optimizations: cached aggregate, precomputed sort keys, throttled manager refresh, WAP cleanup and recipe fill planning on 26.3 | [2026-12-30-storage-performance-optimizations-26.3.md](2026-12-30-storage-performance-optimizations-26.3.md) |
 
 ## Rules
 

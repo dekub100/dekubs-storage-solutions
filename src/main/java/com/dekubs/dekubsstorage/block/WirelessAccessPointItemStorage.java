@@ -75,9 +75,6 @@ public final class WirelessAccessPointItemStorage extends SnapshotParticipant<Wi
 		if (store == null || !this.hasBinderAccess(store, networkId, binderId)) {
 			return 0L;
 		}
-		if (store.installedDisks(networkId).isEmpty()) {
-			return 0L;
-		}
 		NetworkSummary summary = store.summary(networkId);
 		long free = Math.max(0L, summary.capacity() - summary.stored());
 		for (PendingDeposit deposit : this.pendingDeposits) {

@@ -297,7 +297,6 @@ public final class NetworkPickerService {
 		ModCriteria.NETWORK_CONNECT.trigger(player);
 		ModCriteria.ACCESS_POINT_BIND.trigger(player);
 		NetworkNameSync.broadcast(level.getServer());
-		NetworkManagerService.broadcastRows(level.getServer());
 		player.openMenu(accessPoint);
 	}
 

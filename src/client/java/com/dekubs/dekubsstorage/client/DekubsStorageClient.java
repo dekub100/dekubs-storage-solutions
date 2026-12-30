@@ -106,9 +106,6 @@ public class DekubsStorageClient implements ClientModInitializer {
 			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {
 				screen.requestRefresh();
 			}
-			if (context.client().gui.screen() instanceof NetworkManagerScreen screen) {
-				screen.requestRefresh();
-			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(NetworkPickerListPayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof NetworkPickerScreen screen) {

@@ -3,6 +3,7 @@ package com.dekubs.dekubsstorage.storage;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,23 +84,40 @@ public final class DiskRecord {
 		return Math.max(0, this.capacity - this.stored);
 	}
 
+	Map<ItemKey, Integer> itemCounts() {
+		return Collections.unmodifiableMap(this.items);
+	}
+
 	public int countOf(ItemStack stack) {
-		if (stack.isEmpty()) {
+		if (stack == null || stack.isEmpty()) {
 			return 0;
 		}
-		Integer count = this.items.get(ItemKey.of(stack));
+		return this.countOf(ItemKey.of(stack));
+	}
+
+	int countOf(ItemKey key) {
+		if (key == null) {
+			return 0;
+		}
+		Integer count = this.items.get(key);
 		return count == null ? 0 : count;
 	}
 
 	public int deposit(ItemStack stack, int amount) {
-		if (stack.isEmpty() || amount <= 0) {
+		if (stack == null || stack.isEmpty() || amount <= 0) {
+			return 0;
+		}
+		return this.deposit(ItemKey.of(stack), amount);
+	}
+
+	int deposit(ItemKey key, int amount) {
+		if (key == null || amount <= 0) {
 			return 0;
 		}
 		int accepted = Math.min(amount, this.remainingCapacity());
 		if (accepted <= 0) {
 			return 0;
 		}
-		ItemKey key = ItemKey.of(stack);
 		long merged = (long) this.items.getOrDefault(key, 0) + accepted;
 		this.items.put(key, (int) Math.min(Integer.MAX_VALUE, merged));
 		this.stored = (int) Math.min(Integer.MAX_VALUE, (long) this.stored + accepted);
@@ -107,10 +125,16 @@ public final class DiskRecord {
 	}
 
 	public int take(ItemStack stack, int amount) {
-		if (stack.isEmpty() || amount <= 0) {
+		if (stack == null || stack.isEmpty() || amount <= 0) {
 			return 0;
 		}
-		ItemKey key = ItemKey.of(stack);
+		return this.take(ItemKey.of(stack), amount);
+	}
+
+	int take(ItemKey key, int amount) {
+		if (key == null || amount <= 0) {
+			return 0;
+		}
 		Integer count = this.items.get(key);
 		if (count == null) {
 			return 0;
