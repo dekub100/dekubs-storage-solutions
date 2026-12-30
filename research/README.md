@@ -38,6 +38,7 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-30 | Network Manager connected block listing, endpoint locations and coordinates on 26.3 | [2026-12-30-network-manager-connected-blocks-26.3.md](2026-12-30-network-manager-connected-blocks-26.3.md) |
 | 2026-12-30 | Storage performance optimizations: cached aggregate, precomputed sort keys, throttled manager refresh, WAP cleanup and recipe fill planning on 26.3 | [2026-12-30-storage-performance-optimizations-26.3.md](2026-12-30-storage-performance-optimizations-26.3.md) |
 | 2026-12-30 | Network Manager connected block disk counts per Storage Hub on 26.3 | [2026-12-30-network-manager-endpoint-disk-counts-26.3.md](2026-12-30-network-manager-endpoint-disk-counts-26.3.md) |
+| 2026-12-30 | Admin command chat output: colors, hover tooltips and click to copy on 26.3 | [2026-12-30-command-output-formatting-26.3.md](2026-12-30-command-output-formatting-26.3.md) |
 
 ## Rules
 

@@ -7,7 +7,6 @@ This is a forward-looking feature plan for the mod, not a release schedule. All 
 - **Separate drives or terminals:** only if the single-block hub feels limiting in practice.
 - **More disk tiers:** the tier list is open ended, so more tiers are a registration and data change.
 - **Cosmetic polish:** particles, more cosmetic advancements and optional terminal icon tint from the network color.
-- **Command output polish:** cleaner formatting for `/dekubs_storage networks list`.
 
 ## Not planned
 
