@@ -41,6 +41,6 @@ Thanks for taking a look. This is a personal project shared as-is, so issues and
 
 - Keep each pull request focused on one change.
 - Explain what changed and why, and how you tested it.
-- Update the README, ROADMAP, docs and research notes when behavior or rules change. Keep public docs accurate.
+- Update the README, ROADMAP, docs/features.md, docs and research notes when behavior or rules change. Keep public docs accurate.
 - Do not commit `run/`, `build/`, `.gradle/`, worlds, logs, jars or cloned reference repositories.
 - Use Conventional Commits subjects such as `feat(storage): ...` or `docs: ...`, because release notes are generated from them with git-cliff. Explain the reason in the body when useful.

@@ -10,20 +10,20 @@ Dated notes recording the API, version and behavior checks made before implement
 | 2026-12-25 | Fabric 26.3 APIs: data components, SavedData, block entities, menus, screens, networking | [2026-12-25-fabric-apis-26.3.md](2026-12-25-fabric-apis-26.3.md) |
 | 2026-12-25 | Open-source storage mods checked for reference patterns | [2026-12-25-storage-mod-references.md](2026-12-25-storage-mod-references.md) |
 | 2026-12-25 | Recipe viewers (PF-EMI, JEI, REI) and crafting grid "+" transfer | [2026-12-25-recipe-viewer-and-crafting-grid.md](2026-12-25-recipe-viewer-and-crafting-grid.md) |
-| 2026-12-26 | Stage 1 storage APIs: data components, SavedData, block entity save/load and registration on 26.3 | [2026-12-26-stage-1-storage-apis-26.3.md](2026-12-26-stage-1-storage-apis-26.3.md) |
-| 2026-12-27 | Stage 2 screen, widgets, payloads and server-authoritative storage actions on 26.3 | [2026-12-27-stage-2-screen-and-payloads-26.3.md](2026-12-27-stage-2-screen-and-payloads-26.3.md) |
+| 2026-12-26 | Storage APIs: data components, SavedData, block entity save/load and registration on 26.3 | [2026-12-26-stage-1-storage-apis-26.3.md](2026-12-26-stage-1-storage-apis-26.3.md) |
+| 2026-12-27 | Screen, widgets, payloads and server-authoritative storage actions on 26.3 | [2026-12-27-stage-2-screen-and-payloads-26.3.md](2026-12-27-stage-2-screen-and-payloads-26.3.md) |
 | 2026-12-27 | Inventory Profiles Next screen exclusion via `@IPNIgnore` | [2026-12-27-ipn-ignore.md](2026-12-27-ipn-ignore.md) |
 | 2026-12-27 | Vanilla slot hover highlight for custom grid cells | [2026-12-27-empty-slot-hover-highlight.md](2026-12-27-empty-slot-hover-highlight.md) |
 | 2026-12-27 | Shift-drag quick move without IPN swipe | [2026-12-27-shift-drag-quick-move.md](2026-12-27-shift-drag-quick-move.md) |
 | 2026-12-27 | Fixed disk slots, cursor disk actions and sparse bay state | [2026-12-27-fixed-disk-slots-26.3.md](2026-12-27-fixed-disk-slots-26.3.md) |
-| 2026-12-27 | Stage 3 V1 polish: recipes, edge cases, cleanup command and first install | [2026-12-27-stage-3-v1-polish-26.3.md](2026-12-27-stage-3-v1-polish-26.3.md) |
+| 2026-12-27 | Early polish: recipes, edge cases, cleanup command and first install | [2026-12-27-stage-3-v1-polish-26.3.md](2026-12-27-stage-3-v1-polish-26.3.md) |
 | 2026-12-27 | Sophisticated Backpacks tier upgrades and safe disk upgrade mechanism on 26.3 | [2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md](2026-12-27-sophisticated-backpacks-disk-upgrades-26.3.md) |
-| 2026-12-27 | Stage 4 crafting grid and recipe viewer transfer on 26.3 | [2026-12-27-stage-4-crafting-grid-viewers-26.3.md](2026-12-27-stage-4-crafting-grid-viewers-26.3.md) |
-| 2026-12-28 | Stage 5 network record, single saved-data store and network-ID-only storage operations on 26.3 | [2026-12-28-stage-5-network-record-26.3.md](2026-12-28-stage-5-network-record-26.3.md) |
-| 2026-12-28 | Stage 6 wireless terminal UI, remote menu and binding APIs on 26.3 | [2026-12-28-stage-6-wireless-terminal-26.3.md](2026-12-28-stage-6-wireless-terminal-26.3.md) |
-| 2026-12-28 | Stage 7 wireless access point block, binding persistence, insert menu and assets on 26.3 | [2026-12-28-stage-7-wireless-access-point-26.3.md](2026-12-28-stage-7-wireless-access-point-26.3.md) |
-| 2026-12-28 | Stage 8 sharing UI, access enforcement and insert-only WAP automation on 26.3 | [2026-12-28-stage-8-sharing-automation-26.3.md](2026-12-28-stage-8-sharing-automation-26.3.md) |
-| 2026-12-28 | Stage 9 QOL: live refresh, recipe book anchoring, sort, IPN locks, rename sync, config and Mod Menu | [2026-12-28-stage-9-qol-26.3.md](2026-12-28-stage-9-qol-26.3.md) |
+| 2026-12-27 | Crafting grid and recipe viewer transfer on 26.3 | [2026-12-27-stage-4-crafting-grid-viewers-26.3.md](2026-12-27-stage-4-crafting-grid-viewers-26.3.md) |
+| 2026-12-28 | Network record, single saved-data store and network-ID-only storage operations on 26.3 | [2026-12-28-stage-5-network-record-26.3.md](2026-12-28-stage-5-network-record-26.3.md) |
+| 2026-12-28 | Wireless terminal UI, remote menu and binding APIs on 26.3 | [2026-12-28-stage-6-wireless-terminal-26.3.md](2026-12-28-stage-6-wireless-terminal-26.3.md) |
+| 2026-12-28 | Wireless access point block, binding persistence, insert menu and assets on 26.3 | [2026-12-28-stage-7-wireless-access-point-26.3.md](2026-12-28-stage-7-wireless-access-point-26.3.md) |
+| 2026-12-28 | Sharing UI, access enforcement and insert-only WAP automation on 26.3 | [2026-12-28-stage-8-sharing-automation-26.3.md](2026-12-28-stage-8-sharing-automation-26.3.md) |
+| 2026-12-28 | QOL: live refresh, recipe book anchoring, sort, IPN locks, rename sync, config and Mod Menu | [2026-12-28-stage-9-qol-26.3.md](2026-12-28-stage-9-qol-26.3.md) |
 | 2026-12-28 | Storage Hub placement facing: horizontal front face toward the player on 26.3 | [2026-12-28-storage-hub-facing-26.3.md](2026-12-28-storage-hub-facing-26.3.md) |
 | 2026-12-28 | QOL round 2: key bind, pickaxe tags, mod icon, GUI network name and network delete command | [2026-12-28-qol-round-2-26.3.md](2026-12-28-qol-round-2-26.3.md) |
 | 2026-12-28 | CI/CD: GitHub Actions versions, Loom game tests, headless server smoke test and GitHub Releases | [2026-12-28-ci-cd-github-actions-26.3.md](2026-12-28-ci-cd-github-actions-26.3.md) |
