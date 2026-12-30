@@ -10,7 +10,10 @@ import com.dekubs.dekubsstorage.network.NetworkManagerService;
 import com.dekubs.dekubsstorage.network.ShareAddPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.ShareRemovePayload;
+import com.dekubs.dekubsstorage.network.ShareService;
 import com.dekubs.dekubsstorage.network.StorageError;
+import com.dekubs.dekubsstorage.network.StorageGridChunkPayload;
+import com.dekubs.dekubsstorage.network.StorageGridChunkRequestPayload;
 import com.dekubs.dekubsstorage.network.StorageHubLimits;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageSort;
@@ -75,12 +78,17 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	public static final int PLAYER_SLOTS = 36;
 	public static final int PLAYER_SLOT_START = CRAFT_SLOT_END;
 	public static final int PLAYER_SLOT_END = PLAYER_SLOT_START + PLAYER_SLOTS;
-	public static final int INVENTORY_LEFT = 16;
-	public static final int INVENTORY_TOP = 260;
-	public static final int CRAFT_GRID_LEFT = 16;
-	public static final int CRAFT_GRID_TOP = 202;
-	public static final int CRAFT_RESULT_LEFT = 96;
-	public static final int CRAFT_RESULT_TOP = 220;
+	public static final int INVENTORY_LEFT = 17;
+	public static final int INVENTORY_TOP = 287;
+	public static final int HOTBAR_TOP = 353;
+	public static final int CRAFT_GRID_LEFT = 17;
+	public static final int CRAFT_GRID_TOP = 221;
+	public static final int CRAFT_RESULT_LEFT = 103;
+	public static final int CRAFT_RESULT_TOP = 239;
+	public static final int VIEWER_CRAFT_AREA_LEFT = 12;
+	public static final int VIEWER_CRAFT_AREA_TOP = 216;
+	public static final int VIEWER_CRAFT_AREA_WIDTH = 112;
+	public static final int VIEWER_CRAFT_AREA_HEIGHT = 62;
 	private static final int MAX_VIEWER_PAGE = 4096;
 
 	protected final @Nullable UUID networkId;
@@ -91,7 +99,6 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 
 	protected int lastStateRequestId;
 	protected String currentQuery = "";
-	protected int currentGridPage = StorageHubLimits.DEFAULT_GRID_PAGE;
 	protected int currentDiskPage = StorageHubLimits.DEFAULT_DISK_PAGE;
 	protected StorageSort currentSort = StorageHubLimits.DEFAULT_SORT;
 
@@ -105,7 +112,14 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	private void addCraftingGridSlots(Inventory inventory) {
 		this.addSlot(new CraftingResultSlot(inventory.player, CRAFT_RESULT_LEFT, CRAFT_RESULT_TOP));
 		this.addCraftingGridSlots(CRAFT_GRID_LEFT, CRAFT_GRID_TOP);
-		this.addStandardInventorySlots(inventory, INVENTORY_LEFT, INVENTORY_TOP);
+		for (int row = 0; row < 3; row++) {
+			for (int column = 0; column < 9; column++) {
+				this.addSlot(new Slot(inventory, 9 + row * 9 + column, INVENTORY_LEFT + column * 18, INVENTORY_TOP + row * 18));
+			}
+		}
+		for (int column = 0; column < 9; column++) {
+			this.addSlot(new Slot(inventory, column, INVENTORY_LEFT + column * 18, HOTBAR_TOP));
+		}
 	}
 
 	@Override
@@ -183,10 +197,6 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 
 	public String currentQuery() {
 		return this.currentQuery;
-	}
-
-	public int currentGridPage() {
-		return this.currentGridPage;
 	}
 
 	public int currentDiskPage() {
@@ -445,123 +455,15 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 	}
 
 	public void handleShareListRequest(ServerPlayer player) {
-		if (this.networkId == null) {
-			return;
-		}
-		if (!(player.level() instanceof ServerLevel level)) {
-			return;
-		}
-		NetworkRecord network = DiskStore.get(level).getNetwork(this.networkId);
-		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
-			return;
-		}
-		this.sendShareList(player, level, network, StorageError.NONE);
+		ShareService.handleList(player, this.networkId);
 	}
 
 	public void handleShareAdd(ServerPlayer player, ShareAddPayload payload) {
-		if (this.networkId == null) {
-			return;
-		}
-		if (!(player.level() instanceof ServerLevel level)) {
-			return;
-		}
-		DiskStore store = DiskStore.get(level);
-		NetworkRecord network = store.getNetwork(this.networkId);
-		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
-			return;
-		}
-		String playerName = payload.playerName() == null ? "" : payload.playerName().trim();
-		if (playerName.isEmpty() || !StringUtil.isValidPlayerName(playerName)) {
-			this.sendShareList(player, level, network, StorageError.SHARE_PLAYER_NOT_FOUND);
-			return;
-		}
-		if (network.access().size() >= ServerConfig.get().maxSharedPlayers()) {
-			this.sendShareList(player, level, network, StorageError.SHARE_LIMIT_REACHED);
-			return;
-		}
-		MinecraftServer server = level.getServer();
-		NameAndId target = resolveShareTarget(server, playerName);
-		if (target == null) {
-			this.sendShareList(player, level, network, StorageError.SHARE_PLAYER_NOT_FOUND);
-			return;
-		}
-		if (target.id().equals(player.getUUID()) || target.id().equals(network.owner())) {
-			this.sendShareList(player, level, network, StorageError.SHARE_SELF);
-			return;
-		}
-		if (network.access().containsKey(target.id())) {
-			this.sendShareList(player, level, network, StorageError.SHARE_ALREADY_EXISTS);
-			return;
-		}
-		if (!store.grantNetworkAccess(this.networkId, target.id(), NetworkRole.FULL)) {
-			this.sendShareList(player, level, network, StorageError.SHARE_ALREADY_EXISTS);
-			return;
-		}
-		ModCriteria.NETWORK_SHARE.trigger(player);
-		NetworkManagerService.broadcastRows(level.getServer());
-		this.sendShareList(player, level, network, StorageError.NONE);
+		ShareService.handleAdd(player, payload);
 	}
 
 	public void handleShareRemove(ServerPlayer player, ShareRemovePayload payload) {
-		if (this.networkId == null) {
-			return;
-		}
-		if (!(player.level() instanceof ServerLevel level)) {
-			return;
-		}
-		DiskStore store = DiskStore.get(level);
-		NetworkRecord network = store.getNetwork(this.networkId);
-		if (network == null || !network.isOwnedBy(player.getUUID())) {
-			this.sendShareError(player, network, network == null ? StorageError.DISCONNECTED : StorageError.NOT_OWNER);
-			return;
-		}
-		UUID playerId = payload.playerId();
-		if (playerId == null) {
-			this.sendShareList(player, level, network, StorageError.INVALID_REQUEST);
-			return;
-		}
-		if (!store.revokeNetworkAccess(this.networkId, playerId)) {
-			this.sendShareList(player, level, network, StorageError.SHARE_NOT_FOUND);
-			return;
-		}
-		NetworkManagerService.broadcastRows(level.getServer());
-		this.sendShareList(player, level, network, StorageError.NONE);
-	}
-
-	private void sendShareError(ServerPlayer player, @Nullable NetworkRecord network, StorageError error) {
-		String customName = network == null || network.name() == null ? "" : network.name();
-		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, customName, List.of(), error));
-	}
-
-	private void sendShareList(ServerPlayer player, ServerLevel level, NetworkRecord network, StorageError error) {
-		MinecraftServer server = level.getServer();
-		List<ShareListPayload.ShareEntry> entries = network.access().keySet().stream()
-			.map(playerId -> new ShareListPayload.ShareEntry(playerId, resolveShareName(server, playerId)))
-			.sorted(Comparator
-				.comparing(ShareListPayload.ShareEntry::name, String.CASE_INSENSITIVE_ORDER)
-				.thenComparing(entry -> entry.playerId().toString()))
-			.limit(StorageHubLimits.HARD_MAX_SHARE_ENTRIES)
-			.toList();
-		String customName = network.name() == null ? "" : network.name();
-		ServerPlayNetworking.send(player, new ShareListPayload(this.networkId, customName, entries, error));
-	}
-
-	private static @Nullable NameAndId resolveShareTarget(MinecraftServer server, String name) {
-		ServerPlayer online = server.getPlayerList().getPlayerByName(name);
-		if (online != null) {
-			return online.nameAndId();
-		}
-		return server.services().nameToIdCache().get(name).orElse(null);
-	}
-
-	private static String resolveShareName(MinecraftServer server, UUID playerId) {
-		ServerPlayer online = server.getPlayerList().getPlayer(playerId);
-		if (online != null) {
-			return online.nameAndId().name();
-		}
-		return server.services().nameToIdCache().get(playerId).map(NameAndId::name).orElse(playerId.toString());
+		ShareService.handleRemove(player, payload);
 	}
 
 	private StorageError restorePulledItems(Player player, List<ItemStack> pulled) {
@@ -605,10 +507,40 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		this.lastStateRequestId = payload.requestId();
 		this.currentQuery = payload.query() == null ? "" : payload.query();
 		this.currentSort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
-		this.currentGridPage = payload.gridPage();
 		this.currentDiskPage = payload.diskPage();
 		DiskStore store = DiskStore.get(level);
 		ServerPlayNetworking.send(player, this.buildState(store, player.getUUID()));
+	}
+
+	public void handleGridChunkRequest(ServerPlayer player, StorageGridChunkRequestPayload payload) {
+		if (!this.matchesNetwork(payload.networkId()) || !this.stillValid(player)) {
+			return;
+		}
+		String query = payload.query() == null ? "" : payload.query();
+		if (!isValidQuery(query) || payload.startIndex() < 0) {
+			return;
+		}
+		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		StorageSort sort = payload.sort() == null ? StorageHubLimits.DEFAULT_SORT : payload.sort();
+		List<AggregatedEntry> sorted = filterAndSort(DiskStore.get(level).aggregate(this.networkId), query, sort);
+		int totalEntries = sorted.size();
+		int from = Math.min(payload.startIndex(), totalEntries);
+		int to = Math.min(from + StorageHubLimits.GRID_CHUNK_SIZE, totalEntries);
+		List<StorageHubStatePayload.GridEntry> entries = new ArrayList<>(Math.max(0, to - from));
+		for (AggregatedEntry entry : sorted.subList(from, to)) {
+			entries.add(new StorageHubStatePayload.GridEntry(entry.key().copyWithCount(1), entry.count()));
+		}
+		ServerPlayNetworking.send(player, new StorageGridChunkPayload(
+			this.networkId,
+			payload.requestId(),
+			query,
+			sort,
+			payload.startIndex(),
+			totalEntries,
+			entries
+		));
 	}
 
 	public void handleTakeItem(ServerPlayer player, TakeItemPayload payload) {
@@ -998,15 +930,7 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 		NetworkSummary summary = this.networkId == null ? new NetworkSummary(0, 0) : store.summary(this.networkId);
 		int totalEntries = filtered.size();
 		int diskPages = Math.max(1, this.diskPageCount(store));
-		this.currentGridPage = clampPage(this.currentGridPage, totalEntries, StorageHubLimits.GRID_PAGE_SIZE);
 		this.currentDiskPage = Math.max(0, Math.min(this.currentDiskPage, diskPages - 1));
-
-		int entryFrom = Math.min(this.currentGridPage * StorageHubLimits.GRID_PAGE_SIZE, totalEntries);
-		int entryTo = Math.min(entryFrom + StorageHubLimits.GRID_PAGE_SIZE, totalEntries);
-		List<StorageHubStatePayload.GridEntry> gridEntries = new ArrayList<>(entryTo - entryFrom);
-		for (AggregatedEntry entry : filtered.subList(entryFrom, entryTo)) {
-			gridEntries.add(new StorageHubStatePayload.GridEntry(entry.key().copyWithCount(1), entry.count()));
-		}
 
 		int diskFromSlot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE;
 		int diskToSlot = diskFromSlot + StorageHubLimits.DISK_BAY_PAGE_SIZE;
@@ -1020,7 +944,6 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.lastStateRequestId,
 			this.currentQuery,
 			this.currentSort,
-			this.currentGridPage,
 			this.currentDiskPage,
 			diskPages,
 			totalEntries,
@@ -1029,7 +952,6 @@ public abstract class AbstractStorageMenu extends AbstractCraftingMenu {
 			this.canManageShares(store, viewerId),
 			this.canManageDiskBay(store, viewerId),
 			this.canChangeNetwork(store, viewerId),
-			gridEntries,
 			diskEntries
 		);
 	}

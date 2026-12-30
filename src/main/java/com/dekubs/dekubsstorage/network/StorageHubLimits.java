@@ -6,6 +6,9 @@ public final class StorageHubLimits {
 	public static final int GRID_COLUMNS = 9;
 	public static final int GRID_ROWS = 8;
 	public static final int GRID_PAGE_SIZE = GRID_COLUMNS * GRID_ROWS;
+	public static final int GRID_CHUNK_SIZE = GRID_COLUMNS * GRID_ROWS;
+	public static final int GRID_SCROLL_ROWS = 1;
+	public static final int SCROLLBAR_THUMB_HEIGHT = 15;
 	public static final int DISK_BAY_COLUMNS = 2;
 	public static final int DISK_BAY_ROWS = 9;
 	public static final int DISK_BAY_PAGE_SIZE = DISK_BAY_COLUMNS * DISK_BAY_ROWS;

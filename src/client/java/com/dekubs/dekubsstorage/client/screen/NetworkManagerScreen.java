@@ -1,6 +1,12 @@
 package com.dekubs.dekubsstorage.client.screen;
 
 import com.dekubs.dekubsstorage.client.NetworkNameCache;
+import com.dekubs.dekubsstorage.client.screen.ui.UiButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiCardButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiDraw;
+import com.dekubs.dekubsstorage.client.screen.ui.UiIconButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTextField;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTheme;
 import com.dekubs.dekubsstorage.menu.NetworkManagerMenu;
 import com.dekubs.dekubsstorage.network.ManagerColorPayload;
 import com.dekubs.dekubsstorage.network.ManagerCreatePayload;
@@ -19,8 +25,7 @@ import java.util.Locale;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
@@ -28,7 +33,7 @@ import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
-public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkManagerMenu> {
+public class NetworkManagerScreen extends ScaledPanelScreen implements MenuAccess<NetworkManagerMenu> {
 	private enum Mode {
 		NONE,
 		RENAME,
@@ -36,44 +41,37 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 		DELETE
 	}
 
-	private static final int PANEL_WIDTH = 340;
-	private static final int PANEL_HEIGHT = 264;
+	private static final int PANEL_WIDTH = 420;
+	private static final int PANEL_HEIGHT = 330;
 	private static final int ROW_START_Y = 36;
-	private static final int ROW_PITCH = 23;
-	private static final int ROW_HEIGHT = 21;
-	private static final int ROW_ACTION_Y_OFFSET = 2;
-	private static final int ACTION_BUTTON_HEIGHT = 16;
-	private static final int RENAME_BUTTON_WIDTH = 44;
-	private static final int COLOR_BUTTON_WIDTH = 38;
-	private static final int DELETE_BUTTON_WIDTH = 38;
-	private static final int ACTION_GAP = 4;
-	private static final int ROW_TEXT_LEFT = 28;
-	private static final int ROW_TEXT_RIGHT = PANEL_WIDTH - 10 - (RENAME_BUTTON_WIDTH + COLOR_BUTTON_WIDTH + DELETE_BUTTON_WIDTH + 2 * ACTION_GAP);
+	private static final int ROW_PITCH = 30;
+	private static final int ROW_HEIGHT = 26;
 	private static final int CREATE_BUTTON_WIDTH = 104;
-	private static final int CREATE_BUTTON_HEIGHT = 18;
-	private static final int FOOTER_Y = 238;
-	private static final int PAGE_Y = 244;
-	private static final int STATUS_Y = 224;
-	private static final int NAV_BUTTON_SIZE = 18;
-	private static final int DONE_BUTTON_WIDTH = 54;
-	private static final int RENAME_MODAL_WIDTH = 240;
-	private static final int RENAME_MODAL_HEIGHT = 104;
-	private static final int COLOR_MODAL_WIDTH = 228;
-	private static final int COLOR_MODAL_HEIGHT = 174;
-	private static final int DELETE_MODAL_WIDTH = 260;
-	private static final int DELETE_MODAL_HEIGHT = 96;
-	private static final int COLOR_BUTTON_WIDTH_GRID = 48;
+	private static final int CREATE_BUTTON_HEIGHT = 20;
+	private static final int ACTION_BUTTON_HEIGHT = 20;
+	private static final int SHARE_BUTTON_WIDTH = 42;
+	private static final int RENAME_BUTTON_WIDTH = 46;
+	private static final int COLOR_BUTTON_WIDTH = 42;
+	private static final int DELETE_BUTTON_WIDTH = 46;
+	private static final int ACTION_GAP = 4;
+	private static final int ROW_LEFT_PADDING = 14;
+	private static final int ROW_RIGHT_PADDING = 14;
+	private static final int ROW_TEXT_LEFT_OFFSET = 24;
+	private static final int STATUS_Y = 279;
+	private static final int PAGE_LABEL_Y = 289;
+	private static final int FOOTER_Y = 300;
+	private static final int NAV_BUTTON_SIZE = 22;
+	private static final int DONE_BUTTON_WIDTH = 60;
+	private static final int RENAME_MODAL_WIDTH = 268;
+	private static final int RENAME_MODAL_HEIGHT = 112;
+	private static final int COLOR_MODAL_WIDTH = 256;
+	private static final int COLOR_MODAL_HEIGHT = 196;
+	private static final int DELETE_MODAL_WIDTH = 300;
+	private static final int DELETE_MODAL_HEIGHT = 128;
+	private static final int COLOR_BUTTON_WIDTH_GRID = 52;
 	private static final int COLOR_BUTTON_HEIGHT_GRID = 22;
 	private static final int COLOR_GRID_GAP = 4;
-	private static final int LABEL_COLOR = 0xFF404040;
-	private static final int MUTED_COLOR = 0xFF606060;
-	private static final int ERROR_COLOR = 0xFFAA0000;
-	private static final int PANEL_COLOR = 0xFFC6C6C6;
-	private static final int PANEL_LIGHT = 0xFFFFFFFF;
-	private static final int PANEL_SHADOW = 0xFF555555;
-	private static final int PANEL_BORDER = 0xFF1E1E1E;
-	private static final int ROW_LINE_COLOR = 0xFFB0B0B0;
-	private static final int ROW_SWATCH_BORDER = 0xFF404040;
+	private static final int MODAL_ICON_SIZE = 22;
 
 	private final NetworkManagerMenu menu;
 	private final List<ManagerListPayload.ManagerEntry> entries = new ArrayList<>();
@@ -87,15 +85,16 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 	private Mode mode = Mode.NONE;
 	private @Nullable UUID activeNetworkId;
 	private String activeNetworkName = "";
+	private NetworkColor activeNetworkColor = NetworkColor.DEFAULT;
 	private String renameText = "";
 	private int modalLeft;
 	private int modalTop;
 	private int modalWidth;
 	private int modalHeight;
-	private EditBox renameField;
+	private UiTextField renameField;
 
 	public NetworkManagerScreen(NetworkManagerMenu menu, net.minecraft.world.entity.player.Inventory inventory, Component title) {
-		super(title);
+		super(title, PANEL_WIDTH, PANEL_HEIGHT);
 		this.menu = menu;
 	}
 
@@ -106,8 +105,9 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 
 	@Override
 	protected void init() {
-		this.panelLeft = (this.width - PANEL_WIDTH) / 2;
-		this.panelTop = (this.height - PANEL_HEIGHT) / 2;
+		this.updateTransform();
+		this.panelLeft = (int) Math.floor((this.virtualWidth - PANEL_WIDTH) / 2.0F);
+		this.panelTop = (int) Math.floor((this.virtualHeight - PANEL_HEIGHT) / 2.0F);
 		if (this.mode == Mode.NONE) {
 			this.addNormalWidgets();
 		} else {
@@ -119,57 +119,93 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 		}
 	}
 
+	private int actionAreaWidth() {
+		return SHARE_BUTTON_WIDTH + RENAME_BUTTON_WIDTH + COLOR_BUTTON_WIDTH + DELETE_BUTTON_WIDTH + 3 * ACTION_GAP;
+	}
+
 	private void addNormalWidgets() {
-		int rightEdge = this.panelLeft + PANEL_WIDTH - 10;
-		this.addRenderableWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.manager.create"),
-			button -> this.sendCreate()
-		).bounds(
+		int rightEdge = this.panelLeft + PANEL_WIDTH - ROW_RIGHT_PADDING;
+		this.addWidget(new UiButton(
 			rightEdge - CREATE_BUTTON_WIDTH,
 			this.panelTop + 8,
 			CREATE_BUTTON_WIDTH,
-			CREATE_BUTTON_HEIGHT
-		).build());
+			CREATE_BUTTON_HEIGHT,
+			Component.translatable("gui.dekubs_storage.manager.create"),
+			button -> this.sendCreate()
+		));
 
-		int from = this.page * StorageHubLimits.MANAGER_PAGE_SIZE;
-		int to = Math.min(from + StorageHubLimits.MANAGER_PAGE_SIZE, this.entries.size());
-		for (int index = from; index < to; index++) {
+		int to = Math.min(this.entries.size(), StorageHubLimits.MANAGER_PAGE_SIZE);
+		for (int index = 0; index < to; index++) {
 			ManagerListPayload.ManagerEntry entry = this.entries.get(index);
 			if (!"owner".equals(entry.role())) {
 				continue;
 			}
-			int rowY = this.panelTop + ROW_START_Y + (index - from) * ROW_PITCH + ROW_ACTION_Y_OFFSET;
-			int buttonX = rightEdge - (RENAME_BUTTON_WIDTH + COLOR_BUTTON_WIDTH + DELETE_BUTTON_WIDTH + 2 * ACTION_GAP);
-			this.addRenderableWidget(Button.builder(
+			int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
+			int actionY = rowY + 3;
+			int buttonX = rightEdge - this.actionAreaWidth();
+			this.addWidget(new UiButton(
+				buttonX,
+				actionY,
+				SHARE_BUTTON_WIDTH,
+				ACTION_BUTTON_HEIGHT,
+				Component.translatable("gui.dekubs_storage.manager.share"),
+				button -> this.openShare(entry)
+			));
+			buttonX += SHARE_BUTTON_WIDTH + ACTION_GAP;
+			this.addWidget(new UiButton(
+				buttonX,
+				actionY,
+				RENAME_BUTTON_WIDTH,
+				ACTION_BUTTON_HEIGHT,
 				Component.translatable("gui.dekubs_storage.manager.rename"),
 				button -> this.openRename(entry)
-			).bounds(buttonX, rowY, RENAME_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT).build());
+			));
 			buttonX += RENAME_BUTTON_WIDTH + ACTION_GAP;
-			this.addRenderableWidget(Button.builder(
+			this.addWidget(new UiButton(
+				buttonX,
+				actionY,
+				COLOR_BUTTON_WIDTH,
+				ACTION_BUTTON_HEIGHT,
 				Component.translatable("gui.dekubs_storage.manager.color"),
 				button -> this.openColor(entry)
-			).bounds(buttonX, rowY, COLOR_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT).build());
+			));
 			buttonX += COLOR_BUTTON_WIDTH + ACTION_GAP;
-			this.addRenderableWidget(Button.builder(
+			this.addWidget(new UiButton(
+				buttonX,
+				actionY,
+				DELETE_BUTTON_WIDTH,
+				ACTION_BUTTON_HEIGHT,
 				Component.translatable("gui.dekubs_storage.manager.delete"),
 				button -> this.openDelete(entry)
-			).bounds(buttonX, rowY, DELETE_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT).build());
+			));
 		}
 
-		Button prev = this.addRenderableWidget(Button.builder(
-			Component.literal("<"),
+		UiIconButton prev = this.addWidget(new UiIconButton(
+			this.panelLeft + ROW_LEFT_PADDING,
+			this.panelTop + FOOTER_Y,
+			NAV_BUTTON_SIZE,
+			UiTheme.ICON_ARROW_LEFT,
+			Component.translatable("gui.dekubs_storage.manager.prev"),
 			button -> this.changePage(-1)
-		).bounds(this.panelLeft + 10, this.panelTop + FOOTER_Y, NAV_BUTTON_SIZE, NAV_BUTTON_SIZE).build());
+		));
 		prev.active = this.page > 0;
-		Button next = this.addRenderableWidget(Button.builder(
-			Component.literal(">"),
+		UiIconButton next = this.addWidget(new UiIconButton(
+			this.panelLeft + ROW_LEFT_PADDING + NAV_BUTTON_SIZE + 4,
+			this.panelTop + FOOTER_Y,
+			NAV_BUTTON_SIZE,
+			UiTheme.ICON_ARROW_RIGHT,
+			Component.translatable("gui.dekubs_storage.manager.next"),
 			button -> this.changePage(1)
-		).bounds(this.panelLeft + 10 + NAV_BUTTON_SIZE + 4, this.panelTop + FOOTER_Y, NAV_BUTTON_SIZE, NAV_BUTTON_SIZE).build());
+		));
 		next.active = this.page + 1 < this.totalPages;
-		this.addRenderableWidget(Button.builder(
+		this.addWidget(new UiButton(
+			rightEdge - DONE_BUTTON_WIDTH,
+			this.panelTop + FOOTER_Y + 1,
+			DONE_BUTTON_WIDTH,
+			20,
 			Component.translatable("gui.dekubs_storage.manager.done"),
 			button -> this.onClose()
-		).bounds(rightEdge - DONE_BUTTON_WIDTH, this.panelTop + FOOTER_Y, DONE_BUTTON_WIDTH, NAV_BUTTON_SIZE).build());
+		));
 	}
 
 	private void addModalWidgets() {
@@ -185,31 +221,41 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 			case DELETE -> DELETE_MODAL_HEIGHT;
 			case NONE -> 0;
 		};
-		this.modalLeft = (this.width - this.modalWidth) / 2;
-		this.modalTop = (this.height - this.modalHeight) / 2;
+		this.modalLeft = (int) Math.floor((this.virtualWidth - this.modalWidth) / 2.0F);
+		this.modalTop = (int) Math.floor((this.virtualHeight - this.modalHeight) / 2.0F);
 		switch (this.mode) {
 			case RENAME -> {
-				this.renameField = new EditBox(
+				this.renameField = new UiTextField(
 					this.font,
-					this.modalLeft + 10,
-					this.modalTop + 32,
-					this.modalWidth - 20,
-					18,
+					this.modalLeft + 16,
+					this.modalTop + 40,
+					this.modalWidth - 32,
+					22,
+					null,
 					Component.translatable("gui.dekubs_storage.manager.rename_title")
 				);
 				this.renameField.setMaxLength(NetworkRecord.MAX_NAME_LENGTH);
 				this.renameField.setHint(Component.translatable("gui.dekubs_storage.manager.rename_hint"));
 				this.renameField.setValue(this.renameText);
 				this.renameField.setResponder(value -> this.renameText = value);
-				this.addRenderableWidget(this.renameField);
-				this.addRenderableWidget(Button.builder(
+				this.addWidget(this.renameField);
+				int buttonY = this.modalTop + this.modalHeight - 16 - MODAL_ICON_SIZE;
+				this.addWidget(new UiIconButton(
+					this.modalLeft + this.modalWidth - 16 - MODAL_ICON_SIZE - 4 - MODAL_ICON_SIZE,
+					buttonY,
+					MODAL_ICON_SIZE,
+					UiTheme.ICON_CHECK,
 					Component.translatable("gui.dekubs_storage.manager.rename_save"),
 					button -> this.sendRename()
-				).bounds(this.modalLeft + 46, this.modalTop + 64, 68, 18).build());
-				this.addRenderableWidget(Button.builder(
+				));
+				this.addWidget(new UiIconButton(
+					this.modalLeft + this.modalWidth - 16 - MODAL_ICON_SIZE,
+					buttonY,
+					MODAL_ICON_SIZE,
+					UiTheme.ICON_CLOSE,
 					Component.translatable("gui.dekubs_storage.manager.cancel"),
 					button -> this.closeModal()
-				).bounds(this.modalLeft + 126, this.modalTop + 64, 68, 18).build());
+				));
 				this.setInitialFocus(this.renameField);
 			}
 			case COLOR -> {
@@ -220,31 +266,47 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					int column = index % 4;
 					int row = index / 4;
 					int x = gridLeft + column * (COLOR_BUTTON_WIDTH_GRID + COLOR_GRID_GAP);
-					int y = this.modalTop + 30 + row * (COLOR_BUTTON_HEIGHT_GRID + COLOR_GRID_GAP);
-					this.addRenderableWidget(Button.builder(
-						Component.literal("\u25A0").withColor(color.rgb()),
-						button -> this.sendColor(color)
-					).bounds(x, y, COLOR_BUTTON_WIDTH_GRID, COLOR_BUTTON_HEIGHT_GRID).build());
+					int y = this.modalTop + 40 + row * (COLOR_BUTTON_HEIGHT_GRID + COLOR_GRID_GAP);
+					UiCardButton button = new UiCardButton(
+						x,
+						y,
+						COLOR_BUTTON_WIDTH_GRID,
+						COLOR_BUTTON_HEIGHT_GRID,
+						Component.literal("\u25A0").withColor(color.textRgb()),
+						clicked -> this.sendColor(color)
+					);
+					button.setSelected(color == this.activeNetworkColor);
+					button.setTooltipText(Component.translatable(color.translationKey()));
+					this.addWidget(button);
 				}
-				this.addRenderableWidget(Button.builder(
+				this.addWidget(new UiIconButton(
+					this.modalLeft + (COLOR_MODAL_WIDTH - MODAL_ICON_SIZE) / 2,
+					this.modalTop + COLOR_MODAL_HEIGHT - 16 - MODAL_ICON_SIZE,
+					MODAL_ICON_SIZE,
+					UiTheme.ICON_CLOSE,
 					Component.translatable("gui.dekubs_storage.manager.cancel"),
 					button -> this.closeModal()
-				).bounds(
-					this.modalLeft + (COLOR_MODAL_WIDTH - 68) / 2,
-					this.modalTop + COLOR_MODAL_HEIGHT - 28,
-					68,
-					18
-				).build());
+				));
 			}
 			case DELETE -> {
-				this.addRenderableWidget(Button.builder(
+				int buttonY = this.modalTop + DELETE_MODAL_HEIGHT - 16 - MODAL_ICON_SIZE;
+				int buttonX = this.modalLeft + (DELETE_MODAL_WIDTH - (2 * MODAL_ICON_SIZE + 8)) / 2;
+				this.addWidget(new UiIconButton(
+					buttonX,
+					buttonY,
+					MODAL_ICON_SIZE,
+					UiTheme.ICON_CHECK,
 					Component.translatable("gui.dekubs_storage.manager.delete_confirm"),
 					button -> this.sendDelete()
-				).bounds(this.modalLeft + 62, this.modalTop + 60, 62, 18).build());
-				this.addRenderableWidget(Button.builder(
+				));
+				this.addWidget(new UiIconButton(
+					buttonX + MODAL_ICON_SIZE + 8,
+					buttonY,
+					MODAL_ICON_SIZE,
+					UiTheme.ICON_CLOSE,
 					Component.translatable("gui.dekubs_storage.manager.cancel"),
 					button -> this.closeModal()
-				).bounds(this.modalLeft + 136, this.modalTop + 60, 62, 18).build());
+				));
 			}
 			case NONE -> {
 			}
@@ -301,6 +363,19 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 		ClientPlayNetworking.send(ManagerCreatePayload.INSTANCE);
 	}
 
+	private void openShare(ManagerListPayload.ManagerEntry entry) {
+		if (this.minecraft == null) {
+			return;
+		}
+		this.setScreen(new ShareManagementScreen(this, entry.networkId()));
+	}
+
+	private void setScreen(Screen screen) {
+		if (this.minecraft != null) {
+			this.minecraft.gui.setScreen(screen);
+		}
+	}
+
 	private void openRename(ManagerListPayload.ManagerEntry entry) {
 		this.activeNetworkId = entry.networkId();
 		this.activeNetworkName = this.displayName(entry);
@@ -313,6 +388,7 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 	private void openColor(ManagerListPayload.ManagerEntry entry) {
 		this.activeNetworkId = entry.networkId();
 		this.activeNetworkName = this.displayName(entry);
+		this.activeNetworkColor = entry.color();
 		this.mode = Mode.COLOR;
 		this.statusError = null;
 		this.rebuildWidgets();
@@ -377,36 +453,33 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.extractTransparentBackground(graphics);
-		int left = this.panelLeft;
-		int top = this.panelTop;
-		int right = left + PANEL_WIDTH;
-		int bottom = top + PANEL_HEIGHT;
-		graphics.fill(left - 2, top - 2, right + 2, bottom + 2, PANEL_BORDER);
-		graphics.fill(left, top, right, bottom, PANEL_COLOR);
-		graphics.fill(left, top, right, top + 2, PANEL_LIGHT);
-		graphics.fill(left, top, left + 2, bottom, PANEL_LIGHT);
-		graphics.fill(left, bottom - 2, right, bottom, PANEL_SHADOW);
-		graphics.fill(right - 2, top, right, bottom, PANEL_SHADOW);
-		graphics.fill(left + 2, top + 29, right - 2, top + 30, PANEL_SHADOW);
-		if (this.mode != Mode.NONE) {
-			graphics.fill(0, 0, this.width, this.height, 0x66000000);
-			int mRight = this.modalLeft + this.modalWidth;
-			int mBottom = this.modalTop + this.modalHeight;
-			graphics.fill(this.modalLeft - 2, this.modalTop - 2, mRight + 2, mBottom + 2, PANEL_BORDER);
-			graphics.fill(this.modalLeft, this.modalTop, mRight, mBottom, PANEL_COLOR);
-			graphics.fill(this.modalLeft, this.modalTop, mRight, this.modalTop + 2, PANEL_LIGHT);
-			graphics.fill(this.modalLeft, this.modalTop, this.modalLeft + 2, mBottom, PANEL_LIGHT);
-			graphics.fill(this.modalLeft, mBottom - 2, mRight, mBottom, PANEL_SHADOW);
-			graphics.fill(mRight - 2, this.modalTop, mRight, mBottom, PANEL_SHADOW);
+	protected void extractPanelBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		UiDraw.panel(graphics, this.panelLeft, this.panelTop, PANEL_WIDTH, PANEL_HEIGHT);
+		if (this.mode == Mode.NONE) {
+			int to = Math.min(this.entries.size(), StorageHubLimits.MANAGER_PAGE_SIZE);
+			for (int index = 0; index < to; index++) {
+				int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
+				int rowLeft = this.panelLeft + ROW_LEFT_PADDING;
+				int rowWidth = PANEL_WIDTH - ROW_LEFT_PADDING - ROW_RIGHT_PADDING;
+				UiDraw.card(graphics, rowLeft, rowY, rowWidth, ROW_HEIGHT);
+				if (mouseX >= rowLeft && mouseX < rowLeft + rowWidth && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
+					graphics.fill(rowLeft + 3, rowY + 3, rowLeft + rowWidth - 3, rowY + ROW_HEIGHT - 3, UiTheme.CARD_HOVER);
+				}
+				ManagerListPayload.ManagerEntry entry = this.entries.get(index);
+				int swatchX = rowLeft + 8;
+				int swatchY = rowY + 8;
+				graphics.fill(swatchX - 1, swatchY - 1, swatchX + 11, swatchY + 11, UiTheme.TEXT_DARK);
+				graphics.fill(swatchX, swatchY, swatchX + 10, swatchY + 10, entry.color().argb());
+			}
+		} else {
+			graphics.fill(0, 0, (int) Math.ceil(this.virtualWidth), (int) Math.ceil(this.virtualHeight), UiTheme.OVERLAY);
+			UiDraw.panel(graphics, this.modalLeft, this.modalTop, this.modalWidth, this.modalHeight);
 		}
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.panelLeft + 12, this.panelTop + 11, LABEL_COLOR, false);
+	protected void extractPanelContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		graphics.text(this.font, this.title, this.panelLeft + ROW_LEFT_PADDING, this.panelTop + 12, UiTheme.TEXT, true);
 		if (this.mode == Mode.NONE) {
 			this.renderRows(graphics);
 			if (this.statusError != null && this.statusError != StorageError.NONE) {
@@ -415,7 +488,7 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					Component.translatable(this.statusError.translationKey()),
 					this.panelLeft + PANEL_WIDTH / 2,
 					this.panelTop + STATUS_Y,
-					ERROR_COLOR
+					UiTheme.TEXT_ERROR
 				);
 			}
 			if (this.totalEntries > 0 || this.totalPages > 1) {
@@ -423,8 +496,8 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					this.font,
 					Component.translatable("gui.dekubs_storage.manager.page", this.page + 1, this.totalPages),
 					this.panelLeft + PANEL_WIDTH / 2,
-					this.panelTop + PAGE_Y,
-					LABEL_COLOR
+					this.panelTop + PAGE_LABEL_Y,
+					UiTheme.TEXT_MUTED
 				);
 			}
 		} else {
@@ -439,63 +512,53 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 				Component.translatable("gui.dekubs_storage.manager.empty"),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + ROW_START_Y + 48,
-				MUTED_COLOR
+				UiTheme.TEXT_MUTED
 			);
 			graphics.centeredText(
 				this.font,
 				Component.translatable("gui.dekubs_storage.manager.empty_hint"),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + ROW_START_Y + 64,
-				MUTED_COLOR
+				UiTheme.TEXT_MUTED
 			);
 			return;
 		}
-		int from = this.page * StorageHubLimits.MANAGER_PAGE_SIZE;
-		int to = Math.min(from + StorageHubLimits.MANAGER_PAGE_SIZE, this.entries.size());
-		for (int index = from; index < to; index++) {
+		int to = Math.min(this.entries.size(), StorageHubLimits.MANAGER_PAGE_SIZE);
+		int rowLeft = this.panelLeft + ROW_LEFT_PADDING;
+		int rowRight = this.panelLeft + PANEL_WIDTH - ROW_RIGHT_PADDING;
+		int actionStart = rowRight - this.actionAreaWidth();
+		int textLeft = rowLeft + ROW_TEXT_LEFT_OFFSET;
+		int textRight = actionStart - 6;
+		int textWidth = Math.max(20, textRight - textLeft);
+		for (int index = 0; index < to; index++) {
 			ManagerListPayload.ManagerEntry entry = this.entries.get(index);
-			int rowOffset = (index - from) * ROW_PITCH;
-			int rowY = this.panelTop + ROW_START_Y + rowOffset;
-			if (index > from) {
-				graphics.fill(
-					this.panelLeft + 8,
-					rowY - 1,
-					this.panelLeft + PANEL_WIDTH - 8,
-					rowY,
-					ROW_LINE_COLOR
-				);
-			}
-			int swatchX = this.panelLeft + 12;
-			int swatchY = rowY + 6;
-			graphics.fill(swatchX - 1, swatchY - 1, swatchX + 11, swatchY + 11, ROW_SWATCH_BORDER);
-			graphics.fill(swatchX, swatchY, swatchX + 10, swatchY + 10, entry.color().argb());
-
-			int textWidth = Math.max(20, ROW_TEXT_RIGHT - ROW_TEXT_LEFT);
+			int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
 			Component capacityText = Component.translatable(
 				"gui.dekubs_storage.manager.capacity",
 				formatLong(entry.stored()),
 				formatLong(entry.capacity())
 			);
-			String capacityString = capacityText.getString();
-			int capacityWidth = this.font.width(capacityString);
+			int capacityWidth = this.font.width(capacityText);
 			int nameWidth = Math.max(0, textWidth - capacityWidth - 4);
 			String name = this.font.plainSubstrByWidth(this.displayName(entry), nameWidth);
 			graphics.text(
 				this.font,
 				Component.literal(name),
-				this.panelLeft + ROW_TEXT_LEFT,
-				rowY + 2,
-				LABEL_COLOR,
+				textLeft,
+				rowY + 5,
+				UiTheme.TEXT,
 				false
 			);
-			graphics.text(
-				this.font,
-				capacityText,
-				this.panelLeft + ROW_TEXT_RIGHT - capacityWidth,
-				rowY + 2,
-				LABEL_COLOR,
-				false
-			);
+			if (capacityWidth <= textWidth) {
+				graphics.text(
+					this.font,
+					capacityText,
+					textRight - capacityWidth,
+					rowY + 5,
+					UiTheme.TEXT_MUTED,
+					false
+				);
+			}
 			Component role = Component.translatable(
 				"owner".equals(entry.role())
 					? "gui.dekubs_storage.manager.role.owner"
@@ -511,9 +574,9 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 			graphics.text(
 				this.font,
 				Component.literal(infoText),
-				this.panelLeft + ROW_TEXT_LEFT,
-				rowY + 11,
-				MUTED_COLOR,
+				textLeft,
+				rowY + 15,
+				UiTheme.TEXT_MUTED,
 				false
 			);
 		}
@@ -527,15 +590,15 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					Component.translatable("gui.dekubs_storage.manager.rename_title"),
 					this.modalLeft + this.modalWidth / 2,
 					this.modalTop + 12,
-					LABEL_COLOR
+					UiTheme.TEXT
 				);
-				String target = this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 20);
+				String target = this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 32);
 				graphics.centeredText(
 					this.font,
 					Component.literal(target),
 					this.modalLeft + this.modalWidth / 2,
-					this.modalTop + 20,
-					MUTED_COLOR
+					this.modalTop + 24,
+					UiTheme.TEXT_MUTED
 				);
 			}
 			case COLOR -> {
@@ -543,15 +606,15 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					this.font,
 					Component.translatable("gui.dekubs_storage.manager.color_title"),
 					this.modalLeft + this.modalWidth / 2,
-					this.modalTop + 10,
-					LABEL_COLOR
+					this.modalTop + 12,
+					UiTheme.TEXT
 				);
 				graphics.centeredText(
 					this.font,
-					Component.literal(this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 20)),
+					Component.literal(this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 32)),
 					this.modalLeft + this.modalWidth / 2,
-					this.modalTop + 19,
-					MUTED_COLOR
+					this.modalTop + 24,
+					UiTheme.TEXT_MUTED
 				);
 			}
 			case DELETE -> {
@@ -560,21 +623,21 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 					Component.translatable("gui.dekubs_storage.manager.delete_title"),
 					this.modalLeft + this.modalWidth / 2,
 					this.modalTop + 12,
-					LABEL_COLOR
+					UiTheme.TEXT
 				);
 				graphics.centeredText(
 					this.font,
-					Component.literal(this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 20)),
+					Component.literal(this.font.plainSubstrByWidth(this.activeNetworkName, this.modalWidth - 32)),
 					this.modalLeft + this.modalWidth / 2,
-					this.modalTop + 24,
-					MUTED_COLOR
+					this.modalTop + 26,
+					UiTheme.TEXT_MUTED
 				);
 				graphics.centeredText(
 					this.font,
 					Component.translatable("gui.dekubs_storage.manager.delete_warning"),
 					this.modalLeft + this.modalWidth / 2,
-					this.modalTop + 38,
-					ERROR_COLOR
+					this.modalTop + 44,
+					UiTheme.TEXT_ERROR
 				);
 			}
 			case NONE -> {
@@ -584,9 +647,9 @@ public class NetworkManagerScreen extends Screen implements MenuAccess<NetworkMa
 			graphics.centeredText(
 				this.font,
 				Component.translatable(this.statusError.translationKey()),
-				this.panelLeft + PANEL_WIDTH / 2,
-				this.panelTop + STATUS_Y,
-				ERROR_COLOR
+				this.modalLeft + this.modalWidth / 2,
+				this.modalTop + this.modalHeight - 42,
+				UiTheme.TEXT_ERROR
 			);
 		}
 	}

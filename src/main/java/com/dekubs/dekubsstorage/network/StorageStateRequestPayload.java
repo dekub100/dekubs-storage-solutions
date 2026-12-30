@@ -14,7 +14,6 @@ public record StorageStateRequestPayload(
 	@Nullable UUID hubId,
 	int requestId,
 	String query,
-	int gridPage,
 	int diskPage,
 	StorageSort sort
 ) implements CustomPacketPayload {
@@ -33,7 +32,6 @@ public record StorageStateRequestPayload(
 			PayloadCodecs.OPTIONAL_UUID.encode(buffer, Optional.ofNullable(value.hubId()));
 			ByteBufCodecs.VAR_INT.encode(buffer, value.requestId());
 			QUERY_CODEC.encode(buffer, value.query() == null ? "" : value.query());
-			ByteBufCodecs.VAR_INT.encode(buffer, value.gridPage());
 			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPage());
 			StorageSort.STREAM_CODEC.encode(buffer, value.sort() == null ? StorageHubLimits.DEFAULT_SORT : value.sort());
 		},
@@ -42,7 +40,6 @@ public record StorageStateRequestPayload(
 			PayloadCodecs.OPTIONAL_UUID.decode(buffer).orElse(null),
 			ByteBufCodecs.VAR_INT.decode(buffer),
 			QUERY_CODEC.decode(buffer),
-			ByteBufCodecs.VAR_INT.decode(buffer),
 			ByteBufCodecs.VAR_INT.decode(buffer),
 			StorageSort.STREAM_CODEC.decode(buffer)
 		)

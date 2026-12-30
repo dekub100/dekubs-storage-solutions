@@ -160,11 +160,15 @@ class PayloadCodecTest {
 		UUID network = UUID.randomUUID();
 		UUID hub = UUID.randomUUID();
 		StorageStateRequestPayload terminalRequest = new StorageStateRequestPayload(
-			network, null, 7, "stone", 2, 1, StorageSort.COUNT_DESC
+			network, null, 7, "stone", 1, StorageSort.COUNT_DESC
 		);
 		assertEquals(terminalRequest, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, terminalRequest));
-		StorageStateRequestPayload hubRequest = new StorageStateRequestPayload(null, hub, 8, "", 0, 0, StorageSort.NAME_ASC);
+		StorageStateRequestPayload hubRequest = new StorageStateRequestPayload(null, hub, 8, "", 0, StorageSort.NAME_ASC);
 		assertEquals(hubRequest, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, hubRequest));
+		StorageGridChunkRequestPayload chunkRequest = new StorageGridChunkRequestPayload(
+			network, 11, "stone", StorageSort.COUNT_DESC, StorageHubLimits.GRID_CHUNK_SIZE * 2
+		);
+		assertEquals(chunkRequest, TestBuffers.roundTrip(StorageGridChunkRequestPayload.STREAM_CODEC, chunkRequest));
 
 		TakeItemPayload take = new TakeItemPayload(network, namedStone(), 64, TakeMode.CURSOR);
 		TakeItemPayload decodedTake = TestBuffers.roundTrip(TakeItemPayload.STREAM_CODEC, take);
@@ -263,7 +267,6 @@ class PayloadCodecTest {
 			4,
 			"special",
 			StorageSort.COUNT_DESC,
-			1,
 			2,
 			3,
 			46,
@@ -272,7 +275,6 @@ class PayloadCodecTest {
 			true,
 			true,
 			true,
-			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L)),
 			List.of(new StorageHubStatePayload.DiskBayEntry(19, diskId, diskStack(), 321, 5_000))
 		);
 		StorageHubStatePayload decoded = TestBuffers.roundTrip(StorageHubStatePayload.STREAM_CODEC, state);
@@ -283,7 +285,6 @@ class PayloadCodecTest {
 		assertEquals(4, decoded.requestId());
 		assertEquals("special", decoded.query());
 		assertEquals(StorageSort.COUNT_DESC, decoded.sort());
-		assertEquals(1, decoded.gridPage());
 		assertEquals(2, decoded.diskPage());
 		assertEquals(3, decoded.diskPages());
 		assertEquals(46, decoded.totalEntries());
@@ -292,9 +293,6 @@ class PayloadCodecTest {
 		assertTrue(decoded.canManageShares());
 		assertTrue(decoded.canManageDiskBay());
 		assertTrue(decoded.canChangeNetwork());
-		assertEquals(1, decoded.entries().size());
-		assertEquals(1_234L, decoded.entries().get(0).count());
-		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decoded.entries().get(0).key()));
 		assertEquals(1, decoded.diskEntries().size());
 		StorageHubStatePayload.DiskBayEntry decodedDisk = decoded.diskEntries().get(0);
 		assertEquals(19, decodedDisk.slot());
@@ -312,7 +310,6 @@ class PayloadCodecTest {
 			"",
 			StorageSort.NAME_ASC,
 			0,
-			0,
 			1,
 			0,
 			0L,
@@ -320,7 +317,6 @@ class PayloadCodecTest {
 			false,
 			true,
 			true,
-			List.of(),
 			List.of()
 		);
 		StorageHubStatePayload decodedUnbound = TestBuffers.roundTrip(StorageHubStatePayload.STREAM_CODEC, unboundState);
@@ -328,6 +324,26 @@ class PayloadCodecTest {
 		assertNull(decodedUnbound.networkName());
 		assertTrue(decodedUnbound.unbound());
 		assertEquals(hub, decodedUnbound.hubId());
+
+		StorageGridChunkPayload chunk = new StorageGridChunkPayload(
+			network,
+			12,
+			"special",
+			StorageSort.COUNT_DESC,
+			StorageHubLimits.GRID_CHUNK_SIZE,
+			300,
+			List.of(new StorageHubStatePayload.GridEntry(namedStone(), 1_234L))
+		);
+		StorageGridChunkPayload decodedChunk = TestBuffers.roundTrip(StorageGridChunkPayload.STREAM_CODEC, chunk);
+		assertEquals(network, decodedChunk.networkId());
+		assertEquals(12, decodedChunk.requestId());
+		assertEquals("special", decodedChunk.query());
+		assertEquals(StorageSort.COUNT_DESC, decodedChunk.sort());
+		assertEquals(StorageHubLimits.GRID_CHUNK_SIZE, decodedChunk.startIndex());
+		assertEquals(300, decodedChunk.totalEntries());
+		assertEquals(1, decodedChunk.entries().size());
+		assertEquals(1_234L, decodedChunk.entries().get(0).count());
+		assertTrue(ItemStack.isSameItemSameComponents(namedStone(), decodedChunk.entries().get(0).key()));
 
 		List<NetworkPickerEntry> pickerEntries = new ArrayList<>();
 		for (int i = 0; i < StorageHubLimits.PICKER_PAGE_SIZE; i++) {
@@ -411,7 +427,6 @@ class PayloadCodecTest {
 			ByteBufCodecs.VAR_INT.encode(buffer, 1);
 			buffer.writeUtf("a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1), 32_767);
 			ByteBufCodecs.VAR_INT.encode(buffer, 0);
-			ByteBufCodecs.VAR_INT.encode(buffer, 0);
 			StorageSort.STREAM_CODEC.encode(buffer, StorageSort.NAME_ASC);
 			byte[] bytes = new byte[raw.readableBytes()];
 			raw.getBytes(raw.readerIndex(), bytes);
@@ -425,7 +440,6 @@ class PayloadCodecTest {
 			1,
 			"a".repeat(StorageHubLimits.MAX_QUERY_LENGTH + 1),
 			0,
-			0,
 			StorageSort.NAME_ASC
 		);
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageStateRequestPayload.STREAM_CODEC, tooLong));
@@ -435,20 +449,17 @@ class PayloadCodecTest {
 	void oversizedGridAndDiskListsFailDecode() {
 		UUID network = UUID.randomUUID();
 		UUID hub = UUID.randomUUID();
-		byte[] gridTooLarge = statePrefix(hub, network, 46, 0);
-		assertThrows(DecoderException.class, () -> TestBuffers.decode(StorageHubStatePayload.STREAM_CODEC, gridTooLarge));
-		byte[] diskTooLarge = statePrefix(hub, network, 0, 19);
+		byte[] diskTooLarge = statePrefix(hub, network, 19);
 		assertThrows(DecoderException.class, () -> TestBuffers.decode(StorageHubStatePayload.STREAM_CODEC, diskTooLarge));
 
 		List<StorageHubStatePayload.GridEntry> entries = new ArrayList<>();
-		for (int i = 0; i < StorageHubLimits.GRID_PAGE_SIZE + 1; i++) {
+		for (int i = 0; i < StorageHubLimits.GRID_CHUNK_SIZE + 1; i++) {
 			entries.add(new StorageHubStatePayload.GridEntry(new ItemStack(Items.STONE), 1L));
 		}
-		StorageHubStatePayload tooManyGrid = new StorageHubStatePayload(
-			hub, network, null, false, 1, "", StorageSort.NAME_ASC, 0, 0, 1, 46, 0L, 0L,
-			false, true, true, entries, List.of()
+		StorageGridChunkPayload tooManyChunkEntries = new StorageGridChunkPayload(
+			network, 1, "", StorageSort.NAME_ASC, 0, 100, entries
 		);
-		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageHubStatePayload.STREAM_CODEC, tooManyGrid));
+		assertThrows(EncoderException.class, () -> TestBuffers.encode(StorageGridChunkPayload.STREAM_CODEC, tooManyChunkEntries));
 
 		List<NetworkPickerEntry> tooManyPicker = new ArrayList<>();
 		for (int i = 0; i < StorageHubLimits.PICKER_PAGE_SIZE + 1; i++) {
@@ -467,7 +478,7 @@ class PayloadCodecTest {
 		assertThrows(EncoderException.class, () -> TestBuffers.encode(ManagerListPayload.STREAM_CODEC, tooManyManagerRows));
 	}
 
-	private static byte[] statePrefix(UUID hub, UUID network, int entryCount, int diskCount) {
+	private static byte[] statePrefix(UUID hub, UUID network, int diskCount) {
 		ByteBuf raw = Unpooled.buffer();
 		try {
 			RegistryFriendlyByteBuf buffer = TestBuffers.wrap(raw);
@@ -481,13 +492,11 @@ class PayloadCodecTest {
 			ByteBufCodecs.VAR_INT.encode(buffer, 0);
 			ByteBufCodecs.VAR_INT.encode(buffer, 0);
 			ByteBufCodecs.VAR_INT.encode(buffer, 0);
-			ByteBufCodecs.VAR_INT.encode(buffer, 0);
 			ByteBufCodecs.VAR_LONG.encode(buffer, 0L);
 			ByteBufCodecs.VAR_LONG.encode(buffer, 0L);
 			ByteBufCodecs.BOOL.encode(buffer, false);
 			ByteBufCodecs.BOOL.encode(buffer, false);
 			ByteBufCodecs.BOOL.encode(buffer, false);
-			buffer.writeVarInt(entryCount);
 			buffer.writeVarInt(diskCount);
 			byte[] bytes = new byte[raw.readableBytes()];
 			raw.getBytes(raw.readerIndex(), bytes);
@@ -546,7 +555,7 @@ class PayloadCodecTest {
 	void allSortModesRoundTripAndFallBackSafely() {
 		for (StorageSort sort : StorageSort.values()) {
 			StorageStateRequestPayload request = new StorageStateRequestPayload(
-				UUID.randomUUID(), null, 1, "", 0, 0, sort
+				UUID.randomUUID(), null, 1, "", 0, sort
 			);
 			assertEquals(request, TestBuffers.roundTrip(StorageStateRequestPayload.STREAM_CODEC, request));
 		}

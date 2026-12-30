@@ -1,5 +1,11 @@
 package com.dekubs.dekubsstorage.client.screen;
 
+import com.dekubs.dekubsstorage.client.NetworkNameCache;
+import com.dekubs.dekubsstorage.client.screen.ui.UiButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiDraw;
+import com.dekubs.dekubsstorage.client.screen.ui.UiIconButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTextField;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTheme;
 import com.dekubs.dekubsstorage.network.ShareAddPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
 import com.dekubs.dekubsstorage.network.ShareListRequestPayload;
@@ -12,26 +18,25 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
-public class ShareManagementScreen extends Screen {
-	private static final int PANEL_WIDTH = 240;
-	private static final int PANEL_HEIGHT = 232;
+public class ShareManagementScreen extends ScaledPanelScreen {
+	private static final int PANEL_WIDTH = 320;
+	private static final int PANEL_HEIGHT = 300;
 	private static final int ROWS_PER_PAGE = 5;
-	private static final int ROW_START_Y = 80;
-	private static final int ROW_PITCH = 20;
+	private static final int ROW_START_Y = 76;
+	private static final int ROW_PITCH = 30;
+	private static final int ROW_HEIGHT = 26;
 	private static final int ROW_BUTTON_WIDTH = 66;
-	private static final int ROW_BUTTON_HEIGHT = 16;
-	private static final int NAME_WIDTH = 140;
-	private static final int ADD_Y = 30;
-	private static final int STATUS_Y = 182;
-	private static final int PAGE_LABEL_Y = 194;
-	private static final int NAV_Y = 206;
+	private static final int ROW_BUTTON_HEIGHT = 20;
+	private static final int STATUS_Y = 230;
+	private static final int PAGE_LABEL_Y = 242;
+	private static final int FOOTER_Y = 264;
+	private static final int NAV_SIZE = 22;
 
 	private final Screen parent;
 	private final UUID networkId;
@@ -43,37 +48,43 @@ public class ShareManagementScreen extends Screen {
 	private boolean requested;
 	private int panelLeft;
 	private int panelTop;
-	private EditBox nameField;
-	private Button prevButton;
-	private Button nextButton;
+	private UiTextField nameField;
+	private UiIconButton prevButton;
+	private UiIconButton nextButton;
 
 	public ShareManagementScreen(Screen parent, UUID networkId) {
-		super(Component.translatable("gui.dekubs_storage.share.title"));
+		super(Component.translatable("gui.dekubs_storage.share.title"), PANEL_WIDTH, PANEL_HEIGHT);
 		this.parent = parent;
 		this.networkId = networkId;
 	}
 
 	@Override
 	protected void init() {
-		this.panelLeft = (this.width - PANEL_WIDTH) / 2;
-		this.panelTop = (this.height - PANEL_HEIGHT) / 2;
-		this.nameField = new EditBox(
+		this.updateTransform();
+		this.panelLeft = (int) Math.floor((this.virtualWidth - PANEL_WIDTH) / 2.0F);
+		this.panelTop = (int) Math.floor((this.virtualHeight - PANEL_HEIGHT) / 2.0F);
+		this.nameField = new UiTextField(
 			this.font,
-			this.panelLeft + 12,
-			this.panelTop + ADD_Y,
-			146,
-			18,
+			this.panelLeft + 14,
+			this.panelTop + 44,
+			218,
+			22,
+			null,
 			Component.translatable("gui.dekubs_storage.share.name")
 		);
 		this.nameField.setMaxLength(StorageHubLimits.MAX_PLAYER_NAME_LENGTH);
 		this.nameField.setHint(Component.translatable("gui.dekubs_storage.share.name_hint"));
 		this.nameField.setValue(this.inputText);
 		this.nameField.setResponder(value -> this.inputText = value);
-		this.addRenderableWidget(this.nameField);
-		this.addRenderableWidget(Button.builder(
+		this.addWidget(this.nameField);
+		this.addWidget(new UiButton(
+			this.panelLeft + 238,
+			this.panelTop + 45,
+			68,
+			20,
 			Component.translatable("gui.dekubs_storage.share.add"),
 			button -> this.sendAdd()
-		).bounds(this.panelLeft + 162, this.panelTop + ADD_Y - 1, 66, 20).build());
+		));
 
 		int totalPages = this.totalPages();
 		this.page = Math.max(0, Math.min(this.page, totalPages - 1));
@@ -82,26 +93,42 @@ public class ShareManagementScreen extends Screen {
 		for (int index = from; index < to; index++) {
 			ShareListPayload.ShareEntry entry = this.entries.get(index);
 			int rowY = this.panelTop + ROW_START_Y + (index - from) * ROW_PITCH;
-			this.addRenderableWidget(Button.builder(
+			this.addWidget(new UiButton(
+				this.panelLeft + PANEL_WIDTH - 14 - 8 - ROW_BUTTON_WIDTH,
+				rowY + 3,
+				ROW_BUTTON_WIDTH,
+				ROW_BUTTON_HEIGHT,
 				Component.translatable("gui.dekubs_storage.share.remove"),
 				button -> this.sendRemove(entry.playerId())
-			).bounds(this.panelLeft + 162, rowY, ROW_BUTTON_WIDTH, ROW_BUTTON_HEIGHT).build());
+			));
 		}
 
-		this.prevButton = this.addRenderableWidget(Button.builder(
-			Component.literal("<"),
+		this.prevButton = this.addWidget(new UiIconButton(
+			this.panelLeft + 14,
+			this.panelTop + FOOTER_Y,
+			NAV_SIZE,
+			UiTheme.ICON_ARROW_LEFT,
+			Component.translatable("gui.dekubs_storage.share.prev"),
 			button -> this.changePage(-1)
-		).bounds(this.panelLeft + 12, this.panelTop + NAV_Y, 18, 18).build());
-		this.nextButton = this.addRenderableWidget(Button.builder(
-			Component.literal(">"),
+		));
+		this.nextButton = this.addWidget(new UiIconButton(
+			this.panelLeft + 40,
+			this.panelTop + FOOTER_Y,
+			NAV_SIZE,
+			UiTheme.ICON_ARROW_RIGHT,
+			Component.translatable("gui.dekubs_storage.share.next"),
 			button -> this.changePage(1)
-		).bounds(this.panelLeft + 32, this.panelTop + NAV_Y, 18, 18).build());
+		));
 		this.prevButton.active = this.page > 0;
 		this.nextButton.active = this.page + 1 < totalPages;
-		this.addRenderableWidget(Button.builder(
+		this.addWidget(new UiButton(
+			this.panelLeft + PANEL_WIDTH - 14 - 64,
+			this.panelTop + FOOTER_Y + 1,
+			64,
+			20,
 			Component.translatable("gui.dekubs_storage.share.close"),
 			button -> this.onClose()
-		).bounds(this.panelLeft + 162, this.panelTop + NAV_Y, 66, 18).build());
+		));
 
 		this.setInitialFocus(this.nameField);
 		if (!this.requested) {
@@ -111,31 +138,45 @@ public class ShareManagementScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.extractTransparentBackground(graphics);
-		int left = this.panelLeft;
-		int top = this.panelTop;
-		int right = left + PANEL_WIDTH;
-		int bottom = top + PANEL_HEIGHT;
-		graphics.fill(left - 2, top - 2, right + 2, bottom + 2, 0xFF1E1E1E);
-		graphics.fill(left, top, right, bottom, 0xFFC6C6C6);
-		graphics.fill(left, top, right, top + 2, 0xFFFFFFFF);
-		graphics.fill(left, top, left + 2, bottom, 0xFFFFFFFF);
-		graphics.fill(left, bottom - 2, right, bottom, 0xFF555555);
-		graphics.fill(right - 2, top, right, bottom, 0xFF555555);
+	protected void extractPanelBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		UiDraw.panel(graphics, this.panelLeft, this.panelTop, PANEL_WIDTH, PANEL_HEIGHT);
+		int from = this.page * ROWS_PER_PAGE;
+		int to = Math.min(from + ROWS_PER_PAGE, this.entries.size());
+		for (int index = from; index < to; index++) {
+			int rowY = this.panelTop + ROW_START_Y + (index - from) * ROW_PITCH;
+			UiDraw.card(graphics, this.panelLeft + 14, rowY, PANEL_WIDTH - 28, ROW_HEIGHT);
+			if (mouseX >= this.panelLeft + 14 && mouseX < this.panelLeft + PANEL_WIDTH - 14
+				&& mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
+				graphics.fill(this.panelLeft + 17, rowY + 3, this.panelLeft + PANEL_WIDTH - 17, rowY + ROW_HEIGHT - 3, UiTheme.CARD_HOVER);
+			}
+		}
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.panelLeft + 12, this.panelTop + 10, 0xFF404040, false);
+	protected void extractPanelContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		graphics.text(this.font, this.title, this.panelLeft + 14, this.panelTop + 12, UiTheme.TEXT, true);
+		Component network = Component.empty()
+			.append(NetworkNameCache.swatch(NetworkNameCache.color(this.networkId, null)))
+			.append(" ")
+			.append(Component.translatable(
+				"gui.dekubs_storage.network_name",
+				NetworkNameCache.displayName(this.networkId, null)
+			));
+		graphics.text(
+			this.font,
+			GuiText.fit(network, this.font, PANEL_WIDTH - 28),
+			this.panelLeft + 14,
+			this.panelTop + 28,
+			UiTheme.TEXT_MUTED,
+			false
+		);
 		if (this.entries.isEmpty()) {
 			graphics.centeredText(
 				this.font,
 				Component.translatable("gui.dekubs_storage.share.empty"),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + ROW_START_Y + 40,
-				0xFF606060
+				UiTheme.TEXT_MUTED
 			);
 		} else {
 			int from = this.page * ROWS_PER_PAGE;
@@ -143,8 +184,8 @@ public class ShareManagementScreen extends Screen {
 			for (int index = from; index < to; index++) {
 				ShareListPayload.ShareEntry entry = this.entries.get(index);
 				int rowY = this.panelTop + ROW_START_Y + (index - from) * ROW_PITCH;
-				String name = this.font.plainSubstrByWidth(entry.name(), NAME_WIDTH);
-				graphics.text(this.font, Component.literal(name), this.panelLeft + 14, rowY + 4, 0xFF404040, false);
+				String name = this.font.plainSubstrByWidth(entry.name(), 180);
+				graphics.text(this.font, Component.literal(name), this.panelLeft + 24, rowY + 9, UiTheme.TEXT, false);
 			}
 		}
 		if (this.statusError != null && this.statusError != StorageError.NONE) {
@@ -153,7 +194,7 @@ public class ShareManagementScreen extends Screen {
 				Component.translatable(this.statusError.translationKey()),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + STATUS_Y,
-				0xFFAA0000
+				UiTheme.TEXT_ERROR
 			);
 		}
 		int totalPages = this.totalPages();
@@ -163,7 +204,7 @@ public class ShareManagementScreen extends Screen {
 				Component.translatable("gui.dekubs_storage.share.page", this.page + 1, totalPages),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + PAGE_LABEL_Y,
-				0xFF404040
+				UiTheme.TEXT_MUTED
 			);
 		}
 	}

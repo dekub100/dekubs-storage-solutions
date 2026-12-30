@@ -4,9 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dekubs.dekubsstorage.TestBuffers;
 import com.dekubs.dekubsstorage.TestSetup;
-import com.dekubs.dekubsstorage.registry.ModComponents;
-import com.dekubs.dekubsstorage.storage.DiskSummary;
-import com.dekubs.dekubsstorage.storage.DiskTiers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,39 +25,21 @@ class PayloadSizeTest {
 		TestSetup.bootstrap();
 	}
 
-	private static StorageHubStatePayload stateWith(List<StorageHubStatePayload.GridEntry> entries) {
-		List<StorageHubStatePayload.DiskBayEntry> disks = new ArrayList<>();
-		for (int i = 0; i < StorageHubLimits.DISK_BAY_PAGE_SIZE; i++) {
-			ItemStack disk = new ItemStack(DiskTiers.byId("disk_tier_4").item());
-			disk.set(ModComponents.DISK_ID, new UUID(1L, i + 1L));
-			disk.set(ModComponents.DISK_SUMMARY, new DiskSummary(100_000, 99_999));
-			disks.add(new StorageHubStatePayload.DiskBayEntry(i, disk.get(ModComponents.DISK_ID), disk, 99_999, 100_000));
-		}
-		return new StorageHubStatePayload(
+	private static StorageGridChunkPayload chunkWith(List<StorageHubStatePayload.GridEntry> entries) {
+		return new StorageGridChunkPayload(
 			UUID.randomUUID(),
-			UUID.randomUUID(),
-			null,
-			false,
 			42,
 			"some query",
 			StorageSort.COUNT_DESC,
-			1,
-			2,
-			6,
+			StorageHubLimits.GRID_CHUNK_SIZE,
 			1_000,
-			99_999L,
-			1_000_000L,
-			false,
-			true,
-			true,
-			entries,
-			disks
+			entries
 		);
 	}
 
 	private static List<StorageHubStatePayload.GridEntry> plainEntries() {
 		List<StorageHubStatePayload.GridEntry> entries = new ArrayList<>();
-		for (int i = 0; i < StorageHubLimits.GRID_PAGE_SIZE; i++) {
+		for (int i = 0; i < StorageHubLimits.GRID_CHUNK_SIZE; i++) {
 			entries.add(new StorageHubStatePayload.GridEntry(new ItemStack(Items.STONE), 1_000_000L + i));
 		}
 		return entries;
@@ -77,7 +56,7 @@ class PayloadSizeTest {
 		shulker.set(DataComponents.CUSTOM_NAME, Component.literal("Full Shulker Box"));
 		shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
 		List<StorageHubStatePayload.GridEntry> entries = new ArrayList<>();
-		for (int i = 0; i < StorageHubLimits.GRID_PAGE_SIZE; i++) {
+		for (int i = 0; i < StorageHubLimits.GRID_CHUNK_SIZE; i++) {
 			ItemStack key = shulker.copy();
 			key.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Variant " + i))));
 			entries.add(new StorageHubStatePayload.GridEntry(key, 64L + i));
@@ -98,7 +77,7 @@ class PayloadSizeTest {
 			true
 		);
 		List<StorageHubStatePayload.GridEntry> entries = new ArrayList<>();
-		for (int i = 0; i < StorageHubLimits.GRID_PAGE_SIZE; i++) {
+		for (int i = 0; i < StorageHubLimits.GRID_CHUNK_SIZE; i++) {
 			ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
 			book.set(DataComponents.WRITTEN_BOOK_CONTENT, content);
 			book.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Volume " + i))));
@@ -107,17 +86,17 @@ class PayloadSizeTest {
 		return entries;
 	}
 
-	private static int encodedSize(StorageHubStatePayload payload) {
-		return TestBuffers.encode(StorageHubStatePayload.STREAM_CODEC, payload).length;
+	private static int encodedSize(StorageGridChunkPayload payload) {
+		return TestBuffers.encode(StorageGridChunkPayload.STREAM_CODEC, payload).length;
 	}
 
 	@Test
-	void representativeWorstCasePagesFitUnderClientboundLimit() {
-		int plain = encodedSize(stateWith(plainEntries()));
-		int shulkers = encodedSize(stateWith(shulkerEntries()));
-		int writtenBooks = encodedSize(stateWith(bookEntries(16, 500)));
+	void representativeWorstCaseChunksFitUnderClientboundLimit() {
+		int plain = encodedSize(chunkWith(plainEntries()));
+		int shulkers = encodedSize(chunkWith(shulkerEntries()));
+		int writtenBooks = encodedSize(chunkWith(bookEntries(16, 500)));
 		System.out.printf("payload-size: plain=%d shulkers=%d writtenBooks(16x500)=%d entries=%d limit=%d%n",
-			plain, shulkers, writtenBooks, StorageHubLimits.GRID_PAGE_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
+			plain, shulkers, writtenBooks, StorageHubLimits.GRID_CHUNK_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(plain < CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(shulkers < CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(writtenBooks < CLIENTBOUND_PAYLOAD_LIMIT);
@@ -125,9 +104,9 @@ class PayloadSizeTest {
 
 	@Test
 	void extremeBooksExceedClientboundLimitAndAreReported() {
-		int heavyBooks = encodedSize(stateWith(bookEntries(100, 1_000)));
+		int heavyBooks = encodedSize(chunkWith(bookEntries(100, 1_000)));
 		System.out.printf("payload-size: writtenBooks(100x1000)=%d entries=%d limit=%d%n",
-			heavyBooks, StorageHubLimits.GRID_PAGE_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
+			heavyBooks, StorageHubLimits.GRID_CHUNK_SIZE, CLIENTBOUND_PAYLOAD_LIMIT);
 		assertTrue(heavyBooks > CLIENTBOUND_PAYLOAD_LIMIT);
 	}
 }

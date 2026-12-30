@@ -1,6 +1,8 @@
 package com.dekubs.dekubsstorage.client.screen;
 
-import com.dekubs.dekubsstorage.DekubsStorage;
+import com.dekubs.dekubsstorage.client.screen.ui.UiDraw;
+import com.dekubs.dekubsstorage.client.screen.ui.UiIconButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTheme;
 import com.dekubs.dekubsstorage.menu.StorageHubMenu;
 import com.dekubs.dekubsstorage.network.InstallDiskPayload;
 import com.dekubs.dekubsstorage.network.PickerTarget;
@@ -16,13 +18,11 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
@@ -30,23 +30,34 @@ import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
 public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
-	private static final Identifier TEXTURE = DekubsStorage.id("textures/gui/storage_hub.png");
-	private static final int IMAGE_WIDTH = 248;
-	private static final int IMAGE_HEIGHT = 348;
+	private static final int SIDEBAR_X = 232;
+	private static final int SIDEBAR_WIDTH = 80;
+	private static final int SIDEBAR_HEIGHT = 238;
+	private static final int DISK_WELL_X = 250;
+	private static final int DISK_WELL_Y = 22;
+	private static final int DISK_WELL_WIDTH = 44;
+	private static final int DISK_WELL_HEIGHT = 170;
+	private static final int DISK_SLOTS_X = 254;
+	private static final int DISK_SLOTS_Y = 26;
+	private static final int DISK_PAGE_BUTTON_SIZE = 22;
+	private static final int DISK_PAGE_PREV_X = 248;
+	private static final int DISK_PAGE_NEXT_X = 274;
+	private static final int DISK_PAGE_BUTTON_Y = 197;
+	private static final int DISK_PAGE_LABEL_X = 272;
+	private static final int DISK_PAGE_LABEL_Y = 224;
 
-	private static final int DISK_BAY_X = 196;
-	private static final int DISK_BAY_Y = 46;
-	private static final int DISK_PAGE_Y = 212;
-	private static final int DISK_PAGE_LABEL_Y = 232;
-	private static final int DISK_PREV_X = 196;
-	private static final int DISK_BUTTON_WIDTH = 17;
-	private static final int DISK_NEXT_X = 215;
-
-	private Button diskPrevButton;
-	private Button diskNextButton;
+	private UiIconButton diskToggleButton;
+	private UiIconButton diskPrevButton;
+	private UiIconButton diskNextButton;
+	private boolean diskBayOpen = true;
 
 	public StorageHubScreen(StorageHubMenu menu, Inventory inventory, Component title) {
-		super(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT, TEXTURE);
+		super(menu, inventory, title);
+	}
+
+	@Override
+	protected boolean supportsDiskBayToggle() {
+		return true;
 	}
 
 	@Override
@@ -78,58 +89,129 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 	@Override
 	protected void init() {
 		super.init();
-		this.diskPrevButton = this.addWidget(Button.builder(
-			Component.literal("<"),
+		this.diskToggleButton = this.addWidget(new UiIconButton(
+			DISK_TOGGLE_X,
+			DISK_TOGGLE_Y,
+			ACTION_SIZE,
+			UiTheme.ICON_DISK,
+			Component.translatable("gui.dekubs_storage.disk_bay"),
+			button -> {
+				this.diskBayOpen = !this.diskBayOpen;
+				this.updateButtons();
+			}
+		));
+		this.diskPrevButton = this.addWidget(new UiIconButton(
+			DISK_PAGE_PREV_X,
+			DISK_PAGE_BUTTON_Y,
+			DISK_PAGE_BUTTON_SIZE,
+			UiTheme.ICON_ARROW_LEFT,
+			Component.translatable("gui.dekubs_storage.picker.prev"),
 			button -> this.onDiskPage(-1)
-		).bounds(DISK_PREV_X, DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
-		this.diskNextButton = this.addWidget(Button.builder(
-			Component.literal(">"),
+		));
+		this.diskNextButton = this.addWidget(new UiIconButton(
+			DISK_PAGE_NEXT_X,
+			DISK_PAGE_BUTTON_Y,
+			DISK_PAGE_BUTTON_SIZE,
+			UiTheme.ICON_ARROW_RIGHT,
+			Component.translatable("gui.dekubs_storage.picker.next"),
 			button -> this.onDiskPage(1)
-		).bounds(DISK_NEXT_X, DISK_PAGE_Y, DISK_BUTTON_WIDTH, PAGE_BUTTON_HEIGHT).build());
+		));
+		this.diskToggleButton.setManualTooltip(true);
+		this.diskPrevButton.setManualTooltip(true);
+		this.diskNextButton.setManualTooltip(true);
 		this.updateButtons();
 	}
 
 	@Override
-	protected void updateButtons() {
-		super.updateButtons();
+	protected void updateExtraButtons() {
+		if (this.diskToggleButton != null) {
+			this.diskToggleButton.visible = true;
+			this.diskToggleButton.active = true;
+			this.diskToggleButton.setSelected(this.diskBayOpen);
+			Component tooltip = Component.translatable("gui.dekubs_storage.disk_bay.tooltip");
+			this.diskToggleButton.setNarration(tooltip);
+		}
 		if (this.diskPrevButton != null) {
-			this.diskPrevButton.active = this.currentDiskPage > 0;
+			this.diskPrevButton.visible = this.diskBayOpen;
+			this.diskPrevButton.active = this.diskBayOpen && this.currentDiskPage > 0;
 		}
 		if (this.diskNextButton != null) {
-			this.diskNextButton.active = this.currentDiskPage + 1 < this.diskPages;
+			this.diskNextButton.visible = this.diskBayOpen;
+			this.diskNextButton.active = this.diskBayOpen && this.currentDiskPage + 1 < this.diskPages;
 		}
 	}
 
 	@Override
-	protected void renderExtraReadouts(GuiGraphicsExtractor graphics) {
+	public int renderedWidth() {
+		return this.diskBayOpen ? this.renderedLogicalSize(SIDEBAR_X + SIDEBAR_WIDTH) : super.renderedWidth();
+	}
+
+	@Override
+	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop) {
+		double localX = this.toLogicalXForHook(mouseX);
+		double localY = this.toLogicalYForHook(mouseY);
+		boolean insidePanel = localX >= 0 && localY >= 0 && localX < PANEL_WIDTH && localY < PANEL_HEIGHT;
+		if (insidePanel) {
+			return false;
+		}
+		if (!this.diskBayOpen) {
+			return true;
+		}
+		return localX < SIDEBAR_X
+			|| localX >= SIDEBAR_X + SIDEBAR_WIDTH
+			|| localY < 0
+			|| localY >= SIDEBAR_HEIGHT;
+	}
+
+	@Override
+	protected void renderExtraBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		if (!this.diskBayOpen) {
+			return;
+		}
+		UiDraw.panel(graphics, SIDEBAR_X, 0, SIDEBAR_WIDTH, SIDEBAR_HEIGHT);
+		UiDraw.well(graphics, DISK_WELL_X, DISK_WELL_Y, DISK_WELL_WIDTH, DISK_WELL_HEIGHT);
+		int hovered = this.diskIndexAt(mouseX, mouseY);
+		for (int index = 0; index < StorageHubLimits.DISK_BAY_COLUMNS * StorageHubLimits.DISK_BAY_ROWS; index++) {
+			int column = index % StorageHubLimits.DISK_BAY_COLUMNS;
+			int row = index / StorageHubLimits.DISK_BAY_COLUMNS;
+			int frameX = DISK_SLOTS_X + column * CELL_PITCH;
+			int frameY = DISK_SLOTS_Y + row * CELL_PITCH;
+			if (index == hovered) {
+				renderSlotHighlightBack(graphics, frameX + 1, frameY + 1);
+			}
+			UiDraw.slot(graphics, frameX, frameY);
+			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(index);
+			if (entry != null) {
+				int itemX = frameX + 1;
+				int itemY = frameY + 1;
+				graphics.item(entry.stack(), itemX, itemY, itemX + itemY * this.imageWidth);
+				graphics.itemDecorations(this.font, entry.stack(), itemX, itemY, null);
+			}
+			if (index == hovered) {
+				renderSlotHighlightFront(graphics, frameX + 1, frameY + 1);
+			}
+		}
+		Component page = Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, this.diskPages);
 		graphics.text(
 			this.font,
-			Component.translatable("gui.dekubs_storage.disk_bay"),
-			DISK_BAY_X,
-			HEADER_LABEL_Y,
-			LABEL_COLOR,
+			page,
+			DISK_PAGE_LABEL_X - this.font.width(page) / 2,
+			DISK_PAGE_LABEL_Y,
+			UiTheme.TEXT,
 			false
-		);
-		renderPlateText(
-			graphics,
-			Component.translatable("gui.dekubs_storage.page", this.currentDiskPage + 1, this.diskPages),
-			DISK_PREV_X + (DISK_NEXT_X + DISK_BUTTON_WIDTH - DISK_PREV_X) / 2,
-			DISK_PAGE_LABEL_Y
 		);
 	}
 
 	@Override
 	protected int hoveredExtraIndexAt(double localX, double localY) {
+		if (!this.diskBayOpen) {
+			return -1;
+		}
 		return this.diskIndexAt(localX, localY);
 	}
 
 	@Override
-	protected void renderExtra(GuiGraphicsExtractor graphics, int hoveredExtraIndex) {
-		this.renderDiskBay(graphics, hoveredExtraIndex);
-	}
-
-	@Override
-	protected void scheduleExtraTooltips(GuiGraphicsExtractor graphics, int hoveredExtraIndex) {
+	protected void scheduleExtraTooltips(GuiGraphicsExtractor graphics, int hoveredExtraIndex, int mouseX, int mouseY) {
 		if (hoveredExtraIndex < 0) {
 			return;
 		}
@@ -147,8 +229,8 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 				this.font,
 				lines,
 				entry.stack().getTooltipImage(),
-				(int) this.physicalMouseX,
-				(int) this.physicalMouseY,
+				mouseX,
+				mouseY,
 				entry.stack().get(DataComponents.TOOLTIP_STYLE),
 				true
 			);
@@ -156,16 +238,16 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 	}
 
 	@Override
-	protected boolean handleExtraMouseClicked(MouseButtonEvent logicalEvent, double localX, double localY) {
-		if (!this.isInsideDiskBay(localX, localY)) {
+	protected boolean handleExtraMouseClicked(MouseButtonEvent event, double localX, double localY) {
+		if (!this.diskBayOpen || !this.isInsideDiskBay(localX, localY)) {
 			return false;
 		}
-		this.clearFocus();
+		this.unfocusSearch();
 		if (!this.canManageDiskBay) {
 			return true;
 		}
 		int cellIndex = this.diskIndexAt(localX, localY);
-		if (logicalEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && cellIndex >= 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && cellIndex >= 0) {
 			ItemStack carried = this.menu.getCarried();
 			if (!carried.isEmpty()) {
 				int slot = this.currentDiskPage * StorageHubLimits.DISK_BAY_PAGE_SIZE + cellIndex;
@@ -173,7 +255,7 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 			} else {
 				StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(cellIndex);
 				if (entry != null) {
-					TakeMode mode = logicalEvent.hasShiftDown() ? TakeMode.QUICK_MOVE : TakeMode.CURSOR;
+					TakeMode mode = event.hasShiftDown() ? TakeMode.QUICK_MOVE : TakeMode.CURSOR;
 					this.sendRemove(entry.diskId(), mode);
 				}
 			}
@@ -183,6 +265,9 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 
 	@Override
 	protected ItemStack extraHoveredItemAt(double localX, double localY) {
+		if (!this.diskBayOpen) {
+			return null;
+		}
 		int diskIndex = this.diskIndexAt(localX, localY);
 		if (diskIndex >= 0) {
 			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(diskIndex);
@@ -191,27 +276,6 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 			}
 		}
 		return null;
-	}
-
-	private void renderDiskBay(GuiGraphicsExtractor graphics, int hoveredIndex) {
-		int cellCount = StorageHubLimits.DISK_BAY_COLUMNS * StorageHubLimits.DISK_BAY_ROWS;
-		for (int index = 0; index < cellCount; index++) {
-			int column = index % StorageHubLimits.DISK_BAY_COLUMNS;
-			int row = index / StorageHubLimits.DISK_BAY_COLUMNS;
-			int slotX = DISK_BAY_X + column * CELL_PITCH;
-			int slotY = DISK_BAY_Y + row * CELL_PITCH;
-			if (index == hoveredIndex) {
-				renderSlotHighlightBack(graphics, slotX, slotY);
-			}
-			StorageHubStatePayload.DiskBayEntry entry = this.diskEntryAtCell(index);
-			if (entry != null) {
-				graphics.item(entry.stack(), slotX, slotY, slotX + slotY * this.imageWidth);
-				graphics.itemDecorations(this.font, entry.stack(), slotX, slotY, null);
-			}
-			if (index == hoveredIndex) {
-				renderSlotHighlightFront(graphics, slotX, slotY);
-			}
-		}
 	}
 
 	private StorageHubStatePayload.@Nullable DiskBayEntry diskEntryAtCell(int cellIndex) {
@@ -247,21 +311,20 @@ public class StorageHubScreen extends AbstractStorageScreen<StorageHubMenu> {
 	}
 
 	private boolean isInsideDiskBay(double localX, double localY) {
-		return localX >= DISK_BAY_X
-			&& localX < DISK_BAY_X + StorageHubLimits.DISK_BAY_COLUMNS * CELL_PITCH
-			&& localY >= DISK_BAY_Y
-			&& localY < DISK_BAY_Y + StorageHubLimits.DISK_BAY_ROWS * CELL_PITCH;
+		return localX >= DISK_SLOTS_X
+			&& localX < DISK_SLOTS_X + StorageHubLimits.DISK_BAY_COLUMNS * CELL_PITCH
+			&& localY >= DISK_SLOTS_Y
+			&& localY < DISK_SLOTS_Y + StorageHubLimits.DISK_BAY_ROWS * CELL_PITCH;
 	}
 
 	private int diskIndexAt(double localX, double localY) {
 		if (!this.isInsideDiskBay(localX, localY)) {
 			return -1;
 		}
-		int column = (int) ((localX - DISK_BAY_X) / CELL_PITCH);
-		int row = (int) ((localY - DISK_BAY_Y) / CELL_PITCH);
-		double withinX = localX - DISK_BAY_X - column * CELL_PITCH;
-		double withinY = localY - DISK_BAY_Y - row * CELL_PITCH;
-		if (withinX >= CELL_SIZE || withinY >= CELL_SIZE) {
+		int column = (int) ((localX - DISK_SLOTS_X) / CELL_PITCH);
+		int row = (int) ((localY - DISK_SLOTS_Y) / CELL_PITCH);
+		if (column < 0 || column >= StorageHubLimits.DISK_BAY_COLUMNS
+			|| row < 0 || row >= StorageHubLimits.DISK_BAY_ROWS) {
 			return -1;
 		}
 		return row * StorageHubLimits.DISK_BAY_COLUMNS + column;

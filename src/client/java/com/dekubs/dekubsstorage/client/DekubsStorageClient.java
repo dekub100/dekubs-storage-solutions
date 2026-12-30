@@ -23,6 +23,7 @@ import com.dekubs.dekubsstorage.network.PickerResultPayload;
 import com.dekubs.dekubsstorage.network.PlaySoundCuePayload;
 import com.dekubs.dekubsstorage.network.ServerConfigPayload;
 import com.dekubs.dekubsstorage.network.ShareListPayload;
+import com.dekubs.dekubsstorage.network.StorageGridChunkPayload;
 import com.dekubs.dekubsstorage.network.StorageHubStatePayload;
 import com.dekubs.dekubsstorage.network.StorageViewerPagePayload;
 import com.dekubs.dekubsstorage.registry.ModComponents;
@@ -76,6 +77,11 @@ public class DekubsStorageClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(StorageHubStatePayload.TYPE, (payload, context) -> {
 			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
 				screen.acceptState(payload);
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(StorageGridChunkPayload.TYPE, (payload, context) -> {
+			if (context.client().gui.screen() instanceof AbstractStorageScreen<?> screen) {
+				screen.acceptGridChunk(payload);
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ActionResultPayload.TYPE, (payload, context) -> {

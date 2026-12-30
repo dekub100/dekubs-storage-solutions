@@ -23,10 +23,10 @@ import me.shedaniel.rei.plugin.common.BuiltinPlugin;
 import net.minecraft.world.item.ItemStack;
 
 public class StorageHubReiPlugin implements REIClientPlugin {
-	private static final int CRAFT_AREA_X = AbstractStorageMenu.CRAFT_GRID_LEFT;
-	private static final int CRAFT_AREA_Y = AbstractStorageMenu.CRAFT_GRID_TOP;
-	private static final int CRAFT_AREA_WIDTH = 96;
-	private static final int CRAFT_AREA_HEIGHT = 54;
+	private static final int CRAFT_AREA_X = AbstractStorageMenu.VIEWER_CRAFT_AREA_LEFT;
+	private static final int CRAFT_AREA_Y = AbstractStorageMenu.VIEWER_CRAFT_AREA_TOP;
+	private static final int CRAFT_AREA_WIDTH = AbstractStorageMenu.VIEWER_CRAFT_AREA_WIDTH;
+	private static final int CRAFT_AREA_HEIGHT = AbstractStorageMenu.VIEWER_CRAFT_AREA_HEIGHT;
 
 	@Override
 	public void registerCategories(CategoryRegistry registry) {

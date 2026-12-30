@@ -6,13 +6,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
-final class GuiText {
+public final class GuiText {
 	private static final String ELLIPSIS = "...";
 
 	private GuiText() {
 	}
 
-	static Component fit(Component text, Font font, int maxWidth) {
+	public static Component fit(Component text, Font font, int maxWidth) {
 		if (font.width(text) <= maxWidth) {
 			return text;
 		}

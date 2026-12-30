@@ -1,16 +1,22 @@
 package com.dekubs.dekubsstorage.client.screen;
 
 import com.dekubs.dekubsstorage.client.SyncedServerConfig;
+import com.dekubs.dekubsstorage.client.screen.ui.UiButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiDraw;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTextField;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTheme;
 import com.dekubs.dekubsstorage.config.ClientConfig;
 import com.dekubs.dekubsstorage.config.ServerConfig;
 import com.dekubs.dekubsstorage.network.ServerConfigRequestPayload;
 import com.dekubs.dekubsstorage.network.ServerConfigSync;
 import com.dekubs.dekubsstorage.network.ServerConfigUpdatePayload;
+import com.dekubs.dekubsstorage.network.StorageHubLimits;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
@@ -19,32 +25,51 @@ import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
 public class ConfigScreen extends Screen {
-	private static final int PANEL_WIDTH = 260;
-	private static final int PANEL_HEIGHT = 232;
-	private static final int LABEL_X = 14;
-	private static final int CONTROL_X = 140;
-	private static final int CONTROL_WIDTH = 96;
-	private static final int FIELD_WIDTH = 60;
-	private static final int ROW_HEIGHT = 22;
-	private static final int TITLE_Y = 10;
-	private static final int CLIENT_HEADER_Y = 26;
-	private static final int CLIENT_FIRST_ROW_Y = 40;
-	private static final int SERVER_HEADER_Y = 90;
-	private static final int SERVER_FIRST_ROW_Y = 104;
-	private static final int NOTE_Y = 176;
-	private static final int BUTTON_Y = 202;
-	private static final int LABEL_COLOR = 0xFF404040;
-	private static final int MUTED_COLOR = 0xFF606060;
-	private static final int ERROR_COLOR = 0xFFAA0000;
+	private enum EntryType {
+		HEADING,
+		NOTE,
+		SETTING
+	}
+
+	private enum SettingKey {
+		REMEMBER_SORT,
+		SOUNDS,
+		MAX_SHARED,
+		LIVE_REFRESH,
+		LIVE_INTERVAL
+	}
+
+	private record ListEntry(EntryType type, @Nullable SettingKey key, int height, Component title) {
+	}
+
+	private record PositionedEntry(ListEntry entry, int top) {
+	}
+
+	private static final int HEADER_HEIGHT = 34;
+	private static final int FOOTER_HEIGHT = 42;
+	private static final int HEADER_TITLE_X = 16;
+	private static final int HEADER_TITLE_Y = 12;
+	private static final int BODY_PADDING_X = 20;
+	private static final int BODY_PADDING_Y = 4;
+	private static final int CONTROL_WIDTH = 84;
+	private static final int TEXT_FIELD_WIDTH = 72;
+	private static final int CONTROL_HEIGHT = 20;
+	private static final int TEXT_FIELD_HEIGHT = 22;
+	private static final int SECTION_HEIGHT = 28;
+	private static final int NOTE_HEIGHT = 20;
+	private static final int SETTING_HEIGHT = 42;
+	private static final int FOOTER_MARGIN = 16;
+	private static final int SAVE_WIDTH = 70;
+	private static final int EXIT_WIDTH = 140;
+	private static final int FOOTER_BUTTON_GAP = 8;
 
 	private final Screen parent;
-	private int panelLeft;
-	private int panelTop;
-	private EditBox maxSharedField;
-	private Button liveRefreshButton;
-	private EditBox intervalField;
-	private Button rememberSortButton;
-	private Button soundsButton;
+	private final List<ListEntry> entries = new ArrayList<>();
+	private final List<PositionedEntry> positioned = new ArrayList<>();
+	private UiTextField searchField;
+	private boolean initializing;
+	private boolean focusSearchAfterRebuild;
+	private int scrollIndex;
 	private boolean localMode;
 	private boolean canEditServer;
 	private int maxSharedPlayers;
@@ -52,6 +77,9 @@ public class ConfigScreen extends Screen {
 	private int liveRefreshIntervalTicks;
 	private boolean rememberSortMode;
 	private boolean soundsEnabled;
+	private String maxSharedText;
+	private String intervalText;
+	private String searchText = "";
 	private boolean requested;
 	private @Nullable String errorText;
 
@@ -75,6 +103,8 @@ public class ConfigScreen extends Screen {
 			this.liveRefreshIntervalTicks = SyncedServerConfig.liveRefreshIntervalTicks();
 			this.canEditServer = SyncedServerConfig.canEditServerConfig();
 		}
+		this.maxSharedText = Integer.toString(this.maxSharedPlayers);
+		this.intervalText = Integer.toString(this.liveRefreshIntervalTicks);
 	}
 
 	public void acceptServerConfig() {
@@ -85,92 +115,245 @@ public class ConfigScreen extends Screen {
 		this.liveRefreshEnabled = SyncedServerConfig.liveRefreshEnabled();
 		this.liveRefreshIntervalTicks = SyncedServerConfig.liveRefreshIntervalTicks();
 		this.canEditServer = SyncedServerConfig.canEditServerConfig();
+		this.maxSharedText = Integer.toString(this.maxSharedPlayers);
+		this.intervalText = Integer.toString(this.liveRefreshIntervalTicks);
 		this.rebuildWidgets();
+	}
+
+	private int footerTop() {
+		return this.height - FOOTER_HEIGHT;
+	}
+
+	private Component settingLabel(SettingKey key) {
+		return Component.translatable(switch (key) {
+			case REMEMBER_SORT -> "gui.dekubs_storage.config.remember_sort";
+			case SOUNDS -> "gui.dekubs_storage.config.sounds";
+			case MAX_SHARED -> "gui.dekubs_storage.config.max_shared";
+			case LIVE_REFRESH -> "gui.dekubs_storage.config.live_refresh";
+			case LIVE_INTERVAL -> "gui.dekubs_storage.config.live_refresh_interval";
+		});
+	}
+
+	private Component settingDescription(SettingKey key) {
+		return Component.translatable(switch (key) {
+			case REMEMBER_SORT -> "gui.dekubs_storage.config.remember_sort.description";
+			case SOUNDS -> "gui.dekubs_storage.config.sounds.description";
+			case MAX_SHARED -> "gui.dekubs_storage.config.max_shared.description";
+			case LIVE_REFRESH -> "gui.dekubs_storage.config.live_refresh.description";
+			case LIVE_INTERVAL -> "gui.dekubs_storage.config.live_refresh_interval.description";
+		});
+	}
+
+	private boolean matchesSearch(SettingKey key) {
+		String query = this.searchText == null ? "" : this.searchText.trim().toLowerCase(Locale.ROOT);
+		if (query.isEmpty()) {
+			return true;
+		}
+		return this.settingLabel(key).getString().toLowerCase(Locale.ROOT).contains(query)
+			|| this.settingDescription(key).getString().toLowerCase(Locale.ROOT).contains(query);
+	}
+
+	private void rebuildEntries() {
+		this.entries.clear();
+		List<ListEntry> client = new ArrayList<>();
+		for (SettingKey key : new SettingKey[] {SettingKey.REMEMBER_SORT, SettingKey.SOUNDS}) {
+			if (this.matchesSearch(key)) {
+				client.add(new ListEntry(EntryType.SETTING, key, SETTING_HEIGHT, this.settingLabel(key)));
+			}
+		}
+		if (!client.isEmpty()) {
+			this.entries.add(new ListEntry(
+				EntryType.HEADING,
+				null,
+				SECTION_HEIGHT,
+				Component.translatable("gui.dekubs_storage.config.client_section")
+			));
+			this.entries.addAll(client);
+		}
+		List<ListEntry> server = new ArrayList<>();
+		for (SettingKey key : new SettingKey[] {SettingKey.MAX_SHARED, SettingKey.LIVE_REFRESH, SettingKey.LIVE_INTERVAL}) {
+			if (this.matchesSearch(key)) {
+				server.add(new ListEntry(EntryType.SETTING, key, SETTING_HEIGHT, this.settingLabel(key)));
+			}
+		}
+		if (!server.isEmpty()) {
+			this.entries.add(new ListEntry(
+				EntryType.HEADING,
+				null,
+				SECTION_HEIGHT,
+				Component.translatable("gui.dekubs_storage.config.server_section")
+			));
+			if (!this.localMode && !this.canEditServer) {
+				this.entries.add(new ListEntry(
+					EntryType.NOTE,
+					null,
+					NOTE_HEIGHT,
+					Component.translatable("gui.dekubs_storage.config.server_read_only")
+				));
+			}
+			this.entries.addAll(server);
+		}
+	}
+
+	private void layoutEntries() {
+		this.positioned.clear();
+		int bottom = this.footerTop() - BODY_PADDING_Y;
+		int y = HEADER_HEIGHT + BODY_PADDING_Y;
+		for (int index = this.scrollIndex; index < this.entries.size(); index++) {
+			ListEntry entry = this.entries.get(index);
+			if (!this.positioned.isEmpty() && y + entry.height() > bottom) {
+				break;
+			}
+			this.positioned.add(new PositionedEntry(entry, y));
+			y += entry.height();
+		}
 	}
 
 	@Override
 	protected void init() {
-		this.panelLeft = (this.width - PANEL_WIDTH) / 2;
-		this.panelTop = (this.height - PANEL_HEIGHT) / 2;
+		this.initializing = true;
+		this.rebuildEntries();
+		this.scrollIndex = Math.max(0, Math.min(this.scrollIndex, Math.max(0, this.entries.size() - 1)));
+		this.layoutEntries();
 		if (!this.localMode && !this.requested) {
 			this.requested = true;
 			ClientPlayNetworking.send(ServerConfigRequestPayload.INSTANCE);
 		}
 
-		this.rememberSortButton = this.addRenderableWidget(Button.builder(
-			this.toggleLabel(this.rememberSortMode),
-			button -> {
-				this.rememberSortMode = !this.rememberSortMode;
-				button.setMessage(this.toggleLabel(this.rememberSortMode));
-			}
-		).bounds(
-			this.panelLeft + CONTROL_X,
-			this.panelTop + CLIENT_FIRST_ROW_Y,
-			CONTROL_WIDTH,
-			20
-		).build());
-
-		this.soundsButton = this.addRenderableWidget(Button.builder(
-			this.toggleLabel(this.soundsEnabled),
-			button -> {
-				this.soundsEnabled = !this.soundsEnabled;
-				button.setMessage(this.toggleLabel(this.soundsEnabled));
-			}
-		).bounds(
-			this.panelLeft + CONTROL_X,
-			this.panelTop + CLIENT_FIRST_ROW_Y + ROW_HEIGHT,
-			CONTROL_WIDTH,
-			20
-		).build());
-
-		this.maxSharedField = new EditBox(
+		int exitX = this.width - FOOTER_MARGIN - EXIT_WIDTH;
+		int saveX = exitX - FOOTER_BUTTON_GAP - SAVE_WIDTH;
+		int buttonY = this.footerTop() + (FOOTER_HEIGHT - CONTROL_HEIGHT) / 2;
+		int searchWidth = Math.max(40, Math.min(240, saveX - FOOTER_MARGIN - 12));
+		this.searchField = new UiTextField(
 			this.font,
-			this.panelLeft + CONTROL_X,
-			this.panelTop + SERVER_FIRST_ROW_Y,
-			FIELD_WIDTH,
-			18,
-			Component.translatable("gui.dekubs_storage.config.max_shared")
+			FOOTER_MARGIN,
+			this.footerTop() + (FOOTER_HEIGHT - TEXT_FIELD_HEIGHT) / 2,
+			searchWidth,
+			TEXT_FIELD_HEIGHT,
+			UiTheme.ICON_SEARCH,
+			Component.translatable("gui.dekubs_storage.config.search")
 		);
-		this.maxSharedField.setMaxLength(3);
-		this.maxSharedField.setValue(Integer.toString(this.maxSharedPlayers));
-		this.maxSharedField.setEditable(this.canEditServer);
-		this.addRenderableWidget(this.maxSharedField);
-
-		this.liveRefreshButton = this.addRenderableWidget(Button.builder(
-			this.toggleLabel(this.liveRefreshEnabled),
-			button -> {
-				this.liveRefreshEnabled = !this.liveRefreshEnabled;
-				button.setMessage(this.toggleLabel(this.liveRefreshEnabled));
+		this.searchField.setMaxLength(StorageHubLimits.MAX_QUERY_LENGTH);
+		this.searchField.setHint(Component.translatable("gui.dekubs_storage.config.search_hint").withStyle(UiTextField.SEARCH_HINT_STYLE));
+		this.searchField.setValue(this.searchText);
+		this.searchField.setResponder(value -> {
+			this.searchText = value;
+			if (this.initializing) {
+				return;
 			}
-		).bounds(
-			this.panelLeft + CONTROL_X,
-			this.panelTop + SERVER_FIRST_ROW_Y + ROW_HEIGHT,
-			CONTROL_WIDTH,
-			20
-		).build());
-		this.liveRefreshButton.active = this.canEditServer;
+			this.scrollIndex = 0;
+			this.focusSearchAfterRebuild = true;
+			this.rebuildWidgets();
+		});
+		this.addRenderableWidget(this.searchField);
 
-		this.intervalField = new EditBox(
-			this.font,
-			this.panelLeft + CONTROL_X,
-			this.panelTop + SERVER_FIRST_ROW_Y + 2 * ROW_HEIGHT,
-			FIELD_WIDTH,
-			18,
-			Component.translatable("gui.dekubs_storage.config.live_refresh_interval")
-		);
-		this.intervalField.setMaxLength(3);
-		this.intervalField.setValue(Integer.toString(this.liveRefreshIntervalTicks));
-		this.intervalField.setEditable(this.canEditServer);
-		this.addRenderableWidget(this.intervalField);
+		for (PositionedEntry positionedEntry : this.positioned) {
+			ListEntry entry = positionedEntry.entry();
+			if (entry.type() != EntryType.SETTING || entry.key() == null) {
+				continue;
+			}
+			SettingKey key = entry.key();
+			int top = positionedEntry.top();
+			if (key == SettingKey.REMEMBER_SORT || key == SettingKey.SOUNDS || key == SettingKey.LIVE_REFRESH) {
+				boolean value = switch (key) {
+					case REMEMBER_SORT -> this.rememberSortMode;
+					case SOUNDS -> this.soundsEnabled;
+					case LIVE_REFRESH -> this.liveRefreshEnabled;
+					default -> false;
+				};
+				UiButton toggle = new UiButton(
+					this.width - BODY_PADDING_X - CONTROL_WIDTH,
+					top + (SETTING_HEIGHT - CONTROL_HEIGHT) / 2,
+					CONTROL_WIDTH,
+					CONTROL_HEIGHT,
+					this.toggleLabel(value),
+					button -> this.toggleSetting(key, (UiButton) button)
+				);
+				toggle.setOffStyle(!value);
+				if (key == SettingKey.LIVE_REFRESH) {
+					toggle.active = this.canEditServer;
+				}
+				this.addRenderableWidget(toggle);
+			} else if (key == SettingKey.MAX_SHARED) {
+				UiTextField field = new UiTextField(
+					this.font,
+					this.width - BODY_PADDING_X - TEXT_FIELD_WIDTH,
+					top + (SETTING_HEIGHT - TEXT_FIELD_HEIGHT) / 2,
+					TEXT_FIELD_WIDTH,
+					TEXT_FIELD_HEIGHT,
+					null,
+					this.settingLabel(key)
+				);
+				field.setMaxLength(3);
+				field.setValue(this.maxSharedText);
+				field.setResponder(value -> this.maxSharedText = value);
+				field.setEditable(this.canEditServer);
+				this.addRenderableWidget(field);
+			} else if (key == SettingKey.LIVE_INTERVAL) {
+				UiTextField field = new UiTextField(
+					this.font,
+					this.width - BODY_PADDING_X - TEXT_FIELD_WIDTH,
+					top + (SETTING_HEIGHT - TEXT_FIELD_HEIGHT) / 2,
+					TEXT_FIELD_WIDTH,
+					TEXT_FIELD_HEIGHT,
+					null,
+					this.settingLabel(key)
+				);
+				field.setMaxLength(3);
+				field.setValue(this.intervalText);
+				field.setResponder(value -> this.intervalText = value);
+				field.setEditable(this.canEditServer);
+				this.addRenderableWidget(field);
+			}
+		}
 
-		this.addRenderableWidget(Button.builder(
+		this.addRenderableWidget(new UiButton(
+			saveX,
+			buttonY,
+			SAVE_WIDTH,
+			CONTROL_HEIGHT,
 			Component.translatable("gui.dekubs_storage.config.save"),
 			button -> this.saveAndClose()
-		).bounds(this.panelLeft + 56, this.panelTop + BUTTON_Y, 70, 20).build());
-		this.addRenderableWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.config.cancel"),
+		));
+		this.addRenderableWidget(new UiButton(
+			exitX,
+			buttonY,
+			EXIT_WIDTH,
+			CONTROL_HEIGHT,
+			Component.translatable("gui.dekubs_storage.config.exit"),
 			button -> this.onClose()
-		).bounds(this.panelLeft + 134, this.panelTop + BUTTON_Y, 70, 20).build());
+		));
+		this.initializing = false;
+		if (this.focusSearchAfterRebuild) {
+			this.focusSearchAfterRebuild = false;
+			this.setInitialFocus(this.searchField);
+		}
+	}
+
+	private void toggleSetting(SettingKey key, UiButton button) {
+		boolean value;
+		switch (key) {
+			case REMEMBER_SORT -> {
+				this.rememberSortMode = !this.rememberSortMode;
+				value = this.rememberSortMode;
+			}
+			case SOUNDS -> {
+				this.soundsEnabled = !this.soundsEnabled;
+				value = this.soundsEnabled;
+			}
+			case LIVE_REFRESH -> {
+				if (!this.canEditServer) {
+					return;
+				}
+				this.liveRefreshEnabled = !this.liveRefreshEnabled;
+				value = this.liveRefreshEnabled;
+			}
+			default -> {
+				return;
+			}
+		}
+		button.setMessage(this.toggleLabel(value));
+		button.setOffStyle(!value);
 	}
 
 	private Component toggleLabel(boolean enabled) {
@@ -182,8 +365,8 @@ public class ConfigScreen extends Screen {
 		int interval = this.liveRefreshIntervalTicks;
 		if (this.canEditServer) {
 			try {
-				maxShared = Integer.parseInt(this.maxSharedField.getValue().trim());
-				interval = Integer.parseInt(this.intervalField.getValue().trim());
+				maxShared = Integer.parseInt(this.maxSharedText.trim());
+				interval = Integer.parseInt(this.intervalText.trim());
 			} catch (NumberFormatException exception) {
 				this.errorText = "gui.dekubs_storage.config.invalid";
 				return;
@@ -196,6 +379,7 @@ public class ConfigScreen extends Screen {
 				return;
 			}
 		}
+		this.errorText = null;
 		ClientConfig clientConfig = ClientConfig.get();
 		clientConfig.setSoundsEnabled(this.soundsEnabled);
 		clientConfig.setRememberSortMode(this.rememberSortMode);
@@ -229,98 +413,79 @@ public class ConfigScreen extends Screen {
 		this.onClose();
 	}
 
+	private boolean contentFitsBody() {
+		int available = this.footerTop() - BODY_PADDING_Y - HEADER_HEIGHT - BODY_PADDING_Y;
+		int total = 0;
+		for (ListEntry entry : this.entries) {
+			total += entry.height();
+		}
+		return total <= available;
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (!this.contentFitsBody() && this.entries.size() > 1) {
+			int delta = scrollY > 0.0 ? -1 : (scrollY < 0.0 ? 1 : 0);
+			if (delta != 0) {
+				int next = Math.max(0, Math.min(this.scrollIndex + delta, this.entries.size() - 1));
+				if (next != this.scrollIndex) {
+					this.scrollIndex = next;
+					this.rebuildWidgets();
+					return true;
+				}
+			}
+		}
+		return super.mouseScrolled(x, y, scrollX, scrollY);
+	}
+
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.extractTransparentBackground(graphics);
-		int left = this.panelLeft;
-		int top = this.panelTop;
-		int right = left + PANEL_WIDTH;
-		int bottom = top + PANEL_HEIGHT;
-		graphics.fill(left - 2, top - 2, right + 2, bottom + 2, 0xFF1E1E1E);
-		graphics.fill(left, top, right, bottom, 0xFFC6C6C6);
-		graphics.fill(left, top, right, top + 2, 0xFFFFFFFF);
-		graphics.fill(left, top, left + 2, bottom, 0xFFFFFFFF);
-		graphics.fill(left, bottom - 2, right, bottom, 0xFF555555);
-		graphics.fill(right - 2, top, right, bottom, 0xFF555555);
+		super.extractBackground(graphics, mouseX, mouseY, a);
+		int footerTop = this.footerTop();
+		graphics.fill(0, HEADER_HEIGHT, this.width, footerTop, UiTheme.OVERLAY);
+		UiDraw.divider(graphics, HEADER_TITLE_X, HEADER_HEIGHT, this.width - HEADER_TITLE_X * 2);
+		UiDraw.divider(graphics, FOOTER_MARGIN, footerTop, this.width - FOOTER_MARGIN * 2);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.panelLeft + LABEL_X, this.panelTop + TITLE_Y, LABEL_COLOR, false);
-		int labelX = this.panelLeft + LABEL_X;
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.client_section"),
-			labelX,
-			this.panelTop + CLIENT_HEADER_Y,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.remember_sort"),
-			labelX,
-			this.panelTop + CLIENT_FIRST_ROW_Y + 5,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.sounds"),
-			labelX,
-			this.panelTop + CLIENT_FIRST_ROW_Y + ROW_HEIGHT + 5,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.server_section"),
-			labelX,
-			this.panelTop + SERVER_HEADER_Y,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.max_shared"),
-			labelX,
-			this.panelTop + SERVER_FIRST_ROW_Y + 5,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.live_refresh"),
-			labelX,
-			this.panelTop + SERVER_FIRST_ROW_Y + ROW_HEIGHT + 5,
-			LABEL_COLOR,
-			false
-		);
-		graphics.text(
-			this.font,
-			Component.translatable("gui.dekubs_storage.config.live_refresh_interval"),
-			labelX,
-			this.panelTop + SERVER_FIRST_ROW_Y + 2 * ROW_HEIGHT + 5,
-			LABEL_COLOR,
-			false
-		);
-		if (!this.localMode && !this.canEditServer) {
+		Component title = GuiText.fit(this.title, this.font, this.width - HEADER_TITLE_X * 2);
+		graphics.text(this.font, title, HEADER_TITLE_X, HEADER_TITLE_Y, UiTheme.TEXT, true);
+		if (this.entries.isEmpty()) {
 			graphics.centeredText(
 				this.font,
-				Component.translatable("gui.dekubs_storage.config.server_read_only"),
-				this.panelLeft + PANEL_WIDTH / 2,
-				this.panelTop + NOTE_Y,
-				MUTED_COLOR
+				Component.translatable("gui.dekubs_storage.config.no_matches"),
+				this.width / 2,
+				HEADER_HEIGHT + 30,
+				UiTheme.TEXT_MUTED
 			);
+		}
+		for (PositionedEntry positionedEntry : this.positioned) {
+			ListEntry entry = positionedEntry.entry();
+			int top = positionedEntry.top();
+			if (entry.type() == EntryType.HEADING) {
+				graphics.text(this.font, entry.title(), BODY_PADDING_X, top + 10, UiTheme.TEXT, true);
+			} else if (entry.type() == EntryType.NOTE) {
+				graphics.text(this.font, entry.title(), BODY_PADDING_X, top + 6, UiTheme.TEXT_MUTED, false);
+			} else if (entry.key() != null) {
+				int controlX = entry.key() == SettingKey.MAX_SHARED || entry.key() == SettingKey.LIVE_INTERVAL
+					? this.width - BODY_PADDING_X - TEXT_FIELD_WIDTH
+					: this.width - BODY_PADDING_X - CONTROL_WIDTH;
+				int labelWidth = Math.max(40, controlX - BODY_PADDING_X - 16);
+				Component label = GuiText.fit(this.settingLabel(entry.key()), this.font, labelWidth);
+				Component description = GuiText.fit(this.settingDescription(entry.key()), this.font, labelWidth);
+				graphics.text(this.font, label, BODY_PADDING_X, top + 7, UiTheme.TEXT, false);
+				graphics.text(this.font, description, BODY_PADDING_X, top + 19, UiTheme.TEXT_MUTED, false);
+			}
 		}
 		if (this.errorText != null) {
 			graphics.centeredText(
 				this.font,
 				Component.translatable(this.errorText),
-				this.panelLeft + PANEL_WIDTH / 2,
-				this.panelTop + NOTE_Y,
-				ERROR_COLOR
+				this.width / 2,
+				this.footerTop() - 14,
+				UiTheme.TEXT_ERROR
 			);
 		}
 	}

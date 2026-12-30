@@ -20,7 +20,6 @@ public record StorageHubStatePayload(
 	int requestId,
 	String query,
 	StorageSort sort,
-	int gridPage,
 	int diskPage,
 	int diskPages,
 	int totalEntries,
@@ -29,7 +28,6 @@ public record StorageHubStatePayload(
 	boolean canManageShares,
 	boolean canManageDiskBay,
 	boolean canChangeNetwork,
-	List<GridEntry> entries,
 	List<DiskBayEntry> diskEntries
 ) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<StorageHubStatePayload> TYPE = new CustomPacketPayload.Type<>(
@@ -39,9 +37,6 @@ public record StorageHubStatePayload(
 	private static final StreamCodec<RegistryFriendlyByteBuf, String> QUERY_CODEC = StreamCodec.of(
 		(buffer, value) -> buffer.writeUtf(value, StorageHubLimits.MAX_QUERY_LENGTH),
 		buffer -> buffer.readUtf(StorageHubLimits.MAX_QUERY_LENGTH)
-	);
-	private static final StreamCodec<RegistryFriendlyByteBuf, List<GridEntry>> GRID_ENTRIES_CODEC = GridEntry.STREAM_CODEC.apply(
-		ByteBufCodecs.list(StorageHubLimits.GRID_PAGE_SIZE)
 	);
 	private static final StreamCodec<RegistryFriendlyByteBuf, List<DiskBayEntry>> DISK_ENTRIES_CODEC = DiskBayEntry.STREAM_CODEC.apply(
 		ByteBufCodecs.list(StorageHubLimits.DISK_BAY_PAGE_SIZE)
@@ -56,7 +51,6 @@ public record StorageHubStatePayload(
 			ByteBufCodecs.VAR_INT.encode(buffer, value.requestId());
 			QUERY_CODEC.encode(buffer, value.query() == null ? "" : value.query());
 			StorageSort.STREAM_CODEC.encode(buffer, value.sort() == null ? StorageHubLimits.DEFAULT_SORT : value.sort());
-			ByteBufCodecs.VAR_INT.encode(buffer, value.gridPage());
 			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPage());
 			ByteBufCodecs.VAR_INT.encode(buffer, value.diskPages());
 			ByteBufCodecs.VAR_INT.encode(buffer, value.totalEntries());
@@ -65,7 +59,6 @@ public record StorageHubStatePayload(
 			ByteBufCodecs.BOOL.encode(buffer, value.canManageShares());
 			ByteBufCodecs.BOOL.encode(buffer, value.canManageDiskBay());
 			ByteBufCodecs.BOOL.encode(buffer, value.canChangeNetwork());
-			GRID_ENTRIES_CODEC.encode(buffer, value.entries() == null ? List.of() : value.entries());
 			DISK_ENTRIES_CODEC.encode(buffer, value.diskEntries() == null ? List.of() : value.diskEntries());
 		},
 		buffer -> new StorageHubStatePayload(
@@ -79,13 +72,11 @@ public record StorageHubStatePayload(
 			ByteBufCodecs.VAR_INT.decode(buffer),
 			ByteBufCodecs.VAR_INT.decode(buffer),
 			ByteBufCodecs.VAR_INT.decode(buffer),
-			ByteBufCodecs.VAR_INT.decode(buffer),
 			ByteBufCodecs.VAR_LONG.decode(buffer),
 			ByteBufCodecs.VAR_LONG.decode(buffer),
 			ByteBufCodecs.BOOL.decode(buffer),
 			ByteBufCodecs.BOOL.decode(buffer),
 			ByteBufCodecs.BOOL.decode(buffer),
-			GRID_ENTRIES_CODEC.decode(buffer),
 			DISK_ENTRIES_CODEC.decode(buffer)
 		)
 	);

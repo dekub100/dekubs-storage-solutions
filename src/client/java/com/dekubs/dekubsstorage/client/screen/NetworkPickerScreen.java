@@ -1,6 +1,11 @@
 package com.dekubs.dekubsstorage.client.screen;
 
 import com.dekubs.dekubsstorage.client.NetworkNameCache;
+import com.dekubs.dekubsstorage.client.screen.ui.UiButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiCardButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiDraw;
+import com.dekubs.dekubsstorage.client.screen.ui.UiIconButton;
+import com.dekubs.dekubsstorage.client.screen.ui.UiTheme;
 import com.dekubs.dekubsstorage.network.NetworkPickerEntry;
 import com.dekubs.dekubsstorage.network.NetworkPickerListPayload;
 import com.dekubs.dekubsstorage.network.NetworkPickerListRequestPayload;
@@ -17,7 +22,6 @@ import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -25,18 +29,18 @@ import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.jspecify.annotations.Nullable;
 
 @IPNIgnore
-public class NetworkPickerScreen extends Screen {
-	private static final int PANEL_WIDTH = 244;
-	private static final int PANEL_HEIGHT = 270;
+public class NetworkPickerScreen extends ScaledPanelScreen {
+	private static final int PANEL_WIDTH = 300;
+	private static final int PANEL_HEIGHT = 350;
 	private static final int ROW_START_Y = 48;
-	private static final int ROW_PITCH = 20;
-	private static final int ROW_BUTTON_HEIGHT = 18;
-	private static final int ROW_BUTTON_WIDTH = 220;
-	private static final int NAV_Y = 222;
-	private static final int ACTION_Y = 244;
-	private static final int ACTION_BUTTON_WIDTH = 70;
-	private static final int STATUS_Y = 214;
-	private static final int PAGE_LABEL_Y = 228;
+	private static final int ROW_PITCH = 28;
+	private static final int ROW_HEIGHT = 24;
+	private static final int ROW_WIDTH = PANEL_WIDTH - 28;
+	private static final int STATUS_Y = 276;
+	private static final int NAV_ROW_Y = 290;
+	private static final int PAGE_LABEL_Y = 297;
+	private static final int ACTION_ROW_Y = 318;
+	private static final int NAV_SIZE = 22;
 
 	private final PickerTarget target;
 	private final BlockPos pos;
@@ -61,7 +65,7 @@ public class NetworkPickerScreen extends Screen {
 		@Nullable String boundName,
 		@Nullable Screen parent
 	) {
-		super(Component.translatable("gui.dekubs_storage.picker.title"));
+		super(Component.translatable("gui.dekubs_storage.picker.title"), PANEL_WIDTH, PANEL_HEIGHT);
 		this.target = target;
 		this.pos = pos == null ? BlockPos.ZERO : pos;
 		this.slot = slot;
@@ -72,43 +76,82 @@ public class NetworkPickerScreen extends Screen {
 
 	@Override
 	protected void init() {
-		this.panelLeft = (this.width - PANEL_WIDTH) / 2;
-		this.panelTop = (this.height - PANEL_HEIGHT) / 2;
-		int from = 0;
+		this.updateTransform();
+		this.panelLeft = (int) Math.floor((this.virtualWidth - PANEL_WIDTH) / 2.0F);
+		this.panelTop = (int) Math.floor((this.virtualHeight - PANEL_HEIGHT) / 2.0F);
 		int to = Math.min(this.entries.size(), StorageHubLimits.PICKER_PAGE_SIZE);
-		for (int index = from; index < to; index++) {
+		for (int index = 0; index < to; index++) {
 			NetworkPickerEntry entry = this.entries.get(index);
-			int rowY = this.panelTop + ROW_START_Y + (index - from) * ROW_PITCH;
-			this.addRenderableWidget(Button.builder(
+			int rowY = this.panelTop + ROW_START_Y + index * ROW_PITCH;
+			UiCardButton row = new UiCardButton(
+				this.panelLeft + 14,
+				rowY,
+				ROW_WIDTH,
+				ROW_HEIGHT,
 				rowLabel(entry),
 				button -> this.select(entry.networkId())
-			).bounds(this.panelLeft + 12, rowY, ROW_BUTTON_WIDTH, ROW_BUTTON_HEIGHT).build());
+			);
+			row.setSelected(this.boundNetwork != null && this.boundNetwork.equals(entry.networkId()));
+			this.addWidget(row);
 		}
-		Button prev = this.addRenderableWidget(Button.builder(
-			Component.literal("<"),
+		UiIconButton prev = this.addWidget(new UiIconButton(
+			this.panelLeft + 14,
+			this.panelTop + NAV_ROW_Y,
+			NAV_SIZE,
+			UiTheme.ICON_ARROW_LEFT,
+			Component.translatable("gui.dekubs_storage.picker.prev"),
 			button -> this.changePage(-1)
-		).bounds(this.panelLeft + 12, this.panelTop + NAV_Y, 18, 18).build());
-		Button next = this.addRenderableWidget(Button.builder(
-			Component.literal(">"),
-			button -> this.changePage(1)
-		).bounds(this.panelLeft + 32, this.panelTop + NAV_Y, 18, 18).build());
+		));
 		prev.active = this.page > 0;
+		UiIconButton next = this.addWidget(new UiIconButton(
+			this.panelLeft + PANEL_WIDTH - 14 - NAV_SIZE,
+			this.panelTop + NAV_ROW_Y,
+			NAV_SIZE,
+			UiTheme.ICON_ARROW_RIGHT,
+			Component.translatable("gui.dekubs_storage.picker.next"),
+			button -> this.changePage(1)
+		));
 		next.active = this.page + 1 < this.totalPages;
 
-		this.addRenderableWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.picker.create"),
+		int gap = 6;
+		Component createLabel = Component.translatable("gui.dekubs_storage.picker.create");
+		Component disconnectLabel = Component.translatable("gui.dekubs_storage.picker.disconnect");
+		Component doneLabel = Component.translatable("gui.dekubs_storage.picker.done");
+		int createWidth = Math.max(48, this.font.width(createLabel) + 20);
+		int disconnectWidth = Math.max(48, this.font.width(disconnectLabel) + 20);
+		int doneWidth = Math.max(44, this.font.width(doneLabel) + 20);
+		int actionRight = this.panelLeft + PANEL_WIDTH - 14;
+		int actionCount = this.boundNetwork == null ? 2 : 3;
+		int totalWidth = createWidth + doneWidth + (this.boundNetwork == null ? 0 : disconnectWidth) + gap * (actionCount - 1);
+		int x = actionRight - totalWidth;
+		this.addWidget(new UiButton(
+			x,
+			this.panelTop + ACTION_ROW_Y,
+			createWidth,
+			20,
+			createLabel,
 			button -> this.create()
-		).bounds(this.panelLeft + 12, this.panelTop + ACTION_Y, ACTION_BUTTON_WIDTH, 18).build());
+		));
+		x += createWidth + gap;
 		if (this.boundNetwork != null) {
-			this.addRenderableWidget(Button.builder(
-				Component.translatable("gui.dekubs_storage.picker.disconnect"),
+			this.addWidget(new UiButton(
+				x,
+				this.panelTop + ACTION_ROW_Y,
+				disconnectWidth,
+				20,
+				disconnectLabel,
 				button -> this.disconnect()
-			).bounds(this.panelLeft + 12 + ACTION_BUTTON_WIDTH + 5, this.panelTop + ACTION_Y, ACTION_BUTTON_WIDTH, 18).build());
+			));
+			x += disconnectWidth + gap;
 		}
-		this.addRenderableWidget(Button.builder(
-			Component.translatable("gui.dekubs_storage.picker.done"),
+		this.addWidget(new UiButton(
+			x,
+			this.panelTop + ACTION_ROW_Y,
+			doneWidth,
+			20,
+			doneLabel,
 			button -> this.onClose()
-		).bounds(this.panelLeft + 12 + 2 * (ACTION_BUTTON_WIDTH + 5), this.panelTop + ACTION_Y, ACTION_BUTTON_WIDTH, 18).build());
+		));
 
 		if (!this.requestedList) {
 			this.requestedList = true;
@@ -190,24 +233,13 @@ public class NetworkPickerScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.extractTransparentBackground(graphics);
-		int left = this.panelLeft;
-		int top = this.panelTop;
-		int right = left + PANEL_WIDTH;
-		int bottom = top + PANEL_HEIGHT;
-		graphics.fill(left - 2, top - 2, right + 2, bottom + 2, 0xFF1E1E1E);
-		graphics.fill(left, top, right, bottom, 0xFFC6C6C6);
-		graphics.fill(left, top, right, top + 2, 0xFFFFFFFF);
-		graphics.fill(left, top, left + 2, bottom, 0xFFFFFFFF);
-		graphics.fill(left, bottom - 2, right, bottom, 0xFF555555);
-		graphics.fill(right - 2, top, right, bottom, 0xFF555555);
+	protected void extractPanelBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		UiDraw.panel(graphics, this.panelLeft, this.panelTop, PANEL_WIDTH, PANEL_HEIGHT);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.panelLeft + 12, this.panelTop + 10, 0xFF404040, false);
+	protected void extractPanelContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		graphics.text(this.font, this.title, this.panelLeft + 14, this.panelTop + 12, UiTheme.TEXT, true);
 		Component current = this.boundNetwork == null
 			? Component.translatable("gui.dekubs_storage.not_connected")
 			: Component.empty()
@@ -217,14 +249,21 @@ public class NetworkPickerScreen extends Screen {
 					"gui.dekubs_storage.network_name",
 					NetworkNameCache.displayName(this.boundNetwork, this.boundName)
 				));
-		graphics.text(this.font, current, this.panelLeft + 12, this.panelTop + 28, 0xFF404040, false);
+		graphics.text(
+			this.font,
+			GuiText.fit(current, this.font, PANEL_WIDTH - 28),
+			this.panelLeft + 14,
+			this.panelTop + 28,
+			UiTheme.TEXT_MUTED,
+			false
+		);
 		if (this.entries.isEmpty()) {
 			graphics.centeredText(
 				this.font,
 				Component.translatable("gui.dekubs_storage.picker.empty"),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + ROW_START_Y + 30,
-				0xFF606060
+				UiTheme.TEXT_MUTED
 			);
 		}
 		if (this.statusError != null && this.statusError != StorageError.NONE) {
@@ -233,7 +272,7 @@ public class NetworkPickerScreen extends Screen {
 				Component.translatable(this.statusError.translationKey()),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + STATUS_Y,
-				0xFFAA0000
+				UiTheme.TEXT_ERROR
 			);
 		}
 		if (this.totalEntries > 0) {
@@ -242,7 +281,7 @@ public class NetworkPickerScreen extends Screen {
 				Component.translatable("gui.dekubs_storage.picker.page", this.page + 1, this.totalPages),
 				this.panelLeft + PANEL_WIDTH / 2,
 				this.panelTop + PAGE_LABEL_Y,
-				0xFF404040
+				UiTheme.TEXT_MUTED
 			);
 		}
 	}
