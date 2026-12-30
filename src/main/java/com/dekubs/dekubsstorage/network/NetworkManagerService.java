@@ -62,10 +62,18 @@ public final class NetworkManagerService {
 			if (hub == null || !networkId.equals(hub.boundNetwork()) || hub.location() == null) {
 				continue;
 			}
-			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(EndpointType.STORAGE_HUB, hub.location()));
+			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(
+				EndpointType.STORAGE_HUB,
+				hub.location(),
+				hub.diskCount()
+			));
 		}
 		for (AccessPointRecord record : store.accessPointsForNetwork(networkId)) {
-			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(EndpointType.WIRELESS_ACCESS_POINT, record.location()));
+			all.add(new ManagerEndpointsPayload.ManagerEndpointEntry(
+				EndpointType.WIRELESS_ACCESS_POINT,
+				record.location(),
+				0
+			));
 		}
 		all.sort(Comparator
 			.comparing((ManagerEndpointsPayload.ManagerEndpointEntry entry) -> entry.location().dimension().toString())

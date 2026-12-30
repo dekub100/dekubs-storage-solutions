@@ -146,10 +146,13 @@ class NetworkManagerTest {
 		store.ensureHub(hubA);
 		store.bindHub(hubA, network);
 		store.updateHubLocation(hubA, new EndpointLocation(overworld, new BlockPos(10, 64, 5)));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(hubA, 0, new ItemStack(DiskTiers.byId("disk_tier_1").item())));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(hubA, 1, new ItemStack(DiskTiers.byId("disk_tier_2").item())));
 		UUID hubB = UUID.randomUUID();
 		store.ensureHub(hubB);
 		store.bindHub(hubB, network);
 		store.updateHubLocation(hubB, new EndpointLocation(overworld, new BlockPos(-3, 70, 2)));
+		assertEquals(DiskStore.InstallResult.SUCCESS, store.installDisk(hubB, 0, new ItemStack(DiskTiers.byId("disk_tier_1").item())));
 		UUID hubWithoutLocation = UUID.randomUUID();
 		store.ensureHub(hubWithoutLocation);
 		store.bindHub(hubWithoutLocation, network);
@@ -172,23 +175,28 @@ class NetworkManagerTest {
 			List.of(
 				new ManagerEndpointsPayload.ManagerEndpointEntry(
 					EndpointType.STORAGE_HUB,
-					new EndpointLocation(overworld, new BlockPos(-3, 70, 2))
+					new EndpointLocation(overworld, new BlockPos(-3, 70, 2)),
+					1
 				),
 				new ManagerEndpointsPayload.ManagerEndpointEntry(
 					EndpointType.WIRELESS_ACCESS_POINT,
-					apOverworldB
+					apOverworldB,
+					0
 				),
 				new ManagerEndpointsPayload.ManagerEndpointEntry(
 					EndpointType.WIRELESS_ACCESS_POINT,
-					apOverworldA
+					apOverworldA,
+					0
 				),
 				new ManagerEndpointsPayload.ManagerEndpointEntry(
 					EndpointType.STORAGE_HUB,
-					new EndpointLocation(overworld, new BlockPos(10, 64, 5))
+					new EndpointLocation(overworld, new BlockPos(10, 64, 5)),
+					2
 				),
 				new ManagerEndpointsPayload.ManagerEndpointEntry(
 					EndpointType.WIRELESS_ACCESS_POINT,
-					apNether
+					apNether,
+					0
 				)
 			),
 			pageZero.entries()
@@ -205,6 +213,7 @@ class NetworkManagerTest {
 		assertEquals(1, secondPage.entries().size());
 		assertEquals(EndpointType.STORAGE_HUB, secondPage.entries().get(0).type());
 		assertEquals(new EndpointLocation(nether, new BlockPos(5, 80, 0)), secondPage.entries().get(0).location());
+		assertEquals(0, secondPage.entries().get(0).diskCount());
 
 		assertTrue(store.removeAccessPoint(apOverworldB));
 		assertFalse(store.removeAccessPoint(apOverworldB));

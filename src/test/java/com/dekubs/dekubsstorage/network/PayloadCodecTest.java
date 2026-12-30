@@ -383,11 +383,13 @@ class PayloadCodecTest {
 		List<ManagerEndpointsPayload.ManagerEndpointEntry> endpointEntries = List.of(
 			new ManagerEndpointsPayload.ManagerEndpointEntry(
 				EndpointType.STORAGE_HUB,
-				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(12, 64, -30))
+				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(12, 64, -30)),
+				3
 			),
 			new ManagerEndpointsPayload.ManagerEndpointEntry(
 				EndpointType.WIRELESS_ACCESS_POINT,
-				new EndpointLocation(Identifier.fromNamespaceAndPath("example", "sky"), new BlockPos(-4, 100, 7))
+				new EndpointLocation(Identifier.fromNamespaceAndPath("example", "sky"), new BlockPos(-4, 100, 7)),
+				0
 			)
 		);
 		ManagerEndpointsPayload endpoints = new ManagerEndpointsPayload(
@@ -503,7 +505,8 @@ class PayloadCodecTest {
 		for (int i = 0; i < StorageHubLimits.MANAGER_ENDPOINT_PAGE_SIZE + 1; i++) {
 			tooManyEndpoints.add(new ManagerEndpointsPayload.ManagerEndpointEntry(
 				EndpointType.STORAGE_HUB,
-				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(i, 64, 0))
+				new EndpointLocation(Identifier.fromNamespaceAndPath("minecraft", "overworld"), new BlockPos(i, 64, 0)),
+				0
 			));
 		}
 		ManagerEndpointsPayload tooManyEndpointRows = new ManagerEndpointsPayload(

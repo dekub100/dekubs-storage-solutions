@@ -49,19 +49,21 @@ public record ManagerEndpointsPayload(
 		return TYPE;
 	}
 
-	public record ManagerEndpointEntry(EndpointType type, EndpointLocation location) {
+	public record ManagerEndpointEntry(EndpointType type, EndpointLocation location, int diskCount) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, ManagerEndpointEntry> STREAM_CODEC = StreamCodec.of(
 			(buffer, value) -> {
 				EndpointType.STREAM_CODEC.encode(buffer, value.type());
 				Identifier.STREAM_CODEC.encode(buffer, value.location().dimension());
 				BlockPos.STREAM_CODEC.encode(buffer, value.location().pos());
+				ByteBufCodecs.VAR_INT.encode(buffer, value.diskCount());
 			},
 			buffer -> new ManagerEndpointEntry(
 				EndpointType.STREAM_CODEC.decode(buffer),
 				new EndpointLocation(
 					Identifier.STREAM_CODEC.decode(buffer),
 					BlockPos.STREAM_CODEC.decode(buffer)
-				)
+				),
+				ByteBufCodecs.VAR_INT.decode(buffer)
 			)
 		);
 	}

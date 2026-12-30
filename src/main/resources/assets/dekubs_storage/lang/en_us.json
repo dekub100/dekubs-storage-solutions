@@ -70,6 +70,7 @@
   "gui.dekubs_storage.endpoints.next": "Next page",
   "gui.dekubs_storage.endpoints.page": "Page %s/%s",
   "gui.dekubs_storage.endpoints.coords": "%s | X: %s, Y: %s, Z: %s",
+  "gui.dekubs_storage.endpoints.disks": "Disks: %s",
   "gui.dekubs_storage.endpoint.storage_hub": "Storage Hub",
   "gui.dekubs_storage.endpoint.wireless_access_point": "Wireless Access Point",
   "gui.dekubs_storage.dimension.overworld": "Overworld",

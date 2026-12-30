@@ -91,6 +91,10 @@ public final class HubRecord {
 		this.location = location;
 	}
 
+	public int diskCount() {
+		return this.disks.size();
+	}
+
 	public List<InstalledDisk> diskEntries() {
 		if (this.disks.isEmpty()) {
 			return List.of();

@@ -191,6 +191,18 @@ public class NetworkEndpointsScreen extends ScaledPanelScreen {
 					UiTheme.TEXT,
 					false
 				);
+				if (entry.type() == EndpointType.STORAGE_HUB) {
+					Component disks = Component.translatable("gui.dekubs_storage.endpoints.disks", entry.diskCount());
+					int disksWidth = this.font.width(disks);
+					graphics.text(
+						this.font,
+						disks,
+						textLeft + textWidth - disksWidth,
+						rowY + 5,
+						UiTheme.TEXT_MUTED,
+						false
+					);
+				}
 				Component coordinates = Component.translatable(
 					"gui.dekubs_storage.endpoints.coords",
 					this.dimensionLabel(entry.location().dimension()),
