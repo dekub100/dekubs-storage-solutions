@@ -1425,7 +1425,7 @@ public abstract class AbstractStorageScreen<M extends AbstractStorageMenu> exten
 					));
 				Component tooltip = Component.empty()
 					.append(name)
-					.append("\n")
+					.append(" | ")
 					.append(Component.translatable("gui.dekubs_storage.change_network").withStyle(ChatFormatting.GRAY));
 				this.networkIconButton.setTooltipText(tooltip, Component.translatable("gui.dekubs_storage.change_network"));
 			}
